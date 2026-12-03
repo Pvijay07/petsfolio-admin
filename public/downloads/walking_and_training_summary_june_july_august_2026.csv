@@ -1,0 +1,7 @@
+﻿Month,"Service Type","Total Requests","Confirmed Bookings","Completed Bookings","New (Open Pipeline)","Halted Requests","Cancelled Requests","Deleted Requests","Confirmed & Completed Paid Revenue (INR)","Halted Pipeline Value (INR)","Total Request Pipeline Value (INR)"
+"June 2026",TRAINING,18,0,1,0,12,0,5,5498.90,170991.00,226485.90
+"June 2026",WALKING,40,0,2,0,12,0,26,2378.25,55256.00,200123.25
+"July 2026",TRAINING,18,0,1,0,13,4,0,5498.90,106987.00,132481.90
+"July 2026",WALKING,51,0,5,0,17,6,23,27945.00,67379.00,178289.80
+"August 2026",TRAINING,20,1,0,1,16,1,1,4999.00,132985.00,162981.00
+"August 2026",WALKING,55,0,5,0,24,5,21,29327.94,856552.00,1032418.94

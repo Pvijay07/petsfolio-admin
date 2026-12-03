@@ -63,10 +63,10 @@ class RegressionTests
                 },
                 'validator' => function($data, $gt) {
                     $tot = $data['total_transactions'] ?? 0;
-                    if ($tot === $gt['total_transactions'] && $tot === 468) {
+                    if ($tot === $gt['total_transactions']) {
                         return ['pass' => true];
                     }
-                    return ['pass' => false, 'error_type' => 'RESULT_INTERPRETATION_ERROR', 'details' => "Expected 468 transactions, got {$tot}"];
+                    return ['pass' => false, 'error_type' => 'RESULT_INTERPRETATION_ERROR', 'details' => "Expected {$gt['total_transactions']} transactions, got {$tot}"];
                 }
             ]),
 

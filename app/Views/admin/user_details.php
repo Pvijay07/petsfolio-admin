@@ -93,7 +93,7 @@
             <div class="card-body p-3 d-flex flex-column justify-content-center align-items-center text-center">
               <span class="card-title small fw-bold text-uppercase mb-1" style="font-size: 0.70rem;"><?= $user_type === 'client' ? 'Total Spent' : 'Total Earned' ?></span>
               <h4 class="mb-0 fw-bold">₹<?= number_format($stats['total_spent'] ?? $stats['total_earned'], 2) ?></h4>
-              <small class="text-muted mt-1" style="font-size: 0.65rem;"><?= $user_type === 'client' ? 'Lifetime amount paid' : 'Lifetime receivable amount' ?></small>
+              <small class="text-muted mt-1" style="font-size: 0.65rem;"><?= $user_type === 'client' ? 'Delivered services amount' : 'Lifetime receivable amount' ?></small>
             </div>
           </div>
         </div>

@@ -83,7 +83,7 @@ class IntentEngine
         self::log('debug', "IntentEngine [Stage 3] Top intent: {$topIntent} (score={$topScore}, candidates={$candidateCount}, confidence={$classification['confidence']})");
 
         // ── Stage 4: Resolve ──
-        $resolution = IntentResolver::resolve($classification, $entities, $historyNorm);
+        $resolution = IntentResolver::resolve($classification, $entities, $historyNorm, $queryContext['normalized'] ?? '');
 
         $resolvedIntent = $resolution['intent_id'] ?? 'null';
         self::log('debug', "IntentEngine [Stage 4] Resolved: {$resolvedIntent} (reason={$resolution['reason']})");
@@ -180,7 +180,7 @@ class IntentEngine
         );
 
         // Stage 4
-        $resolution = IntentResolver::resolve($classification, $entities, $historyNorm);
+        $resolution = IntentResolver::resolve($classification, $entities, $historyNorm, $queryContext['normalized'] ?? '');
 
         // Stage 5
         $plan = MetricPlanner::plan($resolution);

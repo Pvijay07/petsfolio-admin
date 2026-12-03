@@ -85,6 +85,53 @@ class AnswerGenerator
     }
 
     /**
+     * Generate an executive clarification prompt when user intent is ambiguous or missing clear domain.
+     * 
+     * @param string $userMessage
+     * @param array  $options
+     * @param array  $entities
+     * @return string Markdown clarification prompt
+     */
+    public static function generateClarificationResponse(
+        string $userMessage,
+        array $options,
+        array $entities = []
+    ): string {
+        $contextInfo = [];
+        if (!empty($entities['date_range'])) {
+            $contextInfo[] = 'Timeframe: ' . str_replace('_', ' ', $entities['date_range']);
+        }
+        if (!empty($entities['city'])) {
+            $contextInfo[] = 'City: ' . ucfirst($entities['city']);
+        }
+        if (!empty($entities['service_type'])) {
+            $contextInfo[] = 'Service: ' . ucfirst($entities['service_type']);
+        }
+
+        $out = "### ❓ Clarification Needed\n\n";
+        $out .= "To ensure I fetch **100% accurate data** directly from the live database, could you please clarify what you are looking for?\n\n";
+
+        if (!empty($contextInfo)) {
+            $out .= "> Detected parameters: *" . implode(' | ', $contextInfo) . "*\n\n";
+        }
+
+        $out .= "Are you looking for:\n\n";
+        foreach ($options as $idx => $opt) {
+            $num = $opt['id'] ?? ($idx + 1);
+            $label = $opt['label'];
+            $desc = $opt['description'] ?? '';
+            $out .= "**{$num}. {$label}**";
+            if (!empty($desc)) {
+                $out .= " — {$desc}";
+            }
+            $out .= "\n";
+        }
+
+        $out .= "\n*Please reply with the number (e.g. 1) or specify your request directly.*";
+        return $out;
+    }
+
+    /**
      * Build the LLM grounding context text with strict consistency assertions.
      * Injects data quality caveats so Gemini never presents conflicting numbers.
      * 
@@ -105,6 +152,12 @@ class AnswerGenerator
         }
 
         $context .= "--- ANALYTICAL REASONING & CONSISTENCY ASSERTIONS ---\n";
+        foreach ($metricsCalled as $mc) {
+            $contract = SemanticContractRegistry::getContractByMetric($mc['name'] ?? '');
+            if ($contract !== null) {
+                $context .= SemanticContractRegistry::buildGroundTruthGovernance($contract['intent_id']);
+            }
+        }
         if (!empty($analysis['headline'])) {
             $context .= "- Baseline: {$analysis['headline']}\n";
         }

@@ -33,17 +33,19 @@
             }
 
             .executive-header {
-                background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0d424d 100%);
-                color: #ffffff;
-                padding: 1rem 1.5rem;
+                background: #ffffff;
+                color: #0f172a;
+                padding: 0.95rem 1.5rem;
                 border-top-left-radius: 20px;
                 border-top-right-radius: 20px;
+                border-bottom: 1px solid #e2e8f0;
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
             }
 
             .status-badge-online {
                 background: rgba(16, 185, 129, 0.15);
                 color: #34d399;
-                border: 1px solid rgba(52, 211, 153, 0.3);
+                border: 1px solid rgba(52, 211, 153, 0.35);
                 font-size: 0.72rem;
                 font-weight: 700;
                 padding: 4px 12px;
@@ -51,6 +53,7 @@
                 display: inline-flex;
                 align-items: center;
                 gap: 6px;
+                backdrop-filter: blur(6px);
             }
 
             .status-dot-pulse {
@@ -80,7 +83,7 @@
                 background-color: #f8fafc !important;
                 flex: 1 1 auto;
                 overflow-y: auto;
-                padding: 1.5rem 1rem 2.5rem 1rem;
+                padding: 1.5rem 1.25rem 2rem 1.25rem;
                 scroll-behavior: smooth;
                 position: relative;
             }
@@ -89,80 +92,98 @@
             .user-msg-row,
             .assistant-msg-row,
             .welcome-box {
-                max-width: 860px;
+                max-width: 880px;
                 margin-left: auto !important;
                 margin-right: auto !important;
                 width: 100%;
             }
 
-            /* Floating Scroll to Bottom (Direct Down Option like ChatGPT) */
-            .scroll-bottom-container {
-                position: relative;
-                width: 100%;
-                height: 0;
-                pointer-events: none;
-                z-index: 50;
-            }
-
+            /* Floating Scroll to Bottom (Direct Down Button like ChatGPT/Claude - positioned at bottom right above footer) */
             .btn-scroll-bottom {
                 position: absolute;
-                bottom: 16px;
-                left: 50%;
-                transform: translateX(-50%) translateY(12px);
-                width: 40px;
-                height: 40px;
+                bottom: 86px;
+                right: 28px;
+                left: auto;
+                width: 38px;
+                height: 38px;
                 border-radius: 50%;
                 background: #ffffff;
-                border: 1px solid rgba(0, 0, 0, 0.12);
+                border: 1px solid #e2e8f0;
                 box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
-                color: #334155;
+                color: #0d424d;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
                 cursor: pointer;
                 opacity: 0;
                 pointer-events: none;
+                transform: translateY(8px);
                 transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+                z-index: 55;
             }
 
             .btn-scroll-bottom.show {
                 opacity: 1;
                 pointer-events: auto;
-                transform: translateX(-50%) translateY(0);
+                transform: translateY(0);
             }
 
             .btn-scroll-bottom:hover {
-                background: #f8fafc;
-                color: #0d424d;
-                box-shadow: 0 6px 20px rgba(13, 66, 77, 0.2);
-                transform: translateX(-50%) translateY(-2px);
+                background: #0d424d;
+                color: #ffffff;
+                border-color: #0d424d;
+                box-shadow: 0 6px 20px rgba(13, 66, 77, 0.25);
+                transform: translateY(-2px);
             }
 
             .btn-scroll-bottom:active {
-                transform: translateX(-50%) translateY(0);
+                transform: translateY(0);
                 box-shadow: 0 2px 8px rgba(13, 66, 77, 0.14);
             }
 
-            /* Sidebar Conversation Items */
+            /* Sidebar Conversation Items & Date Group Headers */
+            .conv-group-header {
+                color: #94a3b8;
+                font-size: 0.68rem;
+                font-weight: 700;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                padding: 10px 10px 4px 10px;
+            }
+
             .conversation-item {
-                border-radius: 12px;
-                padding: 10px 14px;
-                margin-bottom: 4px;
+                border-radius: 10px;
+                padding: 8px 12px;
+                margin-bottom: 2px;
                 cursor: pointer;
-                transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+                transition: all 0.15s ease;
                 border: 1px solid transparent;
             }
 
             .conversation-item:hover {
                 background-color: #f1f5f9;
-                transform: translateX(2px);
             }
 
             .conversation-item.active {
-                background-color: #e2e8f0;
-                border-color: #cbd5e1;
-                border-left: 4px solid #0d424d;
+                background-color: #f1f5f9;
+                border-color: #e2e8f0;
+                border-left: 3px solid #0d424d;
                 font-weight: 600;
+            }
+
+            .btn-new-chat-prominent {
+                border-color: #e2e8f0 !important;
+                background-color: #ffffff !important;
+                color: #0f172a !important;
+                font-size: 0.88rem !important;
+                font-weight: 600 !important;
+                transition: all 0.15s ease;
+            }
+
+            .btn-new-chat-prominent:hover {
+                background-color: #f8fafc !important;
+                border-color: #cbd5e1 !important;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04) !important;
             }
 
             .conversation-item .btn-delete-conv {
@@ -213,34 +234,40 @@
                 box-shadow: 0 6px 16px rgba(13, 66, 77, 0.18);
             }
 
-            /* ChatGPT User Bubble */
+            /* Modern User Bubble (SalesBuster Style Soft Slate Pill) */
             .chat-bubble-user {
-                background: #0d424d;
-                color: #ffffff;
-                border-radius: 22px 22px 6px 22px;
-                padding: 13px 20px;
-                max-width: 82%;
+                background: #f1f5f9;
+                color: #0f172a;
+                border-radius: 18px;
+                padding: 10px 18px;
+                max-width: 78%;
                 margin-left: auto;
-                box-shadow: 0 4px 14px rgba(13, 66, 77, 0.16);
-                font-size: 0.93rem;
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+                font-size: 0.92rem;
                 line-height: 1.55;
                 position: relative;
                 transition: all 0.2s ease;
+                border: 1px solid #e2e8f0;
+            }
+
+            .chat-bubble-user:hover {
+                background: #e9eef5;
             }
 
             .chat-bubble-user.in-edit-mode {
-                background: #1e293b !important;
+                background: #ffffff !important;
+                color: #0f172a !important;
                 border-radius: 16px;
                 width: 100%;
                 max-width: 88%;
-                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-                border: 1px solid rgba(255, 255, 255, 0.15);
+                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+                border: 1px solid #cbd5e1;
             }
 
             .btn-edit-prompt {
                 opacity: 0;
-                color: rgba(255, 255, 255, 0.7);
-                background: rgba(255, 255, 255, 0.1);
+                color: #64748b;
+                background: rgba(0, 0, 0, 0.05);
                 border: none;
                 border-radius: 6px;
                 padding: 3px 6px;
@@ -255,15 +282,15 @@
             }
 
             .btn-edit-prompt:hover {
-                color: #ffffff;
-                background: rgba(255, 255, 255, 0.25);
+                color: #0f172a;
+                background: rgba(0, 0, 0, 0.12);
             }
 
             .user-edit-textarea {
                 resize: vertical;
                 font-size: 0.92rem;
                 line-height: 1.5;
-                color: #ffffff !important;
+                color: #0f172a !important;
             }
 
             .user-edit-textarea:focus {
@@ -275,17 +302,17 @@
                 border-color: rgba(255, 255, 255, 0.18) !important;
             }
 
-            /* ChatGPT Assistant Bubble */
+            /* Modern Assistant Bubble */
             .chat-bubble-assistant {
                 background: #ffffff;
                 color: #1e293b;
-                border-radius: 18px;
-                padding: 20px 24px;
+                border-radius: 20px;
+                padding: 22px 26px;
                 width: 100%;
-                border: 1px solid #eef2f6;
-                box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+                border: 1px solid #e2e8f0;
+                box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
                 font-size: 0.94rem;
-                line-height: 1.68;
+                line-height: 1.7;
                 transition: all 0.2s ease;
             }
 
@@ -302,49 +329,241 @@
                 box-shadow: 0 2px 6px rgba(13, 66, 77, 0.2);
             }
 
-            /* Formatted Tables inside Markdown Responses */
+
+
+            /* Executive Section Headers inside Markdown */
+            .exec-section-header {
+                display: inline-flex;
+                align-items: center;
+                font-weight: 700;
+                font-size: 0.86rem;
+                letter-spacing: 0.2px;
+                margin-top: 1.1rem;
+                margin-bottom: 0.6rem;
+                padding: 5px 12px;
+                border-radius: 8px;
+            }
+
+            .exec-section-header.summary-header {
+                background: rgba(13, 66, 77, 0.08);
+                color: #0d424d;
+                border-left: 3px solid #0d424d;
+            }
+
+            .exec-section-header.numbers-header {
+                background: rgba(37, 99, 235, 0.08);
+                color: #1d4ed8;
+                border-left: 3px solid #2563eb;
+            }
+
+            .exec-section-header.insights-header {
+                background: rgba(217, 119, 6, 0.08);
+                color: #b45309;
+                border-left: 3px solid #f59e0b;
+            }
+
+            .exec-section-header.actions-header {
+                background: rgba(16, 185, 129, 0.08);
+                color: #047857;
+                border-left: 3px solid #10b981;
+            }
+
+            .exec-section-header.breakdown-header {
+                background: rgba(14, 165, 233, 0.08);
+                color: #0369a1;
+                border-left: 3px solid #0ea5e9;
+            }
+
+            /* Metric Bullet Row Styling */
+            .metric-bullet-row {
+                display: flex;
+                align-items: baseline;
+                gap: 9px;
+                padding: 3px 0 4px 6px;
+                font-size: 0.93rem;
+                line-height: 1.55;
+            }
+
+            .metric-bullet-row .bullet-indicator {
+                width: 6px;
+                height: 6px;
+                border-radius: 50%;
+                background-color: #0d424d;
+                flex-shrink: 0;
+                display: inline-block;
+                position: relative;
+                top: -2px;
+            }
+
+            .metric-bullet-row .bullet-text {
+                flex: 1;
+            }
+
+            .metric-bullet-row .metric-key {
+                font-weight: 700;
+                color: #0f172a;
+            }
+
+            /* Formatted Tables inside Markdown Responses (SalesBuster Style with Toolbar & Visualize) */
+            .bi-table-card-container {
+                background: #ffffff;
+                border-radius: 14px;
+                margin: 1.25rem 0;
+            }
+
+            .table-card-toolbar {
+                background: transparent;
+                padding: 4px 0 8px 0;
+            }
+
+            .btn-table-visualize {
+                font-size: 0.78rem !important;
+                font-weight: 600 !important;
+                border-color: #cbd5e1 !important;
+                color: #334155 !important;
+                padding: 5px 14px !important;
+                background: #ffffff !important;
+                transition: all 0.15s ease;
+            }
+
+            .btn-table-visualize:hover {
+                background-color: #f1f5f9 !important;
+                border-color: #94a3b8 !important;
+                color: #0f172a !important;
+            }
+
+            .btn-table-visualize.active {
+                background-color: #0d424d !important;
+                border-color: #0d424d !important;
+                color: #ffffff !important;
+            }
+
+            .btn-table-action {
+                font-size: 0.76rem !important;
+                border-color: #cbd5e1 !important;
+                color: #475569 !important;
+                background: #ffffff !important;
+                padding: 5px 12px !important;
+                transition: all 0.15s ease;
+            }
+
+            .btn-table-action:hover {
+                background-color: #f1f5f9 !important;
+                color: #0f172a !important;
+                border-color: #94a3b8 !important;
+            }
+
+            .table-chart-box {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                overflow: hidden;
+            }
+
+            .btn-chart-type {
+                font-size: 0.74rem !important;
+                padding: 3px 10px !important;
+            }
+
+            .bi-callout-note {
+                background: #f0fdfa !important;
+                border: 1px solid #ccfbf1 !important;
+                color: #0f766e !important;
+                font-size: 0.88rem;
+                line-height: 1.55;
+            }
+
+            .bi-analyzed-footer {
+                font-size: 0.76rem;
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                color: #64748b;
+            }
+
             .bi-table-wrapper {
                 overflow-x: auto;
-                border-radius: 12px;
+                border-radius: 14px;
                 border: 1px solid #e2e8f0;
-                margin: 1.1rem 0;
+                margin: 0.5rem 0 1rem 0;
                 background: #ffffff;
-                box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+                box-shadow: 0 1px 4px rgba(0, 0, 0, 0.02);
             }
 
-            .bi-data-table {
+            .bi-data-table,
+            table.nl-table {
                 width: 100%;
                 margin-bottom: 0;
-                font-size: 0.88rem;
+                font-size: 13px;
                 border-collapse: separate;
                 border-spacing: 0;
+                background-color: #ffffff;
             }
 
-            .bi-data-table th {
-                background-color: #f8fafc;
-                color: #334155;
-                font-weight: 700;
-                font-size: 0.8rem;
-                text-transform: uppercase;
-                letter-spacing: 0.5px;
-                padding: 11px 16px;
-                border-bottom: 1px solid #e2e8f0;
-                white-space: nowrap;
+            .bi-table-wrapper table thead th,
+            .bi-table-wrapper table th,
+            .bi-data-table thead th,
+            .bi-data-table th,
+            .chat-bubble-assistant table thead th,
+            .chat-bubble-assistant table th,
+            .markdown-body table thead th,
+            .markdown-body table th,
+            .nl-table thead th,
+            .nl-table th {
+                background: #f8fafc !important;
+                background-color: #f8fafc !important;
+                background-image: none !important;
+                border-top: none !important;
+                border-bottom: 1px solid #e2e8f0 !important;
+                border-left: none !important;
+                border-right: none !important;
+                font-size: 11px !important;
+                font-weight: 700 !important;
+                letter-spacing: 0.06em !important;
+                text-transform: uppercase !important;
+                color: #64748b !important;
+                padding: 14px 18px !important;
+                vertical-align: middle !important;
+                white-space: nowrap !important;
+                text-shadow: none !important;
+                box-shadow: none !important;
             }
 
-            .bi-data-table td {
-                padding: 11px 16px;
-                vertical-align: middle;
-                border-bottom: 1px solid #f1f5f9;
-                color: #1e293b;
+            .bi-table-wrapper table tbody td,
+            .bi-table-wrapper table td,
+            .bi-data-table tbody td,
+            .bi-data-table td,
+            .chat-bubble-assistant table tbody td,
+            .chat-bubble-assistant table td,
+            .markdown-body table tbody td,
+            .markdown-body table td,
+            .nl-table tbody td,
+            .nl-table td {
+                padding: 14px 18px !important;
+                vertical-align: middle !important;
+                border-top: none !important;
+                border-bottom: 1px solid #f1f5f9 !important;
+                border-left: none !important;
+                border-right: none !important;
+                color: #334155 !important;
+                font-size: 13px !important;
+                background: #ffffff !important;
+                background-color: #ffffff !important;
+                background-image: none !important;
             }
 
-            .bi-data-table tbody tr:last-child td {
-                border-bottom: none;
+            .bi-data-table tbody tr,
+            .nl-table tbody tr {
+                transition: background 0.12s ease;
             }
 
-            .bi-data-table tbody tr:hover td {
-                background-color: #f8fafc;
+            .bi-data-table tbody tr:last-child td,
+            .nl-table tbody tr:last-child td {
+                border-bottom: none !important;
+            }
+
+            .bi-data-table tbody tr:hover td,
+            .nl-table tbody tr:hover td {
+                background-color: rgba(99, 102, 241, 0.025) !important;
             }
 
             /* ChatGPT Style Code Blocks */
@@ -462,25 +681,25 @@
                 }
             }
 
-            /* ChatGPT Docked Pill Input Bar */
+            /* SalesBuster Style Floating Elevated Input Card */
             .chat-input-wrapper {
                 max-width: 860px;
                 margin: 0 auto;
                 width: 100%;
             }
 
-            .chat-input-box {
+            .bi-floating-input-card {
                 background: #ffffff;
-                border: 1px solid #d1d5db !important;
-                border-radius: 28px !important;
+                border: 1px solid #e2e8f0;
+                border-radius: 18px;
                 box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
                 transition: border-color 0.2s ease, box-shadow 0.2s ease;
-                padding: 6px 10px 6px 18px !important;
+                padding: 12px 16px 10px 16px;
             }
 
-            .chat-input-box:focus-within {
-                border-color: #0d424d !important;
-                box-shadow: 0 6px 24px rgba(13, 66, 77, 0.12) !important;
+            .bi-floating-input-card:focus-within {
+                border-color: #cbd5e1;
+                box-shadow: 0 8px 30px rgba(15, 23, 42, 0.09);
             }
 
             .chat-textarea {
@@ -493,14 +712,14 @@
                 outline: none !important;
                 box-shadow: none !important;
                 background: transparent !important;
-                padding: 6px 4px !important;
+                padding: 4px 2px !important;
             }
 
             .btn-send-circle {
-                width: 36px;
-                height: 36px;
+                width: 34px;
+                height: 34px;
                 border-radius: 50% !important;
-                background-color: #0d424d;
+                background-color: #0f172a;
                 border: none;
                 color: #ffffff;
                 display: inline-flex;
@@ -511,7 +730,7 @@
             }
 
             .btn-send-circle:hover {
-                background-color: #125e6e;
+                background-color: #1e293b;
                 transform: scale(1.05);
             }
 
@@ -521,6 +740,25 @@
 
             .btn-send-circle.btn-generating:hover {
                 background-color: #b91c1c !important;
+            }
+
+            .btn-voice-input.listening,
+            #btnLiveVoice.listening {
+                background-color: #ef4444 !important;
+                color: #ffffff !important;
+                border-color: #ef4444 !important;
+                animation: pulse-voice 1.2s infinite;
+            }
+
+            @keyframes pulse-voice {
+                0%, 100% {
+                    transform: scale(1);
+                    opacity: 1;
+                }
+                50% {
+                    transform: scale(1.06);
+                    opacity: 0.85;
+                }
             }
 
             /* Message Action Bar (ChatGPT Style) */
@@ -704,13 +942,14 @@
                 <!-- Left Sidebar: Conversations List -->
                 <div class="col-lg-3 col-md-12 mb-4 d-lg-block collapse" id="inquiryHistoryCollapse">
                     <div class="bi-card-glass h-100 d-flex flex-column" style="max-height: calc(100vh - 165px);">
-                        <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-white rounded-top-4">
-                            <h6 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
-                                <i class="bi bi-clock-history text-teal fs-5" style="color: #0d424d;"></i> Inquiry History
-                            </h6>
-                            <button class="btn btn-sm rounded-pill px-3 text-white fw-semibold d-flex align-items-center gap-1"
-                                id="btnNewChat" style="background-color: #0d424d;">
-                                <i class="bi bi-plus-lg"></i> New
+                        <!-- Prominent + New chat button -->
+                        <div class="p-3 border-bottom bg-white rounded-top-4">
+                            <button class="btn btn-outline-dark w-100 rounded-3 py-2 px-3 fw-semibold d-flex align-items-center justify-content-between shadow-sm btn-new-chat-prominent"
+                                id="btnNewChat">
+                                <span class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-plus-lg text-primary"></i> New chat
+                                </span>
+                                <i class="bi bi-layout-sidebar-inset text-muted small"></i>
                             </button>
                         </div>
 
@@ -718,10 +957,11 @@
                         <div class="px-3 pt-3 pb-2 bg-white">
                             <div class="input-group input-group-sm">
                                 <span class="input-group-text bg-light border-end-0 rounded-start-pill"><i class="bi bi-search text-muted"></i></span>
-                                <input type="text" class="form-control bg-light border-start-0 rounded-end-pill" id="searchInquiries" placeholder="Search inquiries...">
+                                <input type="text" class="form-control bg-light border-start-0 rounded-end-pill" id="searchInquiries" placeholder="Search chat history...">
                             </div>
                         </div>
 
+                        <!-- Grouped Conversation List -->
                         <div class="p-2 overflow-auto flex-grow-1 conversation-scroll" id="conversationList">
                             <?php if (empty($conversations)): ?>
                                 <div class="text-center py-4 text-muted small" id="noConversationsMsg">
@@ -729,15 +969,17 @@
                                     No previous conversations yet.
                                 </div>
                             <?php else: ?>
+                                <div class="conv-group-header">Recent Inquiries</div>
                                 <?php foreach ($conversations as $conv): ?>
                                     <div class="conversation-item d-flex justify-content-between align-items-center"
                                         data-id="<?= $conv['id'] ?>"
                                         data-title="<?= esc(strtolower($conv['title'])) ?>">
-                                        <div class="text-truncate me-2" style="max-width: 170px;">
-                                            <div class="fw-semibold text-dark small text-truncate"><?= esc($conv['title']) ?></div>
-                                            <small class="text-muted" style="font-size: 0.72rem;">
-                                                <i class="bi bi-clock me-1"></i><?= date('d M Y, h:i A', strtotime($conv['created_at'])) ?>
-                                            </small>
+                                        <div class="d-flex align-items-center me-2 text-truncate" style="max-width: 185px;">
+                                            <i class="bi bi-chat-left-text text-muted me-2 flex-shrink-0" style="font-size: 0.85rem;"></i>
+                                            <div class="text-truncate">
+                                                <div class="fw-semibold text-dark small text-truncate conv-title"><?= esc($conv['title']) ?></div>
+                                                <small class="text-muted conv-time" style="font-size: 0.72rem;"><?= date('d M, h:i A', strtotime($conv['created_at'])) ?></small>
+                                            </div>
                                         </div>
                                         <button class="btn btn-link text-danger p-0 border-0 btn-delete-conv opacity-75 opacity-100-hover" data-id="<?= $conv['id'] ?>" title="Delete">
                                             <i class="bi bi-trash"></i>
@@ -751,106 +993,105 @@
 
                 <!-- Right Area: Main Executive BI Chat Window -->
                 <div class="col-lg-9 col-md-12 mb-4">
-                    <div class="bi-card-glass chat-container-card">
-                        <!-- Chat Header -->
-                        <div class="executive-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="rounded-circle p-2 d-flex align-items-center justify-content-center"
-                                    style="width: 46px; height: 46px; background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(8px);">
-                                    <i class="bi bi-cpu fs-4 text-cyan" style="color: #38bdf8;"></i>
-                                </div>
-                                <div>
-                                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <h5 class="mb-0 text-white fw-bold">AI Business Analyst</h5>
-                                        <span class="status-badge-online">
-                                            <span class="status-dot-pulse"></span> Executive BI Engine Active
+                    <div class="bi-card-glass chat-container-card position-relative">
+                        <!-- Chat Header (SalesBuster Style) -->
+                        <div class="executive-header d-flex justify-content-between align-items-center flex-wrap gap-2 px-4 py-3">
+                            <div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <h5 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 1.15rem; letter-spacing: -0.3px;">
+                                        BI Analyst
+                                        <span class="badge rounded-pill" style="background: rgba(13, 66, 77, 0.08); color: #0d424d; font-size: 0.7rem; font-weight: 700; border: 1px solid rgba(13, 66, 77, 0.18); padding: 4px 8px;">
+                                            ✦ AI
                                         </span>
-                                    </div>
-                                    <small class="text-white-50" style="font-size: 0.8rem;">Petsfolio Bookings, CRM, Insurance, Loyalty, Community, Payouts & Full Database Analytics</small>
+                                    </h5>
                                 </div>
+                                <small class="text-muted d-block" style="font-size: 0.8rem; margin-top: 2px;">Ask anything about your bookings, revenue & providers</small>
                             </div>
-                            <div class="d-flex align-items-center gap-2 flex-wrap">
-                                <!-- Gemini 3.1 Flash Lite Live Rate Limits & Real Credits Badge -->
-                                <div class="gemini-rate-limits-badge d-flex align-items-center gap-3 px-3 py-1 rounded-pill"
-                                    id="btnGeminiLimitsModal"
-                                    style="background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.3); color: #ffffff; cursor: pointer; backdrop-filter: blur(8px);"
-                                    data-bs-toggle="modal" data-bs-target="#geminiLimitsModal"
-                                    title="Click to view Gemini 3.1 Flash Lite Text-out Rate Limits, Real Credits & AI Studio link">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <i class="bi bi-stars fs-5 text-warning"></i>
-                                        <div style="line-height: 1.2;">
-                                            <div class="d-flex align-items-center gap-2">
-                                                <span class="fw-bold text-white" style="font-size: 0.84rem;">Gemini 3.1 Flash Lite</span>
-                                                <span class="badge bg-info text-dark fw-bold" style="font-size: 0.65rem; padding: 2px 6px;">Text-out models</span>
-                                            </div>
-                                            <div class="d-flex align-items-center gap-2 mt-1" style="font-size: 0.76rem; font-family: monospace;">
-                                                <span title="Requests Per Minute (RPM)"><span class="text-white-50">RPM:</span> <strong id="gemini-rpm" class="text-cyan" style="color:#38bdf8;"><?= esc($credits['rpm'] ?? '0 / 15') ?></strong></span>
-                                                <span class="text-white-50">•</span>
-                                                <span title="Tokens Per Minute (TPM)"><span class="text-white-50">TPM:</span> <strong id="gemini-tpm" class="text-info"><?= esc($credits['tpm'] ?? '0 / 250K') ?></strong></span>
-                                                <span class="text-white-50">•</span>
-                                                <span title="Requests Per Day / Real Credits (RPD)"><span class="text-white-50">RPD:</span> <strong id="gemini-rpd" class="text-warning"><?= esc($credits['rpd'] ?? '0 / 500') ?></strong></span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <a href="https://aistudio.google.com/rate-limit?timeRange=last-28-days&project=petsfolio-688ca"
-                                        target="_blank"
-                                        class="btn btn-sm btn-outline-light rounded-pill px-2 py-0 d-none d-md-inline-flex align-items-center gap-1"
-                                        style="font-size: 0.72rem; border-color: rgba(255,255,255,0.4);"
-                                        title="Open Google AI Studio Rate Limit Dashboard"
-                                        onclick="event.stopPropagation();">
-                                        <i class="bi bi-box-arrow-up-right" style="font-size: 0.7rem;"></i> AI Studio
-                                    </a>
-                                </div>
 
-                                <button class="btn btn-outline-light btn-sm rounded-pill px-3" id="btnExportChat" title="Export Conversation">
-                                    <i class="bi bi-download me-1"></i> <span class="d-none d-sm-inline">Export</span>
-                                </button>
-                                <button class="btn btn-outline-light btn-sm rounded-pill px-3" id="btnClearScreen" title="Clear screen">
-                                    <i class="bi bi-arrow-counterclockwise me-1"></i> <span class="d-none d-sm-inline">Clear</span>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <!-- Date Filter Dropdown -->
+                                <!-- <div class="dropdown">
+                                    <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 dropdown-toggle d-flex align-items-center gap-1 shadow-none" type="button" id="dateRangeDropdown" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 0.82rem; font-weight: 600; border-color: #e2e8f0; color: #334155;">
+                                        <i class="bi bi-calendar3"></i> <span id="selectedDateRangeLabel">This month</span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border rounded-3 py-1" aria-labelledby="dateRangeDropdown" style="font-size: 0.82rem; min-width: 140px;">
+                                        <li><a class="dropdown-item date-range-opt active" href="#" data-range="this_month">This month</a></li>
+                                        <li><a class="dropdown-item date-range-opt" href="#" data-range="today">Today</a></li>
+                                        <li><a class="dropdown-item date-range-opt" href="#" data-range="yesterday">Yesterday</a></li>
+                                        <li><a class="dropdown-item date-range-opt" href="#" data-range="last_7_days">Last 7 days</a></li>
+                                        <li><a class="dropdown-item date-range-opt" href="#" data-range="last_30_days">Last 30 days</a></li>
+                                        <li><a class="dropdown-item date-range-opt" href="#" data-range="all_time">All time</a></li>
+                                    </ul>
+                                </div> -->
+
+                                <!-- + New Chat Button -->
+                                <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 d-flex align-items-center gap-1 shadow-none" id="btnHeaderNewChat" style="font-size: 0.82rem; font-weight: 600; border-color: #e2e8f0; color: #334155;">
+                                    <i class="bi bi-plus-lg"></i> New
                                 </button>
                             </div>
                         </div>
 
                         <!-- Chat Messages Stream -->
                         <div class="chat-stream-body" id="chatStream">
-                            <!-- Welcome / Suggested Prompts (ChatGPT Style) -->
-                            <div class="welcome-box text-center py-4 px-3 mb-3 mx-auto">
+                            <!-- Welcome Screen (SalesBuster Style) -->
+                            <div class="welcome-box text-center py-5 px-3 mb-3 mx-auto">
                                 <div class="welcome-avatar-wrapper mb-3">
-                                    <div class="d-inline-flex p-3 rounded-circle shadow-sm" style="background: linear-gradient(135deg, rgba(13,66,77,0.1), rgba(20,184,166,0.15)); border: 1px solid rgba(13,66,77,0.15);">
-                                        <i class="bi bi-stars fs-2" style="color: #0d424d;"></i>
+                                    <div class="d-inline-flex p-3 rounded-circle shadow-sm" style="width: 64px; height: 64px; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #4f46e5 100%); align-items: center; justify-content: center;">
+                                        <i class="bi bi-stars fs-3 text-white"></i>
                                     </div>
                                 </div>
-                                <h3 class="fw-bold text-dark mb-2" style="letter-spacing: -0.5px;">What can I help you analyze today?</h3>
-                                <p class="text-muted small mx-auto mb-4" style="max-width: 620px; font-size: 0.92rem; line-height: 1.5;">
-                                    Query live CRM leads, Insurance policies, Loyalty rewards, Provider earnings, Notification queues, and database metrics.
+                                <h3 class="fw-bold text-dark mb-2" style="letter-spacing: -0.5px;">Hello, <?= esc($adminName ?? 'Vijay') ?>. How can I assist your business?</h3>
+                                <p class="text-muted small mx-auto mb-3" style="max-width: 640px; font-size: 0.92rem; line-height: 1.6;">
+                                    Your AI Business Intelligence Analyst queries live Bookings, Service Provider performance, and revenue data to calculate metrics, trends, and operational insights.
                                 </p>
+
+                                <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 prompt-chip" data-prompt="Why are bookings getting cancelled?">
+                                        <i class="bi bi-x-circle me-1"></i>Why Cancelling?
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-3 prompt-chip" data-prompt="Why are bookings getting halted?">
+                                        <i class="bi bi-pause-circle me-1"></i>Why Halted?
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 prompt-chip" data-prompt="Why are bookings being deleted?">
+                                        <i class="bi bi-trash me-1"></i>Why Deleted?
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 prompt-chip" data-prompt="Why are service providers not going for service?">
+                                        <i class="bi bi-person-x me-1"></i>Why SPs Not Going?
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3 prompt-chip" data-prompt="What are our main dropoff reasons and where are we losing bookings?">
+                                        <i class="bi bi-funnel me-1"></i>Drop-off Reasons
+                                    </button>
+                                    <a href="<?= base_url('ai-analyst/diagnostics') ?>" class="btn btn-sm btn-primary rounded-pill px-3">
+                                        <i class="bi bi-bar-chart-line me-1"></i>Open Root-Cause Dashboard
+                                    </a>
+                                </div>
 
                                 <div class="row g-3 text-start" id="suggestedPrompts">
                                     <div class="col-md-6 col-12">
-                                        <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="How many active insurance policies are there?">
+                                        <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="I want last 5 Days service provider Successful Payment List">
                                             <div class="d-flex align-items-center gap-2 mb-1">
-                                                <i class="bi bi-shield-check text-primary fs-5"></i>
-                                                <span class="fw-bold text-dark small">Insurance Policies</span>
+                                                <i class="bi bi-credit-card text-primary fs-5"></i>
+                                                <span class="fw-bold text-dark small">SP Payments</span>
                                             </div>
-                                            <div class="text-muted small">How many active insurance policies are there?</div>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6 col-12">
-                                        <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="How many total loyalty points there, who has maximum,minimum points?">
-                                            <div class="d-flex align-items-center gap-2 mb-1">
-                                                <i class="bi bi-gift text-success fs-5"></i>
-                                                <span class="fw-bold text-dark small">Loyalty Program</span>
-                                            </div>
-                                            <div class="text-muted small">Who has maximum and minimum loyalty points?</div>
+                                            <div class="text-muted small">Last 5 days service provider successful payment list</div>
                                         </div>
                                     </div>
                                     <div class="col-md-6 col-12">
                                         <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="How much providers earnings average and who earned maximum,minimum?">
                                             <div class="d-flex align-items-center gap-2 mb-1">
-                                                <i class="bi bi-wallet2 text-danger fs-5"></i>
+                                                <i class="bi bi-wallet2 text-success fs-5"></i>
                                                 <span class="fw-bold text-dark small">Provider Earnings</span>
                                             </div>
                                             <div class="text-muted small">Average provider earnings, maximum and minimum earners</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 col-12">
+                                        <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="What is our lead-to-won conversion rate and active bookings breakdown?">
+                                            <div class="d-flex align-items-center gap-2 mb-1">
+                                                <i class="bi bi-pie-chart text-info fs-5"></i>
+                                                <span class="fw-bold text-dark small">Bookings & Conversion</span>
+                                            </div>
+                                            <div class="text-muted small">Lead conversion rates, active bookings, and service breakdown</div>
                                         </div>
                                     </div>
                                     <div class="col-md-6 col-12">
@@ -859,16 +1100,16 @@
                                                 <i class="bi bi-bell text-warning fs-5"></i>
                                                 <span class="fw-bold text-dark small">Notifications & Bidding</span>
                                             </div>
-                                            <div class="text-muted small">Who is receiving notifications and submitting bids?</div>
+                                            <div class="text-muted small">Providers receiving notifications, active vs submitting bids</div>
                                         </div>
                                     </div>
                                     <div class="col-md-6 col-12">
-                                        <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="How many admin, client, provider posts?">
+                                        <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="How many total loyalty points there, who has maximum,minimum points?">
                                             <div class="d-flex align-items-center gap-2 mb-1">
-                                                <i class="bi bi-chat-left-text text-info fs-5"></i>
-                                                <span class="fw-bold text-dark small">Community Engagement</span>
+                                                <i class="bi bi-gift text-danger fs-5"></i>
+                                                <span class="fw-bold text-dark small">Loyalty Program</span>
                                             </div>
-                                            <div class="text-muted small">Post distribution: Admin vs Client vs Service Providers</div>
+                                            <div class="text-muted small">Total loyalty points, top point holders and minimum points</div>
                                         </div>
                                     </div>
                                     <div class="col-md-6 col-12">
@@ -877,64 +1118,73 @@
                                                 <i class="bi bi-cash-stack text-secondary fs-5"></i>
                                                 <span class="fw-bold text-dark small">Payout Balances</span>
                                             </div>
-                                            <div class="text-muted small">Cashfree gateway balance and pending withdrawals</div>
+                                            <div class="text-muted small">Cashfree gateway balance and pending withdrawal requests</div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Floating Direct Down (Scroll to Bottom) Button like ChatGPT -->
-                        <div class="scroll-bottom-container">
-                            <button type="button" class="btn-scroll-bottom" id="btnScrollBottom" title="Scroll to bottom" aria-label="Direct down to bottom">
-                                <i class="bi bi-arrow-down fs-5"></i>
-                            </button>
-                        </div>
+                        <!-- Floating Direct Down (Scroll to Bottom) Button like ChatGPT/Claude -->
+                        <button type="button" class="btn-scroll-bottom" id="btnScrollBottom" title="Scroll to bottom" aria-label="Direct down to bottom">
+                            <i class="bi bi-chevron-down fs-6"></i>
+                        </button>
 
-                        <!-- Input Footer (ChatGPT Style) -->
-                        <div class="card-footer bg-white border-top p-3 rounded-bottom-4">
+                        <!-- Input Footer (SalesBuster Floating Card Style) -->
+                        <div class="card-footer bg-transparent border-0 p-3 pt-0">
                             <div class="chat-input-wrapper">
-                                <!-- Reply Mode Selector Bar -->
-                                <div class="d-flex align-items-center justify-content-between px-2 mb-2 flex-wrap gap-2">
-                                    <div class="reply-mode-selector d-inline-flex align-items-center p-1 rounded-pill bg-light border shadow-sm" style="font-size: 0.78rem;">
-                                        <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-bold reply-mode-btn active"
-                                            data-mode="quick" id="btnModeQuick"
-                                            style="background: #ffffff; color: #0d424d; box-shadow: 0 2px 4px rgba(0,0,0,0.08); transition: all 0.2s;">
-                                            <i class="bi bi-lightning-charge-fill text-warning me-1"></i> Quick Reply
-                                        </button>
-                                        <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold text-muted reply-mode-btn"
-                                            data-mode="detailed" id="btnModeDetailed"
-                                            style="background: transparent; color: #64748b; transition: all 0.2s;">
-                                            <i class="bi bi-file-text-fill text-info me-1"></i> Full Detailed Reply
-                                        </button>
-                                    </div>
-                                    <div class="d-flex align-items-center gap-2">
-                                        <small class="text-muted" id="replyModeHint" style="font-size: 0.76rem;">
-                                            <i class="bi bi-info-circle me-1"></i> <span id="replyModeHintText">Quick: Simple answer & exact results only</span>
-                                        </small>
-                                    </div>
+                                <div class="bi-floating-input-card bg-white rounded-4 border shadow-sm p-3 position-relative">
+                                    <form id="chatForm" class="chat-input-form m-0 p-0">
+                                        <input type="hidden" id="activeConversationId" value="">
+                                        <input type="hidden" id="activeReplyMode" value="quick">
+                                        <textarea class="form-control border-0 bg-transparent p-0 fs-6 text-dark chat-textarea w-100"
+                                            id="userInput"
+                                            rows="2"
+                                            placeholder="Ask anything about your bookings, revenue, conversion, or team..."
+                                            autocomplete="off"></textarea>
+
+                                        <div class="d-flex align-items-center justify-content-between mt-2 pt-2 border-top border-light flex-wrap gap-2">
+                                            <!-- Left shortcut helper -->
+                                            <div class="text-muted d-none d-sm-block" style="font-size: 0.74rem;">
+                                                Press <kbd class="bg-light text-dark border px-1 rounded">Enter ↵</kbd> to send • <kbd class="bg-light text-dark border px-1 rounded">Shift + Enter</kbd> for new line • <kbd class="bg-light text-dark border px-1 rounded">/</kbd> to focus
+                                            </div>
+
+                                            <!-- Right controls -->
+                                            <div class="d-flex align-items-center gap-2 ms-auto">
+                                                <!-- Reply mode pill switcher -->
+                                                <div class="reply-mode-selector d-inline-flex align-items-center p-1 rounded-pill bg-light border" style="font-size: 0.75rem;">
+                                                    <button type="button" class="btn btn-sm rounded-pill px-2 py-0 fw-bold reply-mode-btn active"
+                                                        data-mode="quick" id="btnModeQuick"
+                                                        style="background: #ffffff; color: #0d424d; box-shadow: 0 1px 3px rgba(0,0,0,0.08); font-size: 0.72rem;">
+                                                        <i class="bi bi-lightning-charge-fill text-warning"></i> Quick
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm rounded-pill px-2 py-0 fw-semibold text-muted reply-mode-btn"
+                                                        data-mode="detailed" id="btnModeDetailed"
+                                                        style="background: transparent; color: #64748b; font-size: 0.72rem;">
+                                                        <i class="bi bi-file-text-fill text-info"></i> Detailed
+                                                    </button>
+                                                </div>
+
+                                                <!-- Voice button -->
+                                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 d-flex align-items-center gap-1 btn-voice-input shadow-none" id="btnVoiceInput" style="font-size: 0.75rem; border-color: #e2e8f0; color: #475569;">
+                                                    <i class="bi bi-mic"></i> Voice
+                                                </button>
+
+                                                <!-- Circular Send button -->
+                                                <button class="btn btn-send-circle rounded-circle p-0 text-white d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
+                                                    type="submit" id="btnSend" title="Send message">
+                                                    <i id="btnSendIcon" class="bi bi-arrow-up fs-5"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </form>
                                 </div>
 
-                                <form id="chatForm" class="chat-input-form position-relative">
-                                    <input type="hidden" id="activeConversationId" value="">
-                                    <input type="hidden" id="activeReplyMode" value="quick">
-                                    <div class="chat-input-box d-flex align-items-center bg-white rounded-pill px-3 py-2 border shadow-sm">
-                                        <textarea class="form-control border-0 bg-transparent px-2 py-1 fs-6 text-dark chat-textarea"
-                                            id="userInput"
-                                            rows="1"
-                                            placeholder="Message Petsfolio AI Analyst... (e.g. Total groomer bookings this month?)"
-                                            autocomplete="off"></textarea>
-                                        <button class="btn btn-send-circle rounded-circle p-0 text-white d-flex align-items-center justify-content-center ms-2 flex-shrink-0"
-                                            type="submit" id="btnSend" title="Send message">
-                                            <i id="btnSendIcon" class="bi bi-arrow-up fs-5"></i>
-                                        </button>
-                                    </div>
-                                    <div class="text-center mt-2">
-                                        <small class="text-muted" style="font-size: 0.73rem;">
-                                            Petsfolio AI Analyst can make mistakes. Verify important business metrics against live database records.
-                                        </small>
-                                    </div>
-                                </form>
+                                <div class="text-center mt-2">
+                                    <small class="text-muted" style="font-size: 0.73rem;">
+                                        Petsfolio BI Analyst queries live database records. Verify critical financial decisions with primary exports.
+                                    </small>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1207,9 +1457,11 @@
             setGeneratingState(true);
 
             const replyMode = $('#activeReplyMode').val() || currentReplyMode || 'quick';
+            const dateRange = window.activeDateRange || 'this_month';
             const streamUrl = baseAdminUrl + 'ai-analyst/stream?conversation_id=' + encodeURIComponent(activeConvId) +
                 '&message=' + encodeURIComponent(cleanMsg) +
                 '&reply_mode=' + encodeURIComponent(replyMode) +
+                '&date_range=' + encodeURIComponent(dateRange) +
                 (isRetry ? '&is_retry=1' : '');
 
             let assistantBubbleId = null;
@@ -1362,43 +1614,43 @@
 
         function resetChatStream() {
             $('#chatStream').html(`
-            <div class="welcome-box text-center py-4 px-3 mb-3 mx-auto">
+            <div class="welcome-box text-center py-5 px-3 mb-3 mx-auto">
                 <div class="welcome-avatar-wrapper mb-3">
-                    <div class="d-inline-flex p-3 rounded-circle shadow-sm" style="background: linear-gradient(135deg, rgba(13,66,77,0.1), rgba(20,184,166,0.15)); border: 1px solid rgba(13,66,77,0.15);">
-                        <i class="bi bi-stars fs-2" style="color: #0d424d;"></i>
+                    <div class="d-inline-flex p-3 rounded-circle shadow-sm" style="width: 64px; height: 64px; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #4f46e5 100%); align-items: center; justify-content: center;">
+                        <i class="bi bi-stars fs-3 text-white"></i>
                     </div>
                 </div>
-                <h3 class="fw-bold text-dark mb-2" style="letter-spacing: -0.5px;">What can I help you analyze today?</h3>
-                <p class="text-muted small mx-auto mb-4" style="max-width: 620px; font-size: 0.92rem; line-height: 1.5;">
-                    Query live CRM leads, Insurance policies, Loyalty rewards, Provider earnings, Notification queues, and database metrics.
+                <h3 class="fw-bold text-dark mb-2" style="letter-spacing: -0.5px;">Hello, <?= esc($adminName ?? 'Vijay') ?>. How can I assist your business?</h3>
+                <p class="text-muted small mx-auto mb-4" style="max-width: 640px; font-size: 0.92rem; line-height: 1.6;">
+                    Your AI Business Intelligence Analyst queries live CRM, Bookings, Service Provider performance, and revenue data to calculate metrics, trends, and operational insights.
                 </p>
 
                 <div class="row g-3 text-start" id="suggestedPrompts">
                     <div class="col-md-6 col-12">
-                        <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="How many active insurance policies are there?">
+                        <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="I want last 5 Days service provider Successful Payment List">
                             <div class="d-flex align-items-center gap-2 mb-1">
-                                <i class="bi bi-shield-check text-primary fs-5"></i>
-                                <span class="fw-bold text-dark small">Insurance Policies</span>
+                                <i class="bi bi-credit-card text-primary fs-5"></i>
+                                <span class="fw-bold text-dark small">SP Payments</span>
                             </div>
-                            <div class="text-muted small">How many active insurance policies are there?</div>
-                        </div>
-                    </div>
-                    <div class="col-md-6 col-12">
-                        <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="How many total loyalty points there, who has maximum,minimum points?">
-                            <div class="d-flex align-items-center gap-2 mb-1">
-                                <i class="bi bi-gift text-success fs-5"></i>
-                                <span class="fw-bold text-dark small">Loyalty Program</span>
-                            </div>
-                            <div class="text-muted small">Who has maximum and minimum loyalty points?</div>
+                            <div class="text-muted small">Last 5 days service provider successful payment list</div>
                         </div>
                     </div>
                     <div class="col-md-6 col-12">
                         <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="How much providers earnings average and who earned maximum,minimum?">
                             <div class="d-flex align-items-center gap-2 mb-1">
-                                <i class="bi bi-wallet2 text-danger fs-5"></i>
+                                <i class="bi bi-wallet2 text-success fs-5"></i>
                                 <span class="fw-bold text-dark small">Provider Earnings</span>
                             </div>
                             <div class="text-muted small">Average provider earnings, maximum and minimum earners</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-12">
+                        <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="What is our lead-to-won conversion rate and active bookings breakdown?">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <i class="bi bi-pie-chart text-info fs-5"></i>
+                                <span class="fw-bold text-dark small">Bookings & Conversion</span>
+                            </div>
+                            <div class="text-muted small">Lead conversion rates, active bookings, and service breakdown</div>
                         </div>
                     </div>
                     <div class="col-md-6 col-12">
@@ -1407,16 +1659,16 @@
                                 <i class="bi bi-bell text-warning fs-5"></i>
                                 <span class="fw-bold text-dark small">Notifications & Bidding</span>
                             </div>
-                            <div class="text-muted small">Who is receiving notifications and submitting bids?</div>
+                            <div class="text-muted small">Providers receiving notifications, active vs submitting bids</div>
                         </div>
                     </div>
                     <div class="col-md-6 col-12">
-                        <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="How many admin, client, provider posts?">
+                        <div class="prompt-card prompt-chip h-100 p-3 rounded-4 border bg-white shadow-sm" data-prompt="How many total loyalty points there, who has maximum,minimum points?">
                             <div class="d-flex align-items-center gap-2 mb-1">
-                                <i class="bi bi-chat-left-text text-info fs-5"></i>
-                                <span class="fw-bold text-dark small">Community Engagement</span>
+                                <i class="bi bi-gift text-danger fs-5"></i>
+                                <span class="fw-bold text-dark small">Loyalty Program</span>
                             </div>
-                            <div class="text-muted small">Post distribution: Admin vs Client vs Service Providers</div>
+                            <div class="text-muted small">Total loyalty points, top point holders and minimum points</div>
                         </div>
                     </div>
                     <div class="col-md-6 col-12">
@@ -1425,12 +1677,12 @@
                                 <i class="bi bi-cash-stack text-secondary fs-5"></i>
                                 <span class="fw-bold text-dark small">Payout Balances</span>
                             </div>
-                            <div class="text-muted small">Cashfree gateway balance and pending withdrawals</div>
+                            <div class="text-muted small">Cashfree gateway balance and pending withdrawal requests</div>
                         </div>
                     </div>
                 </div>
             </div>
-        `);
+            `);
         }
 
         function cleanPromptText(raw) {
@@ -1656,15 +1908,14 @@
                 <div class="chat-bubble-assistant">
                     <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-light">
                         <div class="d-flex align-items-center gap-2">
-                            <div class="ai-avatar-circle">
+                            <div class="ai-avatar-circle" style="width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6 0%, #4f46e5 100%); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem;">
                                 <i class="bi bi-stars"></i>
                             </div>
                             <div>
-                                <strong class="text-dark" style="font-size: 0.94rem;">Petsfolio BI Analyst</strong>
-                                <span class="badge bg-light text-muted border ms-1" style="font-size: 0.68rem; font-weight: 600;">Executive Intelligence</span>
+                                <strong class="text-dark" style="font-size: 0.92rem;">BI Analyst</strong>
+                                ${timestamp ? `<span class="text-muted ms-2" style="font-size: 0.74rem;">${formatMessageTime(timestamp)}</span>` : ''}
                             </div>
                         </div>
-                        ${timestamp ? `<small class="text-muted" style="font-size: 0.74rem;"><i class="bi bi-clock me-1"></i>${formatMessageTime(timestamp)}</small>` : ''}
                     </div>
                     <div class="markdown-body">${formatMarkdown(text)}</div>
                     ${chartCanvasHtml}
@@ -1691,12 +1942,11 @@
                 <div class="chat-bubble-assistant">
                     <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-light">
                         <div class="d-flex align-items-center gap-2">
-                            <div class="ai-avatar-circle">
+                            <div class="ai-avatar-circle" style="width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6 0%, #4f46e5 100%); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem;">
                                 <i class="bi bi-stars"></i>
                             </div>
                             <div>
-                                <strong class="text-dark" style="font-size: 0.94rem;">Petsfolio BI Analyst</strong>
-                                <span class="badge bg-light text-muted border ms-1" style="font-size: 0.68rem; font-weight: 600;">Executive Intelligence</span>
+                                <strong class="text-dark" style="font-size: 0.92rem;">BI Analyst</strong>
                             </div>
                         </div>
                     </div>
@@ -1735,7 +1985,9 @@
                 $(`#${bubbleId} .chat-bubble-assistant`).append(renderActionBarHtml());
             }
 
-            scrollToBottom(false);
+            isUserScrolledUp = false;
+            $('#btnScrollBottom').removeClass('show');
+            scrollToBottom(true);
         }
 
         function appendTypingIndicator() {
@@ -1772,7 +2024,7 @@
                 $('#chatStream').empty();
                 if (res.status && res.messages && res.messages.length > 0) {
                     let lastPrompt = '';
-                    res.messages.forEach(msg => {
+                    res.messages.forEach((msg) => {
                         if (msg.role === 'user') {
                             lastPrompt = msg.content;
                             appendUserMessage(msg.content);
@@ -1793,6 +2045,8 @@
             `);
             });
         }
+
+
 
         // --- MESSAGE ACTION HANDLERS (Copy, Like, Dislike, Retry, Share, Branch, Read Aloud) ---
 
@@ -2135,6 +2389,31 @@
             return `${day} ${month} ${year}, ${hours}:${formattedMinutes} ${ampm}`;
         }
 
+        function formatRelativeTime(dateStr) {
+            if (!dateStr) return '';
+            try {
+                const date = new Date(dateStr.replace(/-/g, '/'));
+                if (isNaN(date.getTime())) return dateStr;
+                const now = new Date();
+                const diffMs = now - date;
+                const diffSecs = Math.floor(diffMs / 1000);
+                const diffMins = Math.floor(diffSecs / 60);
+                const diffHours = Math.floor(diffMins / 60);
+                const diffDays = Math.floor(diffHours / 24);
+
+                if (diffMins < 1) return 'Just now';
+                if (diffMins < 60) return `${diffMins}m ago`;
+                if (diffHours < 24) return `${diffHours}h ago`;
+                if (diffDays === 1) return 'Yesterday';
+                if (diffDays < 7) return `${diffDays}d ago`;
+
+                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                return `${date.getDate()} ${months[date.getMonth()]}`;
+            } catch (e) {
+                return dateStr;
+            }
+        }
+
         function reloadConversationList(preferredId) {
             const userExplicitlyClickedNew = sessionStorage.getItem('ai_user_wanted_new') === '1';
             const targetId = preferredId || activeConvId || localStorage.getItem('ai_active_conv_id') || '';
@@ -2160,24 +2439,64 @@
                         $('#activeConversationId').val(matchedConvId);
                     }
 
-                    let html = '';
+                    // Group conversations chronologically: TODAY, YESTERDAY, PREVIOUS 7 DAYS, OLDER
+                    const groups = {
+                        'TODAY': [],
+                        'YESTERDAY': [],
+                        'PREVIOUS 7 DAYS': [],
+                        'OLDER': []
+                    };
+
+                    const now = new Date();
+                    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+                    const yesterdayMidnight = todayMidnight - (24 * 60 * 60 * 1000);
+                    const sevenDaysAgo = todayMidnight - (7 * 24 * 60 * 60 * 1000);
+
                     res.conversations.forEach(c => {
-                        const activeClass = (String(c.id) === String(activeConvId)) ? 'active' : '';
-                        html += `
-                        <div class="conversation-item d-flex justify-content-between align-items-center ${activeClass}" 
-                             data-id="${c.id}" data-title="${escapeHtml(c.title.toLowerCase())}">
-                            <div class="text-truncate me-2" style="max-width: 170px;">
-                                <div class="fw-semibold text-dark small text-truncate">${escapeHtml(c.title)}</div>
-                                <small class="text-muted" style="font-size: 0.72rem;">
-                                    <i class="bi bi-clock me-1"></i>${formatConversationDateTime(c.created_at)}
-                                </small>
-                            </div>
-                            <button class="btn btn-link text-danger p-0 border-0 btn-delete-conv opacity-75 opacity-100-hover" data-id="${c.id}" title="Delete">
-                                <i class="bi bi-trash"></i>
-                            </button>
-                        </div>
-                    `;
+                        try {
+                            const itemDate = new Date(c.created_at.replace(/-/g, '/')).getTime();
+                            if (itemDate >= todayMidnight) {
+                                groups['TODAY'].push(c);
+                            } else if (itemDate >= yesterdayMidnight) {
+                                groups['YESTERDAY'].push(c);
+                            } else if (itemDate >= sevenDaysAgo) {
+                                groups['PREVIOUS 7 DAYS'].push(c);
+                            } else {
+                                groups['OLDER'].push(c);
+                            }
+                        } catch (e) {
+                            groups['OLDER'].push(c);
+                        }
                     });
+
+                    let html = '';
+                    const groupNames = ['TODAY', 'YESTERDAY', 'PREVIOUS 7 DAYS', 'OLDER'];
+
+                    groupNames.forEach(groupName => {
+                        const items = groups[groupName];
+                        if (items && items.length > 0) {
+                            html += `<div class="conv-group-header">${groupName}</div>`;
+                            items.forEach(c => {
+                                const activeClass = (String(c.id) === String(activeConvId)) ? 'active' : '';
+                                html += `
+                                <div class="conversation-item d-flex justify-content-between align-items-center ${activeClass}" 
+                                     data-id="${c.id}" data-title="${escapeHtml(c.title.toLowerCase())}">
+                                    <div class="d-flex align-items-center me-2 text-truncate" style="max-width: 185px;">
+                                        <i class="bi bi-chat-left-text text-muted me-2 flex-shrink-0" style="font-size: 0.85rem;"></i>
+                                        <div class="text-truncate">
+                                            <div class="fw-semibold text-dark small text-truncate conv-title">${escapeHtml(c.title)}</div>
+                                            <small class="text-muted conv-time" style="font-size: 0.72rem;">${formatRelativeTime(c.created_at)}</small>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-link text-danger p-0 border-0 btn-delete-conv opacity-75 opacity-100-hover" data-id="${c.id}" title="Delete">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                                `;
+                            });
+                        }
+                    });
+
                     $('#conversationList').html(html);
 
                     // Auto load conversation messages if activeConvId is set and stream currently empty
@@ -2201,11 +2520,11 @@
             const stream = document.getElementById('chatStream');
             if (!stream) return;
 
-            const threshold = 120; // px from bottom
+            const threshold = 160; // px from bottom
             const distanceToBottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight;
 
-            // Show direct down button if user scrolled up
-            if (stream.scrollHeight > stream.clientHeight + 80 && distanceToBottom > threshold) {
+            // Show direct down button only if chat has scrollable overflow AND user scrolled up
+            if (stream.scrollHeight > stream.clientHeight + 120 && distanceToBottom > threshold) {
                 isUserScrolledUp = true;
                 $('#btnScrollBottom').addClass('show');
             } else {
@@ -2234,8 +2553,9 @@
                 });
             } else if (!isUserScrolledUp) {
                 stream.scrollTop = stream.scrollHeight;
+                $('#btnScrollBottom').removeClass('show');
             } else {
-                $('#btnScrollBottom').addClass('show');
+                checkScrollPosition();
             }
         }
 
@@ -2255,7 +2575,7 @@
             });
         });
 
-        // Advanced Markdown Formatter supporting GFM Markdown tables, headers, code blocks, lists, bolding & stat callouts
+        // Advanced Markdown Formatter supporting GFM Markdown tables, executive headers, code blocks, metric bullet points, bolding & stat callouts
         function formatMarkdown(text) {
             if (!text) return '';
             let lines = text.split('\n');
@@ -2269,6 +2589,7 @@
             for (let i = 0; i < lines.length; i++) {
                 let line = lines[i];
                 let trimmed = line.trim();
+                let unbolded = trimmed.replace(/^\*\*|\*\*$/g, '').trim();
 
                 // Handle Code Blocks ```lang
                 if (trimmed.startsWith('```')) {
@@ -2317,29 +2638,153 @@
                     if (!inTable) {
                         inTable = true;
                         tableHeaderDone = false;
-                        htmlResult.push('<div class="bi-table-wrapper"><table class="table bi-data-table table-striped table-hover mb-0"><thead><tr>');
-                        cells.forEach(c => htmlResult.push(`<th>${inlineFormatting(c)}</th>`));
+                        window.biTableCounter = (window.biTableCounter || 0) + 1;
+                        const tblId = 'bitbl_' + Date.now() + '_' + window.biTableCounter;
+
+                        htmlResult.push(`
+                            <div class="bi-table-card-container my-3" id="container_${tblId}">
+                                <div class="table-card-toolbar d-flex align-items-center justify-content-between mb-2">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 btn-table-visualize shadow-none" data-target="${tblId}">
+                                        <i class="bi bi-bar-chart-line me-1 text-primary"></i> <span class="viz-btn-text">Visualize</span>
+                                    </button>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-secondary btn-table-action btn-copy-tbl shadow-none" data-target="${tblId}" title="Copy to clipboard">
+                                            <i class="bi bi-clipboard me-1"></i> Copy
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary btn-table-action btn-csv-tbl shadow-none" data-target="${tblId}" title="Download CSV">
+                                            <i class="bi bi-file-earmark-spreadsheet me-1"></i> CSV
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary btn-table-action btn-excel-tbl shadow-none" data-target="${tblId}" title="Download Excel">
+                                            <i class="bi bi-file-earmark-excel me-1"></i> Excel
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="table-chart-box d-none mb-3 p-3 bg-white border rounded-3 shadow-sm" id="chart_box_${tblId}">
+                                    <div class="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom">
+                                        <span class="fw-bold text-dark small chart-title"><i class="bi bi-graph-up me-1 text-primary"></i> Visualization</span>
+                                        <div class="btn-group btn-group-sm">
+                                            <button type="button" class="btn btn-outline-secondary btn-chart-type active shadow-none" data-type="bar" data-target="${tblId}">
+                                                <i class="bi bi-bar-chart"></i> Bar
+                                            </button>
+                                            <button type="button" class="btn btn-outline-secondary btn-chart-type shadow-none" data-type="line" data-target="${tblId}">
+                                                <i class="bi bi-graph-up"></i> Line
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div style="position: relative; height: 260px; width: 100%;">
+                                        <canvas id="canvas_${tblId}"></canvas>
+                                    </div>
+                                </div>
+
+                                <div class="bi-table-wrapper" id="wrap_${tblId}">
+                                    <table class="table nl-table bi-data-table mb-0" id="${tblId}">
+                                        <thead><tr>
+                        `);
+
+                        cells.forEach(c => htmlResult.push(`<th style="background: #f8fafc !important; background-color: #f8fafc !important; background-image: none !important; color: #64748b !important; border-top: none !important; border-bottom: 1px solid #e2e8f0 !important; font-size: 11px !important; font-weight: 700 !important; text-transform: uppercase !important; letter-spacing: 0.06em !important; padding: 12px 16px !important; vertical-align: middle !important; white-space: nowrap !important; text-shadow: none !important; box-shadow: none !important;">${inlineFormatting(c)}</th>`));
                         htmlResult.push('</tr></thead><tbody>');
                     } else {
                         htmlResult.push('<tr>');
-                        cells.forEach(c => htmlResult.push(`<td>${inlineFormatting(c)}</td>`));
+                        cells.forEach(c => htmlResult.push(`<td style="background: #ffffff !important; background-color: #ffffff !important; color: #334155 !important; font-size: 13px !important; padding: 12px 16px !important; border-bottom: 1px solid #f1f5f9 !important; vertical-align: middle !important;">${inlineFormatting(c)}</td>`));
                         htmlResult.push('</tr>');
                     }
                     continue;
                 } else if (inTable) {
                     inTable = false;
-                    htmlResult.push('</tbody></table></div>');
+                    htmlResult.push('</tbody></table></div></div>');
                 }
 
-                // Headings
-                if (trimmed.startsWith('### ')) {
-                    htmlResult.push(`<h6 class="fw-bold text-dark mt-3 mb-2">${inlineFormatting(trimmed.substring(4))}</h6>`);
-                } else if (trimmed.startsWith('#### ')) {
-                    htmlResult.push(`<strong class="text-dark d-block mt-2 mb-1">${inlineFormatting(trimmed.substring(5))}</strong>`);
-                } else if (trimmed.startsWith('• ') || trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
-                    htmlResult.push(`<div class="ps-3 mb-1">• ${inlineFormatting(trimmed.substring(2))}</div>`);
+                // Smart Callout Card (Note / Insights)
+                if (trimmed.startsWith('💡') || trimmed.toLowerCase().startsWith('note:') || trimmed.toLowerCase().startsWith('💡 note:')) {
+                    let noteText = trimmed.replace(/^💡\s*/, '').replace(/^note:\s*/i, '').trim();
+                    htmlResult.push(`
+                        <div class="bi-callout-note d-flex align-items-start gap-2 p-3 my-3 rounded-3">
+                            <i class="bi bi-lightbulb-fill fs-5 flex-shrink-0" style="color: #0d9488; margin-top: -2px;"></i>
+                            <div><strong>Note:</strong> ${inlineFormatting(noteText)}</div>
+                        </div>
+                    `);
+                    continue;
+                }
+
+                // Collapsible Live Database Verification Footer
+                if (trimmed.startsWith('🔍') || trimmed.toLowerCase().startsWith('analyzed live') || trimmed.toLowerCase().startsWith('*analyzed')) {
+                    htmlResult.push(`
+                        <div class="bi-analyzed-footer text-muted small my-2 py-1 px-2 rounded d-inline-flex align-items-center gap-1">
+                            <i class="bi bi-check-circle-fill text-success"></i> ${inlineFormatting(trimmed)}
+                        </div>
+                    `);
+                    continue;
+                }
+
+                // Check for Executive Section Headers (e.g. Summary, Key Numbers, Key Insights, Recommendations, Breakdown)
+                if (/^#+\s*summary\b/i.test(trimmed) || /^summary:?$/i.test(unbolded)) {
+                    htmlResult.push(`<div class="exec-section-header summary-header"><i class="bi bi-file-text-fill me-2"></i><span>Summary</span></div>`);
+                    continue;
+                }
+                if (/^#+\s*(key\s+numbers|key\s+metrics)\b/i.test(trimmed) || /^(key\s+numbers|key\s+metrics):?$/i.test(unbolded)) {
+                    htmlResult.push(`<div class="exec-section-header numbers-header"><i class="bi bi-graph-up me-2"></i><span>Key Numbers & Metrics</span></div>`);
+                    continue;
+                }
+                if (/^#+\s*(key\s+insights|key\s+findings|insights)\b/i.test(trimmed) || /^(key\s+insights|key\s+findings|insights):?$/i.test(unbolded)) {
+                    htmlResult.push(`<div class="exec-section-header insights-header"><i class="bi bi-lightbulb-fill me-2"></i><span>Key Insights</span></div>`);
+                    continue;
+                }
+                if (/^#+\s*(recommendations|action\s+items|next\s+steps)\b/i.test(trimmed) || /^(recommendations|action\s+items|next\s+steps):?$/i.test(unbolded)) {
+                    htmlResult.push(`<div class="exec-section-header actions-header"><i class="bi bi-check2-circle me-2"></i><span>Action Items & Recommendations</span></div>`);
+                    continue;
+                }
+                if (/^#+\s*(detailed\s+breakdown|breakdown)\b/i.test(trimmed) || /^(detailed\s+breakdown|breakdown):?$/i.test(unbolded)) {
+                    htmlResult.push(`<div class="exec-section-header breakdown-header"><i class="bi bi-pie-chart-fill me-2"></i><span>Detailed Breakdown</span></div>`);
+                    continue;
+                }
+
+                // Standard Markdown Headings #, ##, ###, ####, #####, ###### (Remove raw # characters completely)
+                if (/^#{1,6}\s*/.test(trimmed)) {
+                    let hMatch = trimmed.match(/^(#{1,6})\s*(.*)$/);
+                    let hLevel = hMatch ? hMatch[1].length : 1;
+                    let hRawText = hMatch ? hMatch[2].trim() : trimmed.replace(/^#+/, '').trim();
+                    let hText = inlineFormatting(hRawText);
+                    if (hLevel === 1) {
+                        htmlResult.push(`<h4 class="fw-bold text-dark mt-3 mb-2" style="color: #0d424d !important;">${hText}</h4>`);
+                    } else if (hLevel === 2) {
+                        htmlResult.push(`<h5 class="fw-bold text-dark mt-3 mb-2" style="color: #0d424d !important;">${hText}</h5>`);
+                    } else if (hLevel === 3) {
+                        htmlResult.push(`<h6 class="fw-bold text-dark mt-3 mb-2" style="font-weight: 700; color: #1e293b;">${hText}</h6>`);
+                    } else if (hLevel === 4) {
+                        htmlResult.push(`<strong class="text-dark d-block mt-2 mb-1" style="font-size: 0.95rem; color: #1e293b;">${hText}</strong>`);
+                    } else {
+                        htmlResult.push(`<div class="fw-bold text-dark mt-2 mb-1" style="font-size: 0.9rem; color: #334155;">${hText}</div>`);
+                    }
+                    continue;
+                }
+
+                // Bullet points (with smart metric key-value detection)
+                if (trimmed.startsWith('• ') || trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
+                    let bulletContent = trimmed.substring(2).trim();
+                    let colonIdx = bulletContent.indexOf(':');
+                    if (colonIdx > 0 && colonIdx < 35 && !bulletContent.startsWith('http')) {
+                        let key = bulletContent.substring(0, colonIdx + 1);
+                        let val = bulletContent.substring(colonIdx + 1).trim();
+                        htmlResult.push(`
+                        <div class="metric-bullet-row">
+                            <span class="bullet-indicator"></span>
+                            <div class="bullet-text">
+                                <span class="metric-key">${inlineFormatting(key)}</span> ${inlineFormatting(val)}
+                            </div>
+                        </div>
+                    `);
+                    } else {
+                        htmlResult.push(`
+                        <div class="metric-bullet-row">
+                            <span class="bullet-indicator"></span>
+                            <div class="bullet-text">${inlineFormatting(bulletContent)}</div>
+                        </div>
+                    `);
+                    }
+                    continue;
                 } else if (/^\d+\.\s/.test(trimmed)) {
-                    htmlResult.push(`<div class="ps-3 mb-1">${inlineFormatting(trimmed)}</div>`);
+                    htmlResult.push(`<div class="ps-3 mb-1 fw-semibold text-dark">${inlineFormatting(trimmed)}</div>`);
                 } else if (trimmed.length > 0) {
                     htmlResult.push(`<p class="mb-2">${inlineFormatting(trimmed)}</p>`);
                 } else {
@@ -2353,7 +2798,7 @@
             }
 
             if (inTable) {
-                htmlResult.push('</tbody></table></div>');
+                htmlResult.push('</tbody></table></div></div>');
             }
 
             return htmlResult.join('');
@@ -2370,6 +2815,381 @@
             s = s.replace(/`([^`]+)`/g, '<code class="bg-light px-2 py-1 rounded text-danger small">$1</code>');
             return s;
         }
+
+        // ==========================================
+        // TABLE ACTIONS: COPY, CSV, EXCEL, VISUALIZE
+        // ==========================================
+
+        window.tableChartInstances = window.tableChartInstances || {};
+
+        // 1. Copy Table to Clipboard
+        $(document).on('click', '.btn-copy-tbl', function(e) {
+            e.preventDefault();
+            const tblId = $(this).data('target');
+            const $btn = $(this);
+            const $tbl = $('#' + tblId);
+            if (!$tbl.length) return;
+
+            let rowsText = [];
+            const headers = [];
+            $tbl.find('thead th').each(function() {
+                headers.push($(this).text().trim());
+            });
+            if (headers.length) rowsText.push(headers.join('\t'));
+
+            $tbl.find('tbody tr').each(function() {
+                const row = [];
+                $(this).find('td').each(function() {
+                    row.push($(this).text().trim());
+                });
+                if (row.length) rowsText.push(row.join('\t'));
+            });
+
+            const fullText = rowsText.join('\n');
+            navigator.clipboard.writeText(fullText).then(() => {
+                const origHtml = $btn.html();
+                $btn.html('<i class="bi bi-check2 text-success me-1"></i> Copied!');
+                showToast('Table copied to clipboard!');
+                setTimeout(() => $btn.html(origHtml), 2000);
+            }).catch(err => {
+                showToast('Failed to copy table: ' + err);
+            });
+        });
+
+        // 2. Export Table to CSV
+        $(document).on('click', '.btn-csv-tbl', function(e) {
+            e.preventDefault();
+            const tblId = $(this).data('target');
+            const $tbl = $('#' + tblId);
+            if (!$tbl.length) return;
+
+            let csvLines = [];
+            const headers = [];
+            $tbl.find('thead th').each(function() {
+                let text = $(this).text().trim().replace(/"/g, '""');
+                headers.push(`"${text}"`);
+            });
+            if (headers.length) csvLines.push(headers.join(','));
+
+            $tbl.find('tbody tr').each(function() {
+                const row = [];
+                $(this).find('td').each(function() {
+                    let text = $(this).text().trim().replace(/"/g, '""');
+                    row.push(`"${text}"`);
+                });
+                if (row.length) csvLines.push(row.join(','));
+            });
+
+            const csvContent = '\uFEFF' + csvLines.join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'petsfolio_bi_data_' + Date.now() + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('CSV downloaded successfully!');
+        });
+
+        // 3. Export Table to Excel (.xls HTML table)
+        $(document).on('click', '.btn-excel-tbl', function(e) {
+            e.preventDefault();
+            const tblId = $(this).data('target');
+            const $tbl = $('#' + tblId);
+            if (!$tbl.length) return;
+
+            const tableHtml = $tbl[0].outerHTML;
+            const excelTemplate = `
+                <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+                <head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>BI Report</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head>
+                <body>${tableHtml}</body></html>
+            `;
+            const blob = new Blob([excelTemplate], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'petsfolio_bi_report_' + Date.now() + '.xls';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Excel spreadsheet downloaded!');
+        });
+
+        // 4. Visualize Table Toggle
+        $(document).on('click', '.btn-table-visualize', function(e) {
+            e.preventDefault();
+            const tblId = $(this).data('target');
+            const $box = $('#chart_box_' + tblId);
+            const $btn = $(this);
+
+            if ($box.hasClass('d-none')) {
+                $box.removeClass('d-none');
+                $btn.addClass('active');
+                $btn.find('.viz-btn-text').text('Show Table');
+                const activeType = $box.find('.btn-chart-type.active').data('type') || 'bar';
+                renderTableChart(tblId, activeType);
+            } else {
+                $box.addClass('d-none');
+                $btn.removeClass('active');
+                $btn.find('.viz-btn-text').text('Visualize');
+            }
+        });
+
+        // 5. Chart Type Switcher (Bar vs Line)
+        $(document).on('click', '.btn-chart-type', function(e) {
+            e.preventDefault();
+            const tblId = $(this).data('target');
+            const type = $(this).data('type');
+            const $parent = $(this).closest('.btn-group');
+            $parent.find('.btn-chart-type').removeClass('active btn-secondary').addClass('btn-outline-secondary');
+            $(this).addClass('active btn-secondary').removeClass('btn-outline-secondary');
+            renderTableChart(tblId, type);
+        });
+
+        // Dynamic Chart Generator from HTML Table
+        function renderTableChart(tblId, chartType) {
+            const $table = $('#' + tblId);
+            if (!$table.length) return;
+
+            if (window.tableChartInstances[tblId]) {
+                window.tableChartInstances[tblId].destroy();
+                delete window.tableChartInstances[tblId];
+            }
+
+            const headers = [];
+            $table.find('thead th').each(function() {
+                headers.push($(this).text().trim());
+            });
+
+            const rows = [];
+            $table.find('tbody tr').each(function() {
+                const row = [];
+                $(this).find('td').each(function() {
+                    row.push($(this).text().trim());
+                });
+                if (row.length) rows.push(row);
+            });
+
+            if (!headers.length || !rows.length) return;
+
+            // Detect numeric columns and label column
+            const numericColIndices = [];
+            let labelColIndex = 0;
+
+            for (let col = 0; col < headers.length; col++) {
+                let isNumeric = true;
+                let validCount = 0;
+                for (let r = 0; r < rows.length; r++) {
+                    const raw = rows[r][col] ? rows[r][col].replace(/[₹$,%]/g, '').trim() : '';
+                    if (raw !== '' && !isNaN(Number(raw))) {
+                        validCount++;
+                    } else if (raw !== '') {
+                        isNumeric = false;
+                        break;
+                    }
+                }
+                if (isNumeric && validCount > 0) {
+                    numericColIndices.push(col);
+                }
+            }
+
+            for (let col = 0; col < headers.length; col++) {
+                const h = headers[col].toLowerCase();
+                if (h !== 's.no' && h !== 's.no.' && h !== '#' && h !== 'no' && h !== 'id' && !numericColIndices.includes(col)) {
+                    labelColIndex = col;
+                    break;
+                }
+            }
+
+            let labels = [];
+            let datasets = [];
+            const palette = [
+                { bg: 'rgba(13, 148, 136, 0.75)', border: '#0d9488' }, // Teal
+                { bg: 'rgba(99, 102, 241, 0.75)', border: '#6366f1' }, // Indigo
+                { bg: 'rgba(16, 185, 129, 0.75)', border: '#10b981' }, // Emerald
+                { bg: 'rgba(2, 132, 199, 0.75)', border: '#0284c7' },  // Sky
+                { bg: 'rgba(245, 158, 11, 0.75)', border: '#f59e0b' }  // Amber
+            ];
+
+            if (numericColIndices.length > 0) {
+                labels = rows.map(r => r[labelColIndex] || 'Item');
+                numericColIndices.slice(0, 3).forEach((colIdx, i) => {
+                    const colName = headers[colIdx];
+                    const data = rows.map(r => {
+                        const clean = r[colIdx] ? r[colIdx].replace(/[₹$,%]/g, '').trim() : '0';
+                        return parseFloat(clean) || 0;
+                    });
+                    const c = palette[i % palette.length];
+                    datasets.push({
+                        label: colName,
+                        data: data,
+                        backgroundColor: c.bg,
+                        borderColor: c.border,
+                        borderWidth: chartType === 'line' ? 2 : 1,
+                        fill: chartType === 'line' ? false : true,
+                        tension: 0.35,
+                        borderRadius: chartType === 'bar' ? 6 : 0
+                    });
+                });
+                $(`#chart_box_${tblId} .chart-title`).html(`<i class="bi bi-graph-up me-1 text-primary"></i> Visualization: ${escapeHtml(headers[labelColIndex])} & ${numericColIndices.map(idx => escapeHtml(headers[idx])).join(', ')}`);
+            } else {
+                // Category counts fallback
+                const counts = {};
+                rows.forEach(r => {
+                    const cat = r[labelColIndex] || 'Other';
+                    counts[cat] = (counts[cat] || 0) + 1;
+                });
+                labels = Object.keys(counts);
+                datasets.push({
+                    label: headers[labelColIndex] + ' Count',
+                    data: Object.values(counts),
+                    backgroundColor: 'rgba(13, 148, 136, 0.75)',
+                    borderColor: '#0d9488',
+                    borderWidth: 1,
+                    borderRadius: 6
+                });
+                $(`#chart_box_${tblId} .chart-title`).html(`<i class="bi bi-pie-chart me-1 text-primary"></i> Distribution: ${escapeHtml(headers[labelColIndex])}`);
+            }
+
+            const canvas = document.getElementById('canvas_' + tblId);
+            if (!canvas) return;
+
+            window.tableChartInstances[tblId] = new Chart(canvas, {
+                type: chartType || 'bar',
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { boxWidth: 12, font: { family: 'Plus Jakarta Sans', size: 11 } }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'Plus Jakarta Sans', size: 11 } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { font: { family: 'Plus Jakarta Sans', size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // VOICE INPUT (LIVE VOICE & DICTATION)
+        // ==========================================
+        let recognition = null;
+        let isListening = false;
+
+        function initVoiceRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) return null;
+
+            const rec = new SpeechRecognition();
+            rec.continuous = false;
+            rec.interimResults = false;
+            rec.lang = 'en-IN';
+
+            rec.onstart = function() {
+                isListening = true;
+                $('#btnVoiceInput, #btnLiveVoice').addClass('listening').html('<i class="bi bi-record-circle text-danger me-1"></i> Listening...');
+                showToast('Listening... Speak your query clearly.');
+            };
+
+            rec.onresult = function(event) {
+                const transcript = event.results[0][0].transcript;
+                if (transcript) {
+                    const currentVal = $('#userInput').val();
+                    const newVal = currentVal ? currentVal + ' ' + transcript : transcript;
+                    $('#userInput').val(newVal).focus();
+                    $('#userInput').trigger('input');
+                }
+            };
+
+            rec.onerror = function(event) {
+                console.warn('Speech recognition error:', event.error);
+                stopListening();
+                showToast('Voice error: ' + (event.error || 'could not capture speech'));
+            };
+
+            rec.onend = function() {
+                stopListening();
+            };
+
+            return rec;
+        }
+
+        function stopListening() {
+            isListening = false;
+            $('#btnVoiceInput').removeClass('listening').html('<i class="bi bi-mic"></i> Voice');
+            $('#btnLiveVoice').removeClass('listening').html('<i class="bi bi-broadcast"></i> Live Voice');
+        }
+
+        function toggleVoice() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                showToast('Voice input is not supported in this browser. Please use Chrome or Edge.');
+                return;
+            }
+            if (!recognition) {
+                recognition = initVoiceRecognition();
+            }
+            if (isListening) {
+                recognition.stop();
+                stopListening();
+            } else {
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.warn(e);
+                    stopListening();
+                }
+            }
+        }
+
+        $(document).on('click', '#btnVoiceInput, #btnLiveVoice', function(e) {
+            e.preventDefault();
+            toggleVoice();
+        });
+
+        // Shortcut: Press '/' anywhere to focus chat input
+        $(document).on('keydown', function(e) {
+            if (e.key === '/' && !$(e.target).is('input, textarea, [contenteditable="true"]')) {
+                e.preventDefault();
+                $('#userInput').focus();
+            }
+        });
+
+        // Header New Chat button trigger
+        $('#btnHeaderNewChat').on('click', function(e) {
+            e.preventDefault();
+            $('#btnNewChat').click();
+        });
+
+        // Date Range dropdown filter
+        window.activeDateRange = 'this_month';
+        $(document).on('click', '.date-range-opt', function(e) {
+            e.preventDefault();
+            const range = $(this).data('range');
+            const label = $(this).text().trim();
+            window.activeDateRange = range;
+            $('#selectedDateRangeLabel').text(label);
+            $('.date-range-opt').removeClass('active');
+            $(this).addClass('active');
+            showToast(`Date filter updated: ${label}`);
+        });
     });
 </script>
 

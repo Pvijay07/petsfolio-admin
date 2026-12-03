@@ -50,7 +50,7 @@ class Booking extends Model
             ->groupEnd();
 
         $builder->groupBy('walking_service_bookings.id');
-        $builder->orderBy('walking_service_bookings.created_at', 'DESC');
+        $builder->orderBy('CASE WHEN walking_service_bookings.repost = 1 AND walking_service_bookings.updated_at IS NOT NULL THEN walking_service_bookings.updated_at ELSE walking_service_bookings.created_at END', 'DESC', false);
 
         $results = $builder->get()->getResult();
         $this->attachPets($results);
@@ -61,7 +61,7 @@ class Booking extends Model
     {
         $results = $this->db->table('sitting_service_bookings')
             ->select('sitting_service_bookings.*')
-            ->select('packages.package_name AS package_name')
+            ->select('packages.package_name AS package_name,packages.duration_days,packages.price AS package_price')
 
             ->select('users.name as user_name,users.phone as user_phone,users.has_app_installed')
             ->select(
@@ -85,28 +85,41 @@ class Booking extends Model
             ->orWhere('sitting_service_bookings.is_deleted', null)
             ->groupEnd()
             ->groupBy('sitting_service_bookings.id')
-            ->orderBy('sitting_service_bookings.created_at', 'DESC')
+            ->orderBy('CASE WHEN sitting_service_bookings.repost = 1 AND sitting_service_bookings.updated_at IS NOT NULL THEN sitting_service_bookings.updated_at ELSE sitting_service_bookings.created_at END', 'DESC', false)
             ->get()
             ->getResult();
         $this->attachPets($results);
+        $this->attachPackageAndSittingDetails($results);
         return $results;
     }
 
     public function getSittingTracking($booking_id)
     {
+        $hasShare = $this->db->fieldExists('client_share', 'sitting_tracking');
+        $hasPhoto = $this->db->fieldExists('start_photo', 'sitting_tracking');
+
+        $shareSelect = $hasShare
+            ? 'sitting_tracking.client_share, sitting_tracking.provider_share, sitting_tracking.platform_fee'
+            : '(NULL) as client_share, (NULL) as provider_share, (NULL) as platform_fee';
+
+        $photoSelect = $hasPhoto
+            ? 'sitting_tracking.start_photo, sitting_tracking.end_photo'
+            : '(NULL) as start_photo, (NULL) as end_photo';
+
         return $this->db->table('sitting_service_bookings')
-            ->select('sitting_tracking.tracking_date, sitting_tracking.start_time, sitting_tracking.end_time, 
-                 sitting_tracking.status, sitting_tracking.is_approved, sitting_tracking.payment_status, 
-                 sitting_tracking.is_untracked, sitting_tracking.service_time, sitting_tracking.id as track_id')
+            ->select('sitting_tracking.id, sitting_tracking.id as track_id, sitting_tracking.booking_id, sitting_tracking.provider_id, sitting_tracking.pet_id,
+                 sitting_tracking.tracking_date, sitting_tracking.start_time, sitting_tracking.end_time, 
+                 sitting_tracking.status, sitting_tracking.is_approved, sitting_tracking.approved_at, sitting_tracking.payment_status, 
+                 sitting_tracking.is_untracked, sitting_tracking.service_time, ' . $photoSelect . ', ' . $shareSelect)
             ->select('user_service_wallet.sitting_amount as service_amount')
             ->select('user_pets.name as pet_name')
             ->select('user_pets.breed as pet_breed')
 
             ->join('sitting_tracking', 'sitting_tracking.booking_id = sitting_service_bookings.id', 'left')
-            ->join('user_service_wallet', 'user_service_wallet.user_id = sitting_service_bookings.user_id', 'left')
+            ->join('user_service_wallet', 'user_service_wallet.user_id = sitting_service_bookings.user_id AND user_service_wallet.pet_id = sitting_tracking.pet_id', 'left')
             ->join('user_pets', 'user_pets.id = sitting_tracking.pet_id', 'left')
             ->where('sitting_tracking.booking_id', $booking_id)
-            ->whereIn('sitting_service_bookings.status', ['Confirmed', 'Completed'])
+            ->whereIn('sitting_service_bookings.status', ['Confirmed', 'Completed', 'Cancelled', 'In Progress', 'Halted'])
             ->groupBy('sitting_tracking.id')
             ->orderBy('sitting_tracking.tracking_date', 'DESC')
             ->get()
@@ -123,15 +136,16 @@ class Booking extends Model
             ->select('sp_withdrawal_wallet.amount as sp_withdrawal_amount')
             ->select('quotations.bid_amount,quotations.platform_charges')
 
-            ->join('user_service_wallet', 'user_service_wallet.user_id=sitting_service_bookings.user_id')
-            ->join('user_withdrawal_wallet', 'user_withdrawal_wallet.user_id=sitting_service_bookings.user_id')
+            ->join('booking_pets', 'booking_pets.booking_id=sitting_service_bookings.id', 'left')
+            ->join('user_service_wallet', 'user_service_wallet.user_id=sitting_service_bookings.user_id AND user_service_wallet.pet_id=booking_pets.pet_id', 'left')
+            ->join('user_withdrawal_wallet', 'user_withdrawal_wallet.user_id=sitting_service_bookings.user_id', 'left')
             ->join('quotations', 'quotations.booking_id=sitting_service_bookings.id')
             ->join('sp_service_wallet', 'sp_service_wallet.provider_id=quotations.provider_id')
             ->join('sp_withdrawal_wallet', 'sp_withdrawal_wallet.provider_id=quotations.provider_id')
 
             ->where('sitting_service_bookings.id', $booking_id)
-            ->whereIn('sitting_service_bookings.status', ['Confirmed', 'Completed'])
-            ->where('quotations.status', 'Accepted')
+            ->whereIn('sitting_service_bookings.status', ['Confirmed', 'Completed', 'Cancelled', 'In Progress', 'Halted'])
+            ->whereIn('quotations.status', ['Accepted', 'Completed', 'Cancelled'])
             ->get()
             ->getRow();
 
@@ -143,7 +157,7 @@ class Booking extends Model
         $provider_id = $this->db->table('quotations')
             ->select('provider_id')
             ->where('booking_id', $booking_id)
-            ->where('status', 'Accepted')
+            ->whereIn('status', ['Accepted', 'Completed', 'Cancelled'])
             ->get()
             ->getRow()->provider_id ?? null;
 
@@ -167,6 +181,201 @@ class Booking extends Model
             'booking' => $booking,
             'user_histories' => $userHistories,
             'sp_histories' => $spHistories,
+        ];
+    }
+
+    public function getSittingChecklistData($booking_id)
+    {
+        $db = \Config\Database::connect();
+        $apiBase = rtrim(env('apiUrl') ?: (strpos(base_url(), 'staging-admin') !== false ? 'https://staging-api.petsfolio.in/' : 'https://api.petsfolio.in/'), '/') . '/';
+
+        // 1. Checklist media (photos & videos)
+        $mediaRows = $db->table('sitting_checklist_media')
+            ->where('booking_id', $booking_id)
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResult();
+
+        $mediaByDatePet = [];
+        $allMedia = [];
+        foreach ($mediaRows as $m) {
+            $date = !empty($m->scheduled_date) ? date('Y-m-d', strtotime($m->scheduled_date)) : 'all';
+            $petId = $m->pet_id ?? 0;
+            $fileUrl = (strpos($m->file_path, 'http') === 0) ? $m->file_path : ($apiBase . ltrim($m->file_path, '/'));
+            $mediaType = strtolower($m->media_type ?? '');
+            $isVideo = in_array($mediaType, ['video', 'videos']) || in_array(strtolower(pathinfo($m->file_path, PATHINFO_EXTENSION)), ['mp4', 'mov', 'avi', 'mkv', 'webm', '3gp']);
+
+            $item = [
+                'id' => $m->id,
+                'pet_id' => $petId,
+                'media_type' => $isVideo ? 'video' : 'image',
+                'file_url' => $fileUrl,
+                'file_path' => $m->file_path,
+                'scheduled_date' => $m->scheduled_date,
+                'created_at' => $m->created_at ?? null,
+                'title' => 'Checklist Photo',
+                'source' => 'sitting_checklist_media',
+            ];
+            $mediaByDatePet[$date][$petId][] = $item;
+            $allMedia[] = $item;
+        }
+
+        // 1.1 Task-specific media proofs (walk proofs, feeding proofs, medication proofs) from task_media
+        $mediaByTask = [
+            'walk' => [],
+            'feeding' => [],
+            'medication' => [],
+        ];
+
+        if ($db->tableExists('task_media')) {
+            $taskMediaRows = $db->table('task_media')
+                ->where('booking_id', $booking_id)
+                ->orderBy('id', 'ASC')
+                ->get()
+                ->getResult();
+
+            if (!empty($taskMediaRows)) {
+                $walkIds = [];
+                $feedIds = [];
+                $medIds = [];
+                foreach ($taskMediaRows as $tm) {
+                    $tType = strtolower($tm->task_type ?? '');
+                    if ($tType === 'walk') $walkIds[] = $tm->task_id;
+                    elseif ($tType === 'feeding') $feedIds[] = $tm->task_id;
+                    elseif ($tType === 'medication') $medIds[] = $tm->task_id;
+                }
+
+                $taskDates = [];
+                if (!empty($walkIds) && $db->tableExists('pet_walk_schedules')) {
+                    $ws = $db->table('pet_walk_schedules')->whereIn('id', array_unique($walkIds))->get()->getResult();
+                    foreach ($ws as $row) {
+                        $taskDates['walk'][$row->id] = $row->scheduled_date;
+                    }
+                }
+                if (!empty($feedIds) && $db->tableExists('pet_feeding_schedules')) {
+                    $fs = $db->table('pet_feeding_schedules')->whereIn('id', array_unique($feedIds))->get()->getResult();
+                    foreach ($fs as $row) {
+                        $taskDates['feeding'][$row->id] = $row->scheduled_date;
+                    }
+                }
+                if (!empty($medIds) && $db->tableExists('pet_medications')) {
+                    $ms = $db->table('pet_medications')->whereIn('id', array_unique($medIds))->get()->getResult();
+                    foreach ($ms as $row) {
+                        $taskDates['medication'][$row->id] = $row->scheduled_date;
+                    }
+                }
+
+                foreach ($taskMediaRows as $tm) {
+                    $tType = strtolower($tm->task_type ?? '');
+                    $tId = (int)($tm->task_id ?? 0);
+                    $petId = (int)($tm->pet_id ?? 0);
+
+                    $schedDate = $taskDates[$tType][$tId] ?? null;
+                    if (empty($schedDate) && !empty($tm->created_at)) {
+                        $schedDate = date('Y-m-d', strtotime($tm->created_at));
+                    }
+
+                    $dateKey = !empty($schedDate) ? date('Y-m-d', strtotime($schedDate)) : 'all';
+                    $fileUrl = (strpos($tm->file_path, 'http') === 0) ? $tm->file_path : ($apiBase . ltrim($tm->file_path, '/'));
+                    $mediaType = strtolower($tm->media_type ?? '');
+                    $isVideo = in_array($mediaType, ['video', 'videos']) || in_array(strtolower(pathinfo($tm->file_path, PATHINFO_EXTENSION)), ['mp4', 'mov', 'avi', 'mkv', 'webm', '3gp']);
+
+                    $title = ucfirst($tType) . ' Session Proof';
+                    $item = [
+                        'id' => 'tm_' . $tm->id,
+                        'pet_id' => $petId,
+                        'task_type' => $tType,
+                        'task_id' => $tId,
+                        'media_type' => $isVideo ? 'video' : 'image',
+                        'file_url' => $fileUrl,
+                        'file_path' => $tm->file_path,
+                        'scheduled_date' => $schedDate,
+                        'created_at' => $tm->created_at ?? null,
+                        'title' => $title,
+                        'source' => 'task_media',
+                    ];
+
+                    $mediaByDatePet[$dateKey][$petId][] = $item;
+                    $allMedia[] = $item;
+
+                    if ($isVideo) {
+                        $mediaByTask[$tType][$tId]['videos'][] = $item;
+                    } else {
+                        $mediaByTask[$tType][$tId]['images'][] = $item;
+                    }
+                }
+            }
+        }
+
+        // 2. Care Routines
+        $routines = $db->table('pet_care_routines')
+            ->where('booking_id', $booking_id)
+            ->get()
+            ->getResult();
+
+        $routineIds = array_filter(array_column($routines, 'id'));
+        $routinesByPet = [];
+        foreach ($routines as $r) {
+            $routinesByPet[$r->pet_id] = $r;
+        }
+
+        $feedingByRoutine = [];
+        $medsByRoutine = [];
+        $walksByRoutine = [];
+
+        if (!empty($routineIds)) {
+            $feeds = $db->table('pet_feeding_schedules')
+                ->whereIn('routine_id', $routineIds)
+                ->orderBy('feeding_time', 'ASC')
+                ->get()
+                ->getResult();
+            foreach ($feeds as $f) {
+                $f->videos = $mediaByTask['feeding'][$f->id]['videos'] ?? [];
+                $f->images = $mediaByTask['feeding'][$f->id]['images'] ?? [];
+                $fDate = !empty($f->scheduled_date) ? date('Y-m-d', strtotime($f->scheduled_date)) : 'all';
+                $feedingByRoutine[$f->routine_id][$fDate][] = $f;
+            }
+
+            $meds = $db->table('pet_medications')
+                ->whereIn('routine_id', $routineIds)
+                ->orderBy('medicine_time', 'ASC')
+                ->get()
+                ->getResult();
+            foreach ($meds as $md) {
+                $md->videos = $mediaByTask['medication'][$md->id]['videos'] ?? [];
+                $md->images = $mediaByTask['medication'][$md->id]['images'] ?? [];
+                $mDate = !empty($md->scheduled_date) ? date('Y-m-d', strtotime($md->scheduled_date)) : 'all';
+                $medsByRoutine[$md->routine_id][$mDate][] = $md;
+            }
+
+            $walks = $db->table('pet_walk_schedules')
+                ->whereIn('routine_id', $routineIds)
+                ->orderBy('walk_time', 'ASC')
+                ->get()
+                ->getResult();
+            foreach ($walks as $w) {
+                $w->videos = $mediaByTask['walk'][$w->id]['videos'] ?? [];
+                $w->images = $mediaByTask['walk'][$w->id]['images'] ?? [];
+                $wDate = !empty($w->scheduled_date) ? date('Y-m-d', strtotime($w->scheduled_date)) : 'all';
+                $walksByRoutine[$w->routine_id][$wDate][] = $w;
+            }
+        }
+
+        // 3. Overall checklists
+        $overallChecklists = $db->table('pet_care_checklists')
+            ->where('booking_id', $booking_id)
+            ->get()
+            ->getResult();
+
+        return [
+            'mediaByDatePet' => $mediaByDatePet,
+            'allMedia' => $allMedia,
+            'mediaByTask' => $mediaByTask,
+            'routinesByPet' => $routinesByPet,
+            'feedingByRoutine' => $feedingByRoutine,
+            'medsByRoutine' => $medsByRoutine,
+            'walksByRoutine' => $walksByRoutine,
+            'overallChecklists' => $overallChecklists,
         ];
     }
 
@@ -196,7 +405,7 @@ class Booking extends Model
             ->orWhere('grooming_service_bookings.is_deleted', null)
             ->groupEnd()
             ->groupBy('grooming_service_bookings.id')
-            ->orderBy('grooming_service_bookings.created_at', 'DESC')
+            ->orderBy('CASE WHEN grooming_service_bookings.repost = 1 AND grooming_service_bookings.updated_at IS NOT NULL THEN grooming_service_bookings.updated_at ELSE grooming_service_bookings.created_at END', 'DESC', false)
             ->get()
             ->getResult();
 
@@ -225,9 +434,17 @@ class Booking extends Model
 
     public function getBookingAddons($id, $service_id)
     {
-        return $this->db->table('booking_addons')
-            ->select('booking_addons.addon, booking_addons.addon as name, COALESCE(NULLIF(booking_addons.price, 0), MAX(addons.price), 0) as price, MAX(addons.price) as addon_table_price, COALESCE(NULLIF(booking_addons.price, 0), MAX(addons.price), 0) as addon_price')
-            ->join('addons', 'TRIM(addons.name) = TRIM(booking_addons.addon) AND (addons.service_id = booking_addons.service_id OR addons.service_id = ' . (int) $service_id . ')', 'left')
+        $hasAddonId = $this->db->fieldExists('addon_id', 'booking_addons');
+        $builder = $this->db->table('booking_addons')
+            ->select('booking_addons.addon, booking_addons.addon as name, COALESCE(NULLIF(booking_addons.price, 0), MAX(addons.price), 0) as price, MAX(addons.price) as addon_table_price, COALESCE(NULLIF(booking_addons.price, 0), MAX(addons.price), 0) as addon_price');
+
+        if ($hasAddonId) {
+            $builder->join('addons', 'addons.id = booking_addons.addon_id OR (booking_addons.addon_id IS NULL AND LOWER(TRIM(addons.name)) = LOWER(TRIM(booking_addons.addon)) AND (addons.service_id = booking_addons.service_id OR addons.service_id = ' . (int) $service_id . '))', 'left');
+        } else {
+            $builder->join('addons', 'TRIM(addons.name) = TRIM(booking_addons.addon) AND (addons.service_id = booking_addons.service_id OR addons.service_id = ' . (int) $service_id . ')', 'left');
+        }
+
+        return $builder
             ->where('booking_addons.booking_id', $id)
             ->where('booking_addons.service_id', $service_id)
             ->groupBy('booking_addons.id')
@@ -262,10 +479,10 @@ class Booking extends Model
             ->countAllResults();
     }
 
-    public function getWalkingBooking()
+    public function getWalkingBooking($userId = null)
     {
-        return $this->db->table('walking_service_bookings')
-            ->select('walking_service_bookings.id,walking_service_bookings.service_start_date,walking_service_bookings.service_end_date,walking_service_bookings.preferable_time,walking_service_bookings.created_at,walking_service_bookings.total_price,,walking_service_bookings.status')
+        $builder = $this->db->table('walking_service_bookings')
+            ->select('walking_service_bookings.id,walking_service_bookings.service_start_date,walking_service_bookings.service_end_date,walking_service_bookings.preferable_time,walking_service_bookings.created_at,COALESCE(walking_service_bookings.final_payable, walking_service_bookings.total_price, 0) as total_price,walking_service_bookings.status')
             ->select('packages.package_name as package_name')
             ->select('services.name as service_name')
             ->select('users.name as user_name')
@@ -282,11 +499,94 @@ class Booking extends Model
             ->groupStart()
             ->where('walking_service_bookings.is_deleted', 0)
             ->orWhere('walking_service_bookings.is_deleted', null)
-            ->groupEnd()
-            ->orderBy('walking_service_bookings.id', 'DESC')
+            ->groupEnd();
+
+        if (!empty($userId)) {
+            $builder->where('walking_service_bookings.user_id', (int)$userId);
+        }
+
+        return $builder->orderBy('walking_service_bookings.id', 'DESC')
             ->groupBy('walking_service_bookings.id')
             ->get()
             ->getResult();
+    }
+
+    /**
+     * Retrieve all bookings across Walking, Grooming, Training, and Sitting for a specific user
+     */
+    public function getAllBookingsForUser($userId)
+    {
+        $userId = (int)$userId;
+        $allBookings = [];
+
+        // 1. Walking
+        $walkings = $this->db->table('walking_service_bookings w')
+            ->select("w.id, w.service_start_date, w.service_end_date, w.preferable_time, w.created_at, COALESCE(w.final_payable, w.total_price, 0) as total_price, w.status, 'Walking' as service_name, p.package_name, u.name as user_name, COALESCE(up.name, '') as pet_name, up.type, up.breed")
+            ->join('packages p', 'p.id = w.package_id', 'left')
+            ->join('users u', 'u.id = w.user_id', 'left')
+            ->join('booking_pets bp', 'bp.booking_id = w.id', 'left')
+            ->join('user_pets up', 'up.id = bp.pet_id', 'left')
+            ->where('w.user_id', $userId)
+            ->groupStart()->where('w.is_deleted', 0)->orWhere('w.is_deleted', null)->groupEnd()
+            ->groupBy('w.id')
+            ->get()->getResult();
+        if (!empty($walkings)) {
+            $allBookings = array_merge($allBookings, $walkings);
+        }
+
+        // 2. Grooming
+        $groomings = $this->db->table('grooming_service_bookings g')
+            ->select("g.id, g.service_start_date, NULL as service_end_date, g.preferable_time, g.created_at, COALESCE(g.final_payable, g.total_price, 0) as total_price, g.status, 'Grooming' as service_name, p.package_name, u.name as user_name, COALESCE(up.name, '') as pet_name, up.type, up.breed")
+            ->join('packages p', 'p.id = g.package_id', 'left')
+            ->join('users u', 'u.id = g.user_id', 'left')
+            ->join('booking_pets bp', 'bp.booking_id = g.id', 'left')
+            ->join('user_pets up', 'up.id = bp.pet_id', 'left')
+            ->where('g.user_id', $userId)
+            ->groupStart()->where('g.is_deleted', 0)->orWhere('g.is_deleted', null)->groupEnd()
+            ->groupBy('g.id')
+            ->get()->getResult();
+        if (!empty($groomings)) {
+            $allBookings = array_merge($allBookings, $groomings);
+        }
+
+        // 3. Training
+        $trainings = $this->db->table('training_service_bookings t')
+            ->select("t.id, t.service_start_date, NULL as service_end_date, t.preferable_time, t.created_at, COALESCE(t.final_payable, t.total_price, 0) as total_price, t.status, 'Training' as service_name, p.package_name, u.name as user_name, COALESCE(up.name, '') as pet_name, up.type, up.breed")
+            ->join('packages p', 'p.id = t.package_id', 'left')
+            ->join('users u', 'u.id = t.user_id', 'left')
+            ->join('booking_pets bp', 'bp.booking_id = t.id', 'left')
+            ->join('user_pets up', 'up.id = bp.pet_id', 'left')
+            ->where('t.user_id', $userId)
+            ->groupStart()->where('t.is_deleted', 0)->orWhere('t.is_deleted', null)->groupEnd()
+            ->groupBy('t.id')
+            ->get()->getResult();
+        if (!empty($trainings)) {
+            $allBookings = array_merge($allBookings, $trainings);
+        }
+
+        // 4. Sitting
+        $sittings = $this->db->table('sitting_service_bookings s')
+            ->select("s.id, s.service_start_date, NULL as service_end_date, s.preferable_time, s.created_at, COALESCE(s.final_payable, s.total_price, 0) as total_price, s.status, 'Sitting' as service_name, p.package_name, u.name as user_name, COALESCE(up.name, '') as pet_name, up.type, up.breed")
+            ->join('packages p', 'p.id = s.package_id', 'left')
+            ->join('users u', 'u.id = s.user_id', 'left')
+            ->join('booking_pets bp', 'bp.booking_id = s.id', 'left')
+            ->join('user_pets up', 'up.id = bp.pet_id', 'left')
+            ->where('s.user_id', $userId)
+            ->groupStart()->where('s.is_deleted', 0)->orWhere('s.is_deleted', null)->groupEnd()
+            ->groupBy('s.id')
+            ->get()->getResult();
+        if (!empty($sittings)) {
+            $allBookings = array_merge($allBookings, $sittings);
+        }
+
+        // Sort by created_at descending
+        usort($allBookings, function ($a, $b) {
+            $tA = !empty($a->created_at) ? strtotime($a->created_at) : 0;
+            $tB = !empty($b->created_at) ? strtotime($b->created_at) : 0;
+            return $tB - $tA;
+        });
+
+        return $allBookings;
     }
 
     public function getWalkingQuotes($booking_id)
@@ -449,7 +749,7 @@ class Booking extends Model
             ->groupEnd()
 
             ->groupBy('training_service_bookings.id')
-            ->orderBy('training_service_bookings.created_at', 'DESC')
+            ->orderBy('CASE WHEN training_service_bookings.repost = 1 AND training_service_bookings.updated_at IS NOT NULL THEN training_service_bookings.updated_at ELSE training_service_bookings.created_at END', 'DESC', false)
             ->get()
             ->getResult();
 
@@ -490,27 +790,37 @@ class Booking extends Model
         $walking = $this->db->table('walking_service_bookings')
             ->join('quotations', 'quotations.booking_id = walking_service_bookings.id', 'left')
             ->where('walking_service_bookings.status', $status)
-            ->where('walking_service_bookings.is_deleted', false)
+            ->groupStart()->where('walking_service_bookings.is_deleted', 0)->orWhere('walking_service_bookings.is_deleted', null)->groupEnd()
             ->where('quotations.id IS NULL')
             ->countAllResults();
 
         $grooming = $this->db->table('grooming_service_bookings')
             ->join('quotations', 'quotations.booking_id = grooming_service_bookings.id', 'left')
             ->where('grooming_service_bookings.status', $status)
+            ->groupStart()->where('grooming_service_bookings.is_deleted', 0)->orWhere('grooming_service_bookings.is_deleted', null)->groupEnd()
             ->where('quotations.id IS NULL')
             ->countAllResults();
 
         $training = $this->db->table('training_service_bookings')
             ->join('quotations', 'quotations.booking_id = training_service_bookings.id', 'left')
             ->where('training_service_bookings.status', $status)
+            ->groupStart()->where('training_service_bookings.is_deleted', 0)->orWhere('training_service_bookings.is_deleted', null)->groupEnd()
+            ->where('quotations.id IS NULL')
+            ->countAllResults();
+
+        $sitting = $this->db->table('sitting_service_bookings')
+            ->join('quotations', 'quotations.booking_id = sitting_service_bookings.id', 'left')
+            ->where('sitting_service_bookings.status', $status)
+            ->groupStart()->where('sitting_service_bookings.is_deleted', 0)->orWhere('sitting_service_bookings.is_deleted', null)->groupEnd()
             ->where('quotations.id IS NULL')
             ->countAllResults();
 
         return [
-            'total' => $walking + $grooming + $training,
+            'total' => $walking + $grooming + $training + $sitting,
             'walking' => $walking,
             'grooming' => $grooming,
-            'training' => $training
+            'training' => $training,
+            'sitting' => $sitting
         ];
     }
 
@@ -550,15 +860,17 @@ class Booking extends Model
 
     public function getHaltedBookingsCount()
     {
-        $walking = $this->db->table('walking_service_bookings')->where('status', 'Halted')->countAllResults();
-        $grooming = $this->db->table('grooming_service_bookings')->where('status', 'Halted')->countAllResults();
-        $training = $this->db->table('training_service_bookings')->where('status', 'Halted')->countAllResults();
+        $walking = $this->db->table('walking_service_bookings')->where('status', 'Halted')->groupStart()->where('is_deleted', 0)->orWhere('is_deleted', null)->groupEnd()->countAllResults();
+        $grooming = $this->db->table('grooming_service_bookings')->where('status', 'Halted')->groupStart()->where('is_deleted', 0)->orWhere('is_deleted', null)->groupEnd()->countAllResults();
+        $training = $this->db->table('training_service_bookings')->where('status', 'Halted')->groupStart()->where('is_deleted', 0)->orWhere('is_deleted', null)->groupEnd()->countAllResults();
+        $sitting = $this->db->table('sitting_service_bookings')->where('status', 'Halted')->groupStart()->where('is_deleted', 0)->orWhere('is_deleted', null)->groupEnd()->countAllResults();
 
         return [
-            'total' => $walking + $grooming + $training,
+            'total' => $walking + $grooming + $training + $sitting,
             'walking' => $walking,
             'grooming' => $grooming,
-            'training' => $training
+            'training' => $training,
+            'sitting' => $sitting
         ];
     }
 
@@ -714,7 +1026,7 @@ class Booking extends Model
             ->groupEnd()
 
             ->groupBy('training_service_bookings.id')
-            ->orderBy('training_service_bookings.created_at', 'DESC')
+            ->orderBy('CASE WHEN training_service_bookings.repost = 1 AND training_service_bookings.updated_at IS NOT NULL THEN training_service_bookings.updated_at ELSE training_service_bookings.created_at END', 'DESC', false)
             ->get()
             ->getResult();
 
@@ -820,7 +1132,7 @@ class Booking extends Model
             ->where('training_service_bookings.is_deleted', 1)
 
             ->groupBy('training_service_bookings.id')
-            ->orderBy('training_service_bookings.created_at', 'DESC')
+            ->orderBy('CASE WHEN training_service_bookings.repost = 1 AND training_service_bookings.updated_at IS NOT NULL THEN training_service_bookings.updated_at ELSE training_service_bookings.created_at END', 'DESC', false)
             ->get()
             ->getResult();
         return array_merge($walking, $grooming, $training);
@@ -1044,7 +1356,7 @@ class Booking extends Model
             ->whereIn('quotations.status', ['Accepted', 'Completed'])
 
             ->groupBy('training_service_bookings.id')
-            ->orderBy('training_service_bookings.created_at', 'DESC')
+            ->orderBy('CASE WHEN training_service_bookings.repost = 1 AND training_service_bookings.updated_at IS NOT NULL THEN training_service_bookings.updated_at ELSE training_service_bookings.created_at END', 'DESC', false)
             ->get()
             ->getResult();
         return array_merge($walking, $grooming, $training);
@@ -1411,11 +1723,20 @@ class Booking extends Model
 
     public function getGroomingTrackingAddons($booking_id, $provider_id, $pet_id)
     {
-        return $this->db->table('booking_addons')
+        $hasAddonId = $this->db->fieldExists('addon_id', 'booking_addons');
+        $builder = $this->db->table('booking_addons')
             ->select('booking_addons.addon, grooming_tracking.status, grooming_tracking.is_approved')
-            ->select('addons.price as addon_cost')
-            ->join('addons', 'addons.name = booking_addons.addon', 'left')
-            ->join('grooming_tracking', 'grooming_tracking.booking_id = booking_addons.booking_id AND grooming_tracking.addon = booking_addons.addon AND grooming_tracking.pet_id = ' . (int) $pet_id, 'left')
+            ->select('COALESCE(addons.price, 0) as addon_cost');
+
+        if ($hasAddonId) {
+            $builder->join('addons', 'addons.id = booking_addons.addon_id OR (booking_addons.addon_id IS NULL AND LOWER(TRIM(addons.name)) = LOWER(TRIM(booking_addons.addon)))', 'left')
+                ->join('grooming_tracking', 'grooming_tracking.booking_id = booking_addons.booking_id AND (grooming_tracking.addon = booking_addons.addon OR (booking_addons.addon_id IS NOT NULL AND grooming_tracking.addon = addons.name)) AND grooming_tracking.pet_id = ' . (int) $pet_id, 'left');
+        } else {
+            $builder->join('addons', 'addons.name = booking_addons.addon', 'left')
+                ->join('grooming_tracking', 'grooming_tracking.booking_id = booking_addons.booking_id AND grooming_tracking.addon = booking_addons.addon AND grooming_tracking.pet_id = ' . (int) $pet_id, 'left');
+        }
+
+        return $builder
             ->where('booking_addons.booking_id', $booking_id)
             ->get()
             ->getResult();
@@ -1675,8 +1996,13 @@ class Booking extends Model
     }
     public function getBookingTracking($booking_id)
     {
+        $hasPhoto = $this->db->fieldExists('start_photo', 'walking_tracking');
+        $photoSelect = $hasPhoto
+            ? 'walking_tracking.start_photo, walking_tracking.end_photo'
+            : '(NULL) as start_photo, (NULL) as end_photo';
+
         return $this->db->table('walking_tracking')
-            ->select('walking_tracking.id, walking_tracking.booking_id, walking_tracking.pet_id, walking_tracking.tracking_date,walking_tracking.start_time,walking_tracking.end_time,walking_tracking.status,walking_tracking.payment_status')
+            ->select('walking_tracking.id, walking_tracking.booking_id, walking_tracking.pet_id, walking_tracking.tracking_date, walking_tracking.start_time, walking_tracking.end_time, walking_tracking.status, walking_tracking.payment_status, ' . $photoSelect)
             ->select('user_pets.name as pet_name')
             ->select('service_providers.name as provider_name')
             ->select('service_providers.email as provider_email')
@@ -1809,31 +2135,16 @@ class Booking extends Model
             ->where('service_time <', 'start_time')
             ->countAllResults();
 
-        $pending_verification = $this->db->table('service_providers')
-            ->join('sp_verifications', 'sp_verifications.provider_id = service_providers.id', 'left')
-            ->join('sp_walking_details', 'sp_walking_details.provider_id = service_providers.id', 'left')
-            ->join('sp_grooming_details', 'sp_grooming_details.provider_id = service_providers.id', 'left')
-            ->join('sp_training_details', 'sp_training_details.provider_id = service_providers.id', 'left')
-            ->join('sp_boarding_details', 'sp_boarding_details.provider_id = service_providers.id', 'left')
-            ->groupStart()
-            ->groupStart()
-            ->where('sp_walking_details.certificate !=', null)
-            ->where('sp_verifications.walking_verified', 0)
-            ->groupEnd()
-            ->orGroupStart()
-            ->where('sp_grooming_details.certificate !=', null)
-            ->where('sp_verifications.grooming_verified', 0)
-            ->groupEnd()
-            ->orGroupStart()
-            ->where('sp_training_details.certificate !=', null)
-            ->where('sp_verifications.training_verified', 0)
-            ->groupEnd()
-            ->orGroupStart()
-            ->where('sp_boarding_details.certificate !=', null)
-            ->where('sp_verifications.boarding_verified', 0)
-            ->groupEnd()
-            ->groupEnd()
-            ->countAllResults();
+        $pending_verification = 0;
+        try {
+            $row = $this->db->query("SELECT count(DISTINCT service_providers.id) as cnt FROM service_providers JOIN sp_services ON sp_services.provider_id = service_providers.id WHERE sp_services.payment_paid = 1 AND (sp_services.call_verified = 0 OR sp_services.call_verified IS NULL)")->getRow();
+            $pending_verification = (int)($row->cnt ?? 0);
+        } catch (\Throwable $e) {}
+
+        $pending_kyc = 0;
+        try {
+            $pending_kyc = $this->db->table('service_providers')->where('status', 'pending_kyc')->countAllResults();
+        } catch (\Throwable $e) {}
 
         $client_refund_requests = $this->db->table('user_refunds')
             ->whereIn('status', ['requested', 'pending'])
@@ -1848,6 +2159,7 @@ class Booking extends Model
             'absents' => $absents,
             'lates' => $lates,
             'pending_verification' => $pending_verification,
+            'pending_kyc' => $pending_kyc,
             'client_refund_requests' => $client_refund_requests,
             'client_supports' => $client_supports,
             'sp_supports' => $sp_supports,
@@ -1870,7 +2182,8 @@ class Booking extends Model
                 'service_end_date'   => $end_date,
                 'status'             => 'New',
                 'repost'             => 1,
-                'pricing_version'    => 2
+                'pricing_version'    => 2,
+                'updated_at'         => date('Y-m-d H:i:s'),
             ]);
     }
     public function repostGroomingBooking($table, $booking_id, $start_date)
@@ -1881,7 +2194,8 @@ class Booking extends Model
                 'service_start_date' => $start_date,
                 'status'             => 'New',
                 'repost'             => 1,
-                'pricing_version'    => 2
+                'pricing_version'    => 2,
+                'updated_at'         => date('Y-m-d H:i:s'),
             ]);
     }
     public function repostTrainingBooking($table, $booking_id, $start_date)
@@ -1892,7 +2206,8 @@ class Booking extends Model
                 'service_start_date' => $start_date,
                 'status'             => 'New',
                 'repost'             => 1,
-                'pricing_version'    => 2
+                'pricing_version'    => 2,
+                'updated_at'         => date('Y-m-d H:i:s'),
             ]);
     }
     public function repostSittingBooking($table, $booking_id, $start_date)
@@ -1903,7 +2218,8 @@ class Booking extends Model
                 'service_start_date' => $start_date,
                 'status'             => 'New',
                 'repost'             => 1,
-                'pricing_version'    => 2
+                'pricing_version'    => 2,
+                'updated_at'         => date('Y-m-d H:i:s'),
             ]);
     }
     public function repostBoardingBooking($table, $booking_id, $start_date)
@@ -1913,9 +2229,11 @@ class Booking extends Model
             ->update([
                 'service_start_date' => $start_date,
                 'status'             => 'New',
-                'pricing_version'    => 2
+                'pricing_version'    => 2,
+                'updated_at'         => date('Y-m-d H:i:s'),
             ]);
     }
+
     public function getMostRequests()
     {
         // Grooming bookings grouped by area
@@ -2027,7 +2345,7 @@ class Booking extends Model
             ->orWhere('training_service_bookings.is_deleted', null)
             ->groupEnd()
             ->groupBy('training_service_bookings.id')
-            ->orderBy('training_service_bookings.created_at', 'DESC')
+            ->orderBy('CASE WHEN training_service_bookings.repost = 1 AND training_service_bookings.updated_at IS NOT NULL THEN training_service_bookings.updated_at ELSE training_service_bookings.created_at END', 'DESC', false)
             ->get()
             ->getResult();
         $this->attachPets($results);
@@ -2062,10 +2380,21 @@ class Booking extends Model
     }
     public function getTracking($booking_id)
     {
+        $hasPhoto = $this->db->fieldExists('start_photo', 'walking_tracking');
+        $hasShare = $this->db->fieldExists('client_share', 'walking_tracking');
+
+        $photoSelect = $hasPhoto
+            ? 'walking_tracking.start_photo, walking_tracking.end_photo'
+            : '(NULL) as start_photo, (NULL) as end_photo';
+
+        $shareSelect = $hasShare
+            ? ', walking_tracking.client_share, walking_tracking.provider_share, walking_tracking.platform_fee'
+            : '';
+
         return $this->db->table('walking_service_bookings')
-            ->select('walking_tracking.tracking_date, walking_tracking.start_time, walking_tracking.end_time, 
+            ->select('walking_tracking.id, walking_tracking.id as track_id, walking_tracking.tracking_date, walking_tracking.start_time, walking_tracking.end_time, 
                  walking_tracking.status, walking_tracking.is_approved, walking_tracking.payment_status, 
-                 walking_tracking.is_untracked, walking_tracking.service_time, walking_tracking.provider_id')
+                 walking_tracking.is_untracked, walking_tracking.service_time, walking_tracking.provider_id, ' . $photoSelect . $shareSelect)
             ->select('walk_payment_requests.reason as request_reason, walk_payment_requests.status as request_status, walk_payment_requests.proof_image')
 
             ->select('user_service_wallet.walking_amount as service_amount')
@@ -2074,7 +2403,7 @@ class Booking extends Model
 
             ->join('walking_tracking', 'walking_tracking.booking_id = walking_service_bookings.id', 'left')
             ->join('walk_payment_requests', 'walk_payment_requests.tracking_id = walking_tracking.id', 'left')
-            ->join('user_service_wallet', 'user_service_wallet.user_id = walking_service_bookings.user_id', 'left')
+            ->join('user_service_wallet', 'user_service_wallet.user_id = walking_service_bookings.user_id AND user_service_wallet.pet_id = walking_tracking.pet_id', 'left')
             ->join('user_pets', 'user_pets.id = walking_tracking.pet_id', 'left')
             ->where('walking_tracking.booking_id', $booking_id)
             ->whereIn('walking_service_bookings.status', ['Confirmed', 'Completed', 'Cancelled'])
@@ -2094,14 +2423,15 @@ class Booking extends Model
             ->select('sp_withdrawal_wallet.amount as sp_withdrawal_amount')
             ->select('quotations.bid_amount,quotations.platform_charges')
 
-            ->join('user_service_wallet', 'user_service_wallet.user_id=walking_service_bookings.user_id')
-            ->join('user_withdrawal_wallet', 'user_withdrawal_wallet.user_id=walking_service_bookings.user_id')
+            ->join('booking_pets', 'booking_pets.booking_id=walking_service_bookings.id', 'left')
+            ->join('user_service_wallet', 'user_service_wallet.user_id=walking_service_bookings.user_id AND user_service_wallet.pet_id=booking_pets.pet_id', 'left')
+            ->join('user_withdrawal_wallet', 'user_withdrawal_wallet.user_id=walking_service_bookings.user_id', 'left')
             ->join('quotations', 'quotations.booking_id=walking_service_bookings.id')
             ->join('sp_service_wallet', 'sp_service_wallet.provider_id=quotations.provider_id')
             ->join('sp_withdrawal_wallet', 'sp_withdrawal_wallet.provider_id=quotations.provider_id')
             ->where('walking_service_bookings.id', $booking_id)
-            ->whereIn('walking_service_bookings.status', ['Confirmed', 'Completed'])
-            ->where('quotations.status', 'Accepted')
+            ->whereIn('walking_service_bookings.status', ['Confirmed', 'Completed', 'Cancelled', 'In Progress', 'Halted'])
+            ->whereIn('quotations.status', ['Accepted', 'Completed', 'Cancelled'])
             ->get()
             ->getRow();
 
@@ -2113,7 +2443,7 @@ class Booking extends Model
         $provider_id = $this->db->table('quotations')
             ->select('provider_id')
             ->where('booking_id', $booking_id)
-            ->where('status', 'Accepted')
+            ->whereIn('status', ['Accepted', 'Completed', 'Cancelled'])
             ->get()
             ->getRow()->provider_id ?? null;
 
@@ -2142,22 +2472,27 @@ class Booking extends Model
 
     public function getTrainingTracking($booking_id)
     {
+        $hasShare = $this->db->fieldExists('client_share', 'training_tracking');
+        $shareSelect = $hasShare
+            ? 'training_tracking.client_share, training_tracking.provider_share, training_tracking.platform_fee'
+            : '(NULL) as client_share, (NULL) as provider_share, (NULL) as platform_fee';
+
         return $this->db->table('training_service_bookings')
-            ->select('training_tracking.booking_id,training_tracking.provider_id,training_tracking.pet_id,training_tracking.addon,training_tracking.tracking_date,training_tracking.status,training_tracking.approved_at,training_tracking.payment_status')
+            ->select('training_tracking.id, training_tracking.id as track_id, training_tracking.booking_id, training_tracking.provider_id, training_tracking.pet_id, training_tracking.addon, training_tracking.tracking_date, training_tracking.status, training_tracking.video, training_tracking.approved_at, training_tracking.payment_status, ' . $shareSelect)
             ->select('user_service_wallet.training_amount as service_amount')
             ->select('addons.price as addon_price, addons.is_included_in_packages')
-            ->select('packages.price as package_price,packages.id as package_id')
+            ->select('packages.price as package_price, packages.id as package_id')
             ->select('user_pets.name as pet_name')
             ->select('user_pets.breed as pet_breed')
 
             ->join('training_tracking', 'training_tracking.booking_id=training_service_bookings.id')
-            ->join('user_service_wallet', 'user_service_wallet.user_id = training_service_bookings.user_id', 'left')
+            ->join('user_service_wallet', 'user_service_wallet.user_id = training_service_bookings.user_id AND user_service_wallet.pet_id = training_tracking.pet_id', 'left')
             ->join('addons', 'addons.name = training_tracking.addon', 'left')
             ->join('packages', 'packages.id = training_service_bookings.package_id', 'left')
             ->join('user_pets', 'user_pets.id = training_tracking.pet_id', 'left')
 
             ->where('training_tracking.booking_id', $booking_id)
-            ->whereIn('training_service_bookings.status', ['Confirmed', 'Completed'])
+            ->whereIn('training_service_bookings.status', ['Confirmed', 'Completed', 'Cancelled', 'In Progress', 'Halted'])
 
             ->groupBy('training_tracking.id')
             ->orderBy('training_tracking.tracking_date', 'ASC')
@@ -2176,15 +2511,16 @@ class Booking extends Model
             ->select('sp_withdrawal_wallet.amount as sp_withdrawal_amount')
             ->select('quotations.bid_amount,quotations.platform_charges')
 
-            ->join('user_service_wallet', 'user_service_wallet.user_id=training_service_bookings.user_id')
-            ->join('user_withdrawal_wallet', 'user_withdrawal_wallet.user_id=training_service_bookings.user_id')
+            ->join('booking_pets', 'booking_pets.booking_id=training_service_bookings.id', 'left')
+            ->join('user_service_wallet', 'user_service_wallet.user_id=training_service_bookings.user_id AND user_service_wallet.pet_id=booking_pets.pet_id', 'left')
+            ->join('user_withdrawal_wallet', 'user_withdrawal_wallet.user_id=training_service_bookings.user_id', 'left')
             ->join('quotations', 'quotations.booking_id=training_service_bookings.id')
             ->join('sp_service_wallet', 'sp_service_wallet.provider_id=quotations.provider_id')
             ->join('sp_withdrawal_wallet', 'sp_withdrawal_wallet.provider_id=quotations.provider_id')
 
             ->where('training_service_bookings.id', $booking_id)
-            ->whereIn('training_service_bookings.status', ['Confirmed', 'Completed'])
-            ->where('quotations.status', 'Accepted')
+            ->whereIn('training_service_bookings.status', ['Confirmed', 'Completed', 'Cancelled', 'In Progress', 'Halted'])
+            ->whereIn('quotations.status', ['Accepted', 'Completed', 'Cancelled'])
             ->get()
             ->getRow();
 
@@ -2196,7 +2532,7 @@ class Booking extends Model
         $provider_id = $this->db->table('quotations')
             ->select('provider_id')
             ->where('booking_id', $booking_id)
-            ->where('status', 'Accepted')
+            ->whereIn('status', ['Accepted', 'Completed', 'Cancelled'])
             ->get()
             ->getRow()->provider_id ?? null;
 
@@ -2225,25 +2561,32 @@ class Booking extends Model
 
     public function getGroomingTracking($booking_id)
     {
-        return $this->db->table('grooming_service_bookings')
-            ->select('grooming_tracking.booking_id,grooming_tracking.package_id,grooming_tracking.provider_id,grooming_tracking.pet_id,grooming_tracking.addon,
-            grooming_tracking.is_approved,grooming_tracking.status,grooming_tracking.approved_at,grooming_tracking.payment_status')
+        $hasShare = $this->db->fieldExists('client_share', 'grooming_tracking');
+        $shareSelect = $hasShare
+            ? 'grooming_tracking.client_share, grooming_tracking.provider_share, grooming_tracking.platform_fee'
+            : '(NULL) as client_share, (NULL) as provider_share, (NULL) as platform_fee';
 
+        return $this->db->table('grooming_service_bookings')
+            ->select('grooming_tracking.id, grooming_tracking.id as track_id, grooming_tracking.booking_id, grooming_tracking.package_id, grooming_tracking.provider_id, grooming_tracking.pet_id, grooming_tracking.addon,
+            grooming_tracking.is_approved, grooming_tracking.status, grooming_tracking.approved_at, grooming_tracking.payment_status, ' . $shareSelect . ',
+            DATE(grooming_tracking.created_at) as tracking_date')
+
+            ->select('packages.package_name, packages.price as package_price')
             ->select('user_service_wallet.grooming_amount as service_amount')
-            ->select('addons.price as addon_amount,addons.is_included_in_packages')
+            ->select('addons.price as addon_amount, addons.is_included_in_packages')
             ->select('user_pets.name as pet_name')
             ->select('user_pets.breed as pet_breed')
 
             ->join('grooming_tracking', 'grooming_tracking.booking_id=grooming_service_bookings.id')
-            ->join('user_service_wallet', 'user_service_wallet.user_id = grooming_service_bookings.user_id', 'left')
+            ->join('packages', 'packages.id = grooming_tracking.package_id', 'left')
+            ->join('user_service_wallet', 'user_service_wallet.user_id = grooming_service_bookings.user_id AND user_service_wallet.pet_id = grooming_tracking.pet_id', 'left')
             ->join('addons', 'addons.name = grooming_tracking.addon', 'left')
             ->join('user_pets', 'user_pets.id = grooming_tracking.pet_id', 'left')
 
             ->where('grooming_tracking.booking_id', $booking_id)
-            ->whereIn('grooming_service_bookings.status', ['Confirmed', 'Completed'])
+            ->whereIn('grooming_service_bookings.status', ['Confirmed', 'Completed', 'Cancelled', 'In Progress', 'Halted'])
             ->groupBy('grooming_tracking.id')
             ->orderBy('grooming_tracking.id', 'ASC')
-
 
             ->get()
             ->getResult();
@@ -2258,15 +2601,16 @@ class Booking extends Model
             ->select('sp_withdrawal_wallet.amount as sp_withdrawal_amount')
             ->select('quotations.bid_amount,quotations.platform_charges')
 
-            ->join('user_service_wallet', 'user_service_wallet.user_id=grooming_service_bookings.user_id')
-            ->join('user_withdrawal_wallet', 'user_withdrawal_wallet.user_id=grooming_service_bookings.user_id')
+            ->join('booking_pets', 'booking_pets.booking_id=grooming_service_bookings.id', 'left')
+            ->join('user_service_wallet', 'user_service_wallet.user_id=grooming_service_bookings.user_id AND user_service_wallet.pet_id=booking_pets.pet_id', 'left')
+            ->join('user_withdrawal_wallet', 'user_withdrawal_wallet.user_id=grooming_service_bookings.user_id', 'left')
             ->join('quotations', 'quotations.booking_id=grooming_service_bookings.id')
             ->join('sp_service_wallet', 'sp_service_wallet.provider_id=quotations.provider_id')
             ->join('sp_withdrawal_wallet', 'sp_withdrawal_wallet.provider_id=quotations.provider_id')
 
             ->where('grooming_service_bookings.id', $booking_id)
-            ->whereIn('grooming_service_bookings.status', ['Confirmed', 'Completed'])
-            ->whereIn('quotations.status', ['Accepted', 'Completed'])
+            ->whereIn('grooming_service_bookings.status', ['Confirmed', 'Completed', 'Cancelled', 'In Progress', 'Halted'])
+            ->whereIn('quotations.status', ['Accepted', 'Completed', 'Cancelled'])
             ->get()
             ->getRow();
 
@@ -2278,7 +2622,7 @@ class Booking extends Model
         $provider_id = $this->db->table('quotations')
             ->select('provider_id')
             ->where('booking_id', $booking_id)
-            ->whereIn('status', ['Accepted', 'Completed'])
+            ->whereIn('status', ['Accepted', 'Completed', 'Cancelled'])
             ->get()
             ->getRow()->provider_id ?? null;
 
@@ -2374,16 +2718,24 @@ class Booking extends Model
 
         return $transactions;
     }
-    public function getSpPayments()
+    public function getSpPayments($from_date = null, $to_date = null)
     {
-        $transactions = $this->db->table('transactions')
+        $builder = $this->db->table('transactions')
             ->select('transactions.*')
-
             ->select('service_providers.name as provider_name')
             ->select('service_providers.email as provider_email')
             ->select('service_providers.phone as provider_phone')
             ->join('service_providers', 'transactions.provider_id = service_providers.id and transactions.transaction_type IN ("Service_registration","Grooming_registration","Training_registration","Walking_registration","Sitting_registration") ', 'left')
-            ->whereIn('transactions.transaction_type', ["Service_registration", "Grooming_registration", "Training_registration", "Walking_registration", "Sitting_registration"])
+            ->whereIn('transactions.transaction_type', ["Service_registration", "Grooming_registration", "Training_registration", "Walking_registration", "Sitting_registration"]);
+
+        if (!empty($from_date)) {
+            $builder->where('transactions.created_at >=', $from_date . ' 00:00:00');
+        }
+        if (!empty($to_date)) {
+            $builder->where('transactions.created_at <=', $to_date . ' 23:59:59');
+        }
+
+        $transactions = $builder
             ->orderBy('transactions.id', 'DESC')
             ->get()
             ->getResult();
@@ -2484,13 +2836,21 @@ class Booking extends Model
             ->get();
         return $query->getRow();
     }
-    public function getClientWallets()
+    public function getClientWallets($from_date = null, $to_date = null)
     {
-        $query = $this->db->table('user_withdrawal_wallet')
+        $builder = $this->db->table('user_withdrawal_wallet')
             ->select('users.id as user_id,users.name, users.phone')
             ->select('SUM(amount) as total_amount,user_withdrawal_wallet.updated_at')
-            ->join('users', 'users.id = user_withdrawal_wallet.user_id')
-            ->orderBy('updated_at', 'DESC')
+            ->join('users', 'users.id = user_withdrawal_wallet.user_id');
+
+        if (!empty($from_date)) {
+            $builder->where('user_withdrawal_wallet.updated_at >=', $from_date . ' 00:00:00');
+        }
+        if (!empty($to_date)) {
+            $builder->where('user_withdrawal_wallet.updated_at <=', $to_date . ' 23:59:59');
+        }
+
+        $query = $builder->orderBy('updated_at', 'DESC')
             ->groupBy('users.id')
             ->having('total_amount >', 0)
             ->get();
@@ -2502,37 +2862,37 @@ class Booking extends Model
             ->whereIn('status', ['pending', 'in_progress']);
         return $query->countAllResults();
     }
-    public function deleteGroomingBooking($booking_id)
+    public function deleteGroomingBooking($booking_id, $deletedBy = 'admin')
     {
         $this->db->table('grooming_service_bookings')
             ->set('status', 'Cancelled')
 
             ->set('is_deleted', 1)
             ->set('deleted_at', date('Y-m-d H:i:s'))
-            ->set('deleted_by', 'admin')
+            ->set('deleted_by', $deletedBy)
 
             ->where('id', $booking_id)
             ->update();
     }
-    public function deleteTrainingBooking($booking_id)
+    public function deleteTrainingBooking($booking_id, $deletedBy = 'admin')
     {
         $this->db->table('training_service_bookings')
             ->set('status', 'Cancelled')
 
             ->set('is_deleted', 1)
-            ->set('deleted_by', 'admin')
+            ->set('deleted_by', $deletedBy)
             ->set('deleted_at', date('Y-m-d H:i:s'))
 
             ->where('id', $booking_id)
             ->update();
     }
-    public function deleteWalkingBooking($booking_id)
+    public function deleteWalkingBooking($booking_id, $deletedBy = 'admin')
     {
         $this->db->table('walking_service_bookings')
             ->set('status', 'Cancelled')
 
             ->set('is_deleted', 1)
-            ->set('deleted_by', 'admin')
+            ->set('deleted_by', $deletedBy)
             ->set('deleted_at', date('Y-m-d H:i:s'))
 
             ->where('id', $booking_id)
@@ -2865,7 +3225,7 @@ class Booking extends Model
             ->join('services', 'services.id = training_service_bookings.service_id', 'left')
             ->where('training_service_bookings.status', $status)
             ->groupBy('training_service_bookings.id')
-            ->orderBy('training_service_bookings.created_at', 'DESC')
+            ->orderBy('CASE WHEN training_service_bookings.repost = 1 AND training_service_bookings.updated_at IS NOT NULL THEN training_service_bookings.updated_at ELSE training_service_bookings.created_at END', 'DESC', false)
             ->get()
             ->getResult();
         return array_merge($walking, $grooming, $training);
@@ -3535,10 +3895,10 @@ class Booking extends Model
         }
 
         $hasCoords = !empty($booking->booking_latitude) &&
-                     !empty($booking->booking_longitude) &&
-                     is_numeric($booking->booking_latitude) &&
-                     is_numeric($booking->booking_longitude) &&
-                     !((float)$booking->booking_latitude == 0.0 && (float)$booking->booking_longitude == 0.0);
+            !empty($booking->booking_longitude) &&
+            is_numeric($booking->booking_latitude) &&
+            is_numeric($booking->booking_longitude) &&
+            !((float)$booking->booking_latitude == 0.0 && (float)$booking->booking_longitude == 0.0);
 
         if (!$hasCoords && !empty($booking->user_id)) {
             $fallback = $this->db->table('user_addresses')
@@ -4231,7 +4591,7 @@ END AS status
         $lat,
         $lon,
         $radius_km = 20,
-        $limit = 100,
+        $limit = 200,
         $offset = 0
     ) {
         // Validate coordinates: prevent MySQL syntax error in RADIANS()
@@ -4359,13 +4719,21 @@ END AS status
 
     public function getQuoteAddons($id, $provider_id)
     {
-        return $this->db->table('quotation_addons')
-            ->select('addons.id,quotation_addons.addon,quotation_addons.price')
-            ->join('addons', 'addons.name = quotation_addons.addon')
+        $hasAddonId = $this->db->fieldExists('addon_id', 'quotation_addons');
+        $builder = $this->db->table('quotation_addons');
+
+        if ($hasAddonId) {
+            $builder->select('COALESCE(addons.id, quotation_addons.addon_id) as id, quotation_addons.addon, quotation_addons.price')
+                ->join('addons', 'addons.id = quotation_addons.addon_id OR (quotation_addons.addon_id IS NULL AND LOWER(TRIM(addons.name)) = LOWER(TRIM(quotation_addons.addon)))', 'left');
+        } else {
+            $builder->select('addons.id, quotation_addons.addon, quotation_addons.price')
+                ->join('addons', 'addons.name = quotation_addons.addon', 'left');
+        }
+
+        return $builder
             ->where('quotation_addons.quotation_id', $id)
             ->where('quotation_addons.provider_id', $provider_id)
-            ->groupBy('quotation_addons.addon')
-
+            ->groupBy('quotation_addons.id')
             ->get()->getResult();
     }
 
@@ -4457,9 +4825,17 @@ END AS status
         }
 
         if (!empty($bookingIds)) {
-            $bookingAddons = $db->table('booking_addons ba')
-                ->select('ba.booking_id, ba.addon, ba.addon as name, COALESCE(NULLIF(ba.price, 0), MAX(a.price), 0) as price, MAX(a.price) as addon_table_price, COALESCE(NULLIF(ba.price, 0), MAX(a.price), 0) as addon_price')
-                ->join('addons a', 'TRIM(a.name) = TRIM(ba.addon) AND a.service_id = ba.service_id', 'left')
+            $hasAddonId = $db->fieldExists('addon_id', 'booking_addons');
+            $builder = $db->table('booking_addons ba')
+                ->select('ba.booking_id, ba.addon, ba.addon as name, COALESCE(NULLIF(ba.price, 0), MAX(a.price), 0) as price, MAX(a.price) as addon_table_price, COALESCE(NULLIF(ba.price, 0), MAX(a.price), 0) as addon_price');
+
+            if ($hasAddonId) {
+                $builder->join('addons a', 'a.id = ba.addon_id OR (ba.addon_id IS NULL AND LOWER(TRIM(a.name)) = LOWER(TRIM(ba.addon)) AND a.service_id = ba.service_id)', 'left');
+            } else {
+                $builder->join('addons a', 'TRIM(a.name) = TRIM(ba.addon) AND a.service_id = ba.service_id', 'left');
+            }
+
+            $bookingAddons = $builder
                 ->whereIn('ba.booking_id', $bookingIds)
                 ->groupBy('ba.id')
                 ->get()
@@ -4961,6 +5337,138 @@ END AS status
     }
 
     /**
+     * Helper to attach packages, duration_days (as hours for sitting), days, and dates for sitting & other services
+     */
+    public function attachPackageAndSittingDetails(&$data)
+    {
+        if (empty($data)) {
+            return;
+        }
+
+        $sittingIds = [];
+        $packageIds = [];
+
+        foreach ($data as $booking) {
+            $sId = (int) ($booking->service_id ?? 0);
+            $sType = strtolower($booking->service_type ?? $booking->service_name ?? '');
+            if ($sId === 6 || strpos($sType, 'sit') !== false || strpos($sType, 'board') !== false) {
+                $sittingIds[] = $booking->id;
+            }
+            if (!empty($booking->package_id)) {
+                $packageIds[] = (int) $booking->package_id;
+            }
+        }
+
+        // 1. Fetch sitting details from sitting_service_bookings if sitting bookings present
+        $sittingMap = [];
+        if (!empty($sittingIds)) {
+            try {
+                $sittingRows = $this->db->table('sitting_service_bookings')
+                    ->whereIn('id', $sittingIds)
+                    ->get()
+                    ->getResult();
+
+                foreach ($sittingRows as $sr) {
+                    $sittingMap[$sr->id] = $sr;
+                    if (!empty($sr->package_id)) {
+                        $packageIds[] = (int) $sr->package_id;
+                    }
+                }
+            } catch (\Throwable $e) {
+                log_message('error', 'Error in attachPackageAndSittingDetails sitting query: ' . $e->getMessage());
+            }
+        }
+
+        // 2. Fetch packages from packages table
+        $packageMap = [];
+        $packageIds = array_unique(array_filter($packageIds));
+        if (!empty($packageIds)) {
+            try {
+                $pkgRows = $this->db->table('packages')
+                    ->select('id, package_name, duration_days, price, included_addons')
+                    ->whereIn('id', $packageIds)
+                    ->get()
+                    ->getResult();
+
+                foreach ($pkgRows as $pr) {
+                    $pr->included_addons = !empty($pr->included_addons) ? (is_array($pr->included_addons) ? $pr->included_addons : explode(',', (string) $pr->included_addons)) : [];
+                    $packageMap[$pr->id] = $pr;
+                }
+            } catch (\Throwable $e) {
+                log_message('error', 'Error in attachPackageAndSittingDetails packages query: ' . $e->getMessage());
+            }
+        }
+
+        // 3. Attach onto each booking
+        foreach ($data as $booking) {
+            $sId = (int) ($booking->service_id ?? 0);
+            $sType = strtolower($booking->service_type ?? $booking->service_name ?? '');
+            $isSitting = ($sId === 6 || strpos($sType, 'sit') !== false || strpos($sType, 'board') !== false);
+
+            // Attach sitting-specific table attributes
+            if ($isSitting && isset($sittingMap[$booking->id])) {
+                $sr = $sittingMap[$booking->id];
+                if (!empty($sr->package_id) && empty($booking->package_id)) {
+                    $booking->package_id = $sr->package_id;
+                }
+                if (isset($sr->days) && $sr->days !== null && $sr->days !== '') {
+                    $booking->days = $sr->days;
+                } elseif (isset($sr->total_days) && $sr->total_days !== null && $sr->total_days !== '') {
+                    $booking->days = $sr->total_days;
+                }
+                if (isset($sr->duration_days) && !empty($sr->duration_days)) {
+                    $booking->duration_days = $sr->duration_days;
+                }
+                if (!empty($sr->service_end_date) && $sr->service_end_date !== '0000-00-00') {
+                    $booking->service_end_date = $sr->service_end_date;
+                }
+                if (isset($sr->package_price) && empty($booking->package_price)) {
+                    $booking->package_price = $sr->package_price;
+                }
+            }
+
+            // Attach package details if package_id exists
+            $pkgId = (int) ($booking->package_id ?? 0);
+            if ($pkgId > 0 && isset($packageMap[$pkgId])) {
+                $pkg = $packageMap[$pkgId];
+                if (empty($booking->package_name)) {
+                    $booking->package_name = $pkg->package_name;
+                }
+                if (empty($booking->package_price)) {
+                    $booking->package_price = $pkg->price;
+                }
+                if (empty($booking->duration_days) && !empty($pkg->duration_days)) {
+                    $booking->duration_days = $pkg->duration_days;
+                }
+                if (empty($booking->includedAddons) && !empty($pkg->included_addons)) {
+                    $booking->includedAddons = $pkg->included_addons;
+                }
+                if (empty($booking->packages)) {
+                    $booking->packages = [$pkg];
+                }
+            }
+
+            // For sitting: ensure days, total_days, duration_days, and service_end_date are resolved
+            if ($isSitting) {
+                $days = intval($booking->days ?? $booking->total_days ?? 0);
+                if ($days > 0) {
+                    $booking->days = $days;
+                    $booking->total_days = $days;
+                    if ((empty($booking->service_end_date) || $booking->service_end_date === '0000-00-00') && !empty($booking->service_start_date) && $booking->service_start_date !== '0000-00-00') {
+                        $booking->service_end_date = date('Y-m-d', strtotime($booking->service_start_date . ' +' . ($days - 1) . ' days'));
+                    }
+                } else {
+                    $booking->days = 1;
+                    $booking->total_days = 1;
+                    if ((empty($booking->service_end_date) || $booking->service_end_date === '0000-00-00') && !empty($booking->service_start_date) && $booking->service_start_date !== '0000-00-00') {
+                        $booking->service_end_date = $booking->service_start_date;
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * Helper to attach detailed pet profiles to bookings
      */
     public function attachPets(&$bookings)
@@ -5308,13 +5816,20 @@ END AS status
             ],
             'training' => [
                 'table' => 'training_service_bookings',
+                'alias' => 'tb',
                 'package_join' => 'LEFT JOIN packages ON packages.id = tb.package_id',
                 'addon_table' => 'training_service_addons'
+            ],
+            'sitting' => [
+                'table' => 'sitting_service_bookings',
+                'alias' => 'sb',
+                'package_join' => 'LEFT JOIN packages ON packages.id = sb.package_id',
+                'addon_table' => 'sitting_service_addons'
             ]
         ];
 
         $config = $tableMap[$serviceType] ?? $tableMap['walking'];
-        $alias = substr($config['table'], 0, 2); // wb, gb, tb
+        $alias = $config['alias'] ?? substr($config['table'], 0, 2); // wb, gb, tb, sb
 
         $query = "
             SELECT 
@@ -5549,7 +6064,7 @@ END AS status
                 user_addresses.houseno_floor, user_addresses.building_blockno, user_addresses.landmark_areaname,
                 'walking' as service_type,
                 services.name as service_name,
-                service_providers.id as provider_id, service_providers.name as provider_name, service_providers.phone as provider_phone,
+                COALESCE(service_providers.id, sp_bookings.provider_id, quotations.provider_id) as provider_id, service_providers.name as provider_name, service_providers.phone as provider_phone,
                 quotations.bid_amount,
                 wb.updated_at,
                 wb.service_frequency,
@@ -5562,16 +6077,18 @@ END AS status
                     DATE_ADD(NULLIF(MIN(sp_bookings.created_at), '0000-00-00 00:00:00'), INTERVAL 330 MINUTE),
                     quotations.updated_at,
                     wb.updated_at
-                ) as confirmed_at
+                ) as confirmed_at,
+                wb.deleted_at,
+                wb.deleted_by
             ", false)
             ->join('users', 'users.id = wb.user_id', 'left')
             ->join('booking_pets', 'booking_pets.booking_id = wb.id AND booking_pets.service_id = wb.service_id', 'left')
             ->join('user_pets', 'user_pets.id = booking_pets.pet_id', 'left')
             ->join('user_addresses', 'user_addresses.id = wb.address_id', 'left')
             ->join('services', 'services.id = wb.service_id', 'left')
-            ->join('quotations', 'quotations.booking_id = wb.id AND quotations.service_id = wb.service_id AND (quotations.status = "Accepted" OR quotations.status = "Completed")', 'left')
-            ->join('service_providers', 'service_providers.id = quotations.provider_id', 'left')
             ->join('sp_bookings', 'sp_bookings.booking_id = wb.id', 'left')
+            ->join('quotations', '((sp_bookings.quotation_id IS NOT NULL AND quotations.id = sp_bookings.quotation_id) OR (sp_bookings.quotation_id IS NULL AND quotations.booking_id = wb.id AND quotations.service_id = wb.service_id AND ((wb.status = "Cancelled" AND (quotations.status = "Cancelled" OR quotations.status = "Accepted")) OR (wb.status = "Completed" AND (quotations.status = "Completed" OR quotations.status = "Accepted")) OR (wb.status NOT IN ("Cancelled", "Completed") AND (quotations.status = "Accepted" OR quotations.status = "Completed")))))', 'left', false)
+            ->join('service_providers', 'service_providers.id = COALESCE(sp_bookings.provider_id, quotations.provider_id)', 'left', false)
             ->join('transactions', 'transactions.booking_id = wb.id', 'left')
             ->groupBy('wb.id');
 
@@ -5613,7 +6130,7 @@ END AS status
                 'grooming' as service_type,
 
                 services.name as service_name,
-                service_providers.id as provider_id, service_providers.name as provider_name, service_providers.phone as provider_phone,
+                COALESCE(service_providers.id, sp_bookings.provider_id, quotations.provider_id) as provider_id, service_providers.name as provider_name, service_providers.phone as provider_phone,
                 quotations.bid_amount,
                 gb.updated_at,
   (NULL) as service_frequency,
@@ -5626,7 +6143,9 @@ END AS status
                     DATE_ADD(NULLIF(MIN(sp_bookings.created_at), '0000-00-00 00:00:00'), INTERVAL 330 MINUTE),
                     quotations.updated_at,
                     gb.updated_at
-                ) as confirmed_at
+                ) as confirmed_at,
+                gb.deleted_at,
+                gb.deleted_by
 
             ", false)
             ->join('users', 'users.id = gb.user_id', 'left')
@@ -5634,9 +6153,9 @@ END AS status
             ->join('user_pets', 'user_pets.id = booking_pets.pet_id', 'left')
             ->join('user_addresses', 'user_addresses.id = gb.address_id', 'left')
             ->join('services', 'services.id = gb.service_id', 'left')
-            ->join('quotations', 'quotations.booking_id = gb.id AND quotations.service_id = gb.service_id AND (quotations.status = "Accepted" OR quotations.status = "Completed")', 'left')
-            ->join('service_providers', 'service_providers.id = quotations.provider_id', 'left')
             ->join('sp_bookings', 'sp_bookings.booking_id = gb.id', 'left')
+            ->join('quotations', '((sp_bookings.quotation_id IS NOT NULL AND quotations.id = sp_bookings.quotation_id) OR (sp_bookings.quotation_id IS NULL AND quotations.booking_id = gb.id AND quotations.service_id = gb.service_id AND ((gb.status = "Cancelled" AND (quotations.status = "Cancelled" OR quotations.status = "Accepted")) OR (gb.status = "Completed" AND (quotations.status = "Completed" OR quotations.status = "Accepted")) OR (gb.status NOT IN ("Cancelled", "Completed") AND (quotations.status = "Accepted" OR quotations.status = "Completed")))))', 'left', false)
+            ->join('service_providers', 'service_providers.id = COALESCE(sp_bookings.provider_id, quotations.provider_id)', 'left', false)
             ->join('transactions', 'transactions.booking_id = gb.id', 'left')
             ->groupBy('gb.id');
 
@@ -5664,7 +6183,7 @@ END AS status
                 user_addresses.houseno_floor, user_addresses.building_blockno, user_addresses.landmark_areaname,
                 'training' as service_type,
                 services.name as service_name,
-                service_providers.id as provider_id, service_providers.name as provider_name, service_providers.phone as provider_phone,
+                COALESCE(service_providers.id, sp_bookings.provider_id, quotations.provider_id) as provider_id, service_providers.name as provider_name, service_providers.phone as provider_phone,
 
                 quotations.bid_amount,
                 tb.updated_at,
@@ -5678,7 +6197,9 @@ END AS status
                     DATE_ADD(NULLIF(MIN(sp_bookings.created_at), '0000-00-00 00:00:00'), INTERVAL 330 MINUTE),
                     quotations.updated_at,
                     tb.updated_at
-                ) as confirmed_at
+                ) as confirmed_at,
+                tb.deleted_at,
+                tb.deleted_by
 
             ", false)
             ->join('users', 'users.id = tb.user_id', 'left')
@@ -5686,9 +6207,9 @@ END AS status
             ->join('user_pets', 'user_pets.id = booking_pets.pet_id', 'left')
             ->join('user_addresses', 'user_addresses.id = tb.address_id', 'left')
             ->join('services', 'services.id = tb.service_id', 'left')
-            ->join('quotations', 'quotations.booking_id = tb.id AND quotations.service_id = tb.service_id AND (quotations.status = "Accepted" OR quotations.status = "Completed")', 'left')
-            ->join('service_providers', 'service_providers.id = quotations.provider_id', 'left')
             ->join('sp_bookings', 'sp_bookings.booking_id = tb.id', 'left')
+            ->join('quotations', '((sp_bookings.quotation_id IS NOT NULL AND quotations.id = sp_bookings.quotation_id) OR (sp_bookings.quotation_id IS NULL AND quotations.booking_id = tb.id AND quotations.service_id = tb.service_id AND ((tb.status = "Cancelled" AND (quotations.status = "Cancelled" OR quotations.status = "Accepted")) OR (tb.status = "Completed" AND (quotations.status = "Completed" OR quotations.status = "Accepted")) OR (tb.status NOT IN ("Cancelled", "Completed") AND (quotations.status = "Accepted" OR quotations.status = "Completed")))))', 'left', false)
+            ->join('service_providers', 'service_providers.id = COALESCE(sp_bookings.provider_id, quotations.provider_id)', 'left', false)
             ->join('transactions', 'transactions.booking_id = tb.id', 'left')
             ->groupBy('tb.id');
 
@@ -5709,7 +6230,7 @@ END AS status
         // Boarding
         $sittingBuilder = $this->db->table('sitting_service_bookings sb')
             ->select("
-                sb.id, sb.user_id, sb.service_id, (NULL) as package_id, sb.status, sb.created_at, sb.service_start_date, (NULL) as service_end_date, sb.total_price, sb.comment,(NULL) as type,
+                sb.id, sb.user_id, sb.service_id, sb.package_id, sb.status, sb.created_at, sb.service_start_date, (NULL) as service_end_date, sb.total_price, sb.comment,(NULL) as type,
                 users.name as user_name, users.phone as user_phone,
                 GROUP_CONCAT(DISTINCT COALESCE(user_pets.name, '')) as pet_name, GROUP_CONCAT(DISTINCT COALESCE(user_pets.breed, '')) as breed,
                 user_addresses.address, user_addresses.state, user_addresses.city, 
@@ -5717,7 +6238,7 @@ END AS status
                 'sitting' as service_type,
 
                 services.name as service_name,
-                service_providers.id as provider_id, service_providers.name as provider_name, service_providers.phone as provider_phone,
+                COALESCE(service_providers.id, sp_bookings.provider_id, quotations.provider_id) as provider_id, service_providers.name as provider_name, service_providers.phone as provider_phone,
                 quotations.bid_amount,
                 sb.updated_at,
                 (NULL) as service_frequency,
@@ -5730,7 +6251,9 @@ END AS status
                     DATE_ADD(NULLIF(MIN(sp_bookings.created_at), '0000-00-00 00:00:00'), INTERVAL 330 MINUTE),
                     quotations.updated_at,
                     sb.updated_at
-                ) as confirmed_at
+                ) as confirmed_at,
+                sb.deleted_at,
+                sb.deleted_by
 
 
             ", false)
@@ -5739,9 +6262,9 @@ END AS status
             ->join('user_pets', 'user_pets.id = booking_pets.pet_id', 'left')
             ->join('user_addresses', 'user_addresses.id = sb.address_id', 'left')
             ->join('services', 'services.id = sb.service_id', 'left')
-            ->join('quotations', 'quotations.booking_id = sb.id AND quotations.service_id = sb.service_id AND (quotations.status = "Accepted" OR quotations.status = "Completed")', 'left')
-            ->join('service_providers', 'service_providers.id = quotations.provider_id', 'left')
             ->join('sp_bookings', 'sp_bookings.booking_id = sb.id', 'left')
+            ->join('quotations', '((sp_bookings.quotation_id IS NOT NULL AND quotations.id = sp_bookings.quotation_id) OR (sp_bookings.quotation_id IS NULL AND quotations.booking_id = sb.id AND quotations.service_id = sb.service_id AND ((sb.status = "Cancelled" AND (quotations.status = "Cancelled" OR quotations.status = "Accepted")) OR (sb.status = "Completed" AND (quotations.status = "Completed" OR quotations.status = "Accepted")) OR (sb.status NOT IN ("Cancelled", "Completed") AND (quotations.status = "Accepted" OR quotations.status = "Completed")))))', 'left', false)
+            ->join('service_providers', 'service_providers.id = COALESCE(sp_bookings.provider_id, quotations.provider_id)', 'left', false)
             ->join('transactions', 'transactions.booking_id = sb.id', 'left')
             ->groupBy('sb.id');
 
@@ -5773,6 +6296,7 @@ END AS status
             ->getResult();
 
         $this->attachGroomingPackages($bookings);
+        $this->attachPackageAndSittingDetails($bookings);
         $this->attachPets($bookings);
 
         // Total count for pager

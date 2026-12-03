@@ -148,11 +148,40 @@ class ServiceModel extends Model
             ->where('id', $id)
             ->delete();
     }
-    public function getUsers()
+    public function getUsers($status = null, $from_date = null, $to_date = null)
     {
-        $users = $this->db->table('users')
-            ->select('users.id, users.name, users.phone, users.email')
-            ->orderBy('id', 'DESC')
+        $builder = $this->db->table('users')
+            ->select('users.id, users.name, users.phone, users.email');
+
+        if ($status === 'incomplete') {
+            $builder->groupStart()
+                ->where('users.name', '')
+                ->orWhere('users.name IS NULL', null, false)
+                ->orWhere('users.email', '')
+                ->orWhere('users.email IS NULL', null, false)
+                ->orWhere('users.gender', '')
+                ->orWhere('users.gender IS NULL', null, false)
+                ->groupEnd();
+        } elseif ($status === 'all') {
+            // all users
+        } elseif (!empty($status)) {
+            $builder->where('users.status', $status)
+                ->where('users.name!=', '')
+                ->where('users.name IS NOT NULL', null, false)
+                ->where('users.email!=', '')
+                ->where('users.email IS NOT NULL', null, false)
+                ->where('users.gender!=', '')
+                ->where('users.gender IS NOT NULL', null, false);
+        }
+
+        if (!empty($from_date)) {
+            $builder->where('users.created_at >=', $from_date . ' 00:00:00');
+        }
+        if (!empty($to_date)) {
+            $builder->where('users.created_at <=', $to_date . ' 23:59:59');
+        }
+
+        $users = $builder->orderBy('id', 'DESC')
             ->get()
             ->getResultArray();
 
@@ -219,14 +248,34 @@ class ServiceModel extends Model
         $data = $builder->orderBy('service_providers.id', 'DESC')->get()->getResultArray();
         return $data;
     }
-    public function getAllUsers($selectedIds, $status = null)
+    public function getAllUsers($selectedIds, $status = null, $from_date = null, $to_date = null)
     {
         $builder = $this->db->table('users')
             ->select('users.id, users.name, users.phone, users.email')
             ->whereIn('id', $selectedIds);
-        if (!empty($status)) {
+
+        if ($status === 'incomplete') {
+            $builder->groupStart()
+                ->where('users.name', '')
+                ->orWhere('users.name IS NULL', null, false)
+                ->orWhere('users.email', '')
+                ->orWhere('users.email IS NULL', null, false)
+                ->orWhere('users.gender', '')
+                ->orWhere('users.gender IS NULL', null, false)
+                ->groupEnd();
+        } elseif ($status === 'all') {
+            // all
+        } elseif (!empty($status)) {
             $builder->where('status', $status);
         }
+
+        if (!empty($from_date)) {
+            $builder->where('users.created_at >=', $from_date . ' 00:00:00');
+        }
+        if (!empty($to_date)) {
+            $builder->where('users.created_at <=', $to_date . ' 23:59:59');
+        }
+
         $users = $builder->orderBy('id', 'DESC')
             ->get()
             ->getResultArray();

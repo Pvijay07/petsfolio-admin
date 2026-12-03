@@ -48,6 +48,7 @@ class QueryValidator
             'bookings_summary',
             'bookings_by_area',
             'daily_booking_trend',
+            'monthly_booking_trend',
             'cancellation_rate',
             'provider_cancellation_rate',
             'revenue_overview',
@@ -115,6 +116,9 @@ class QueryValidator
             'agreements_overview',
             'funnel_analysis',
             'dropoff_reasons_analysis',
+            'booking_root_cause_analyzer',
+            'sp_non_attendance_analyzer',
+            'funnel_and_dropoff_deep_dive',
             'business_events_overview',
             'customer_journey_timeline',
             'semantic_query_compiler',
@@ -220,6 +224,12 @@ class QueryValidator
             'packages'                 => 'packages_overview',
             'refunds_overview'         => 'user_refunds_summary',
             'refunds'                  => 'user_refunds_summary',
+            'provider_count'           => 'provider_stats',
+            'providers_count'          => 'provider_stats',
+            'sp_count'                 => 'provider_stats',
+            'service_providers_count'  => 'provider_stats',
+            'provider_registrations'   => 'provider_stats',
+            'new_providers'            => 'provider_stats',
         ];
 
         $resolvedFunction = $aliases[$functionName] ?? $functionName;
@@ -581,7 +591,11 @@ class QueryValidator
             return $ref->invokeArgs($instance, $orderedArgs);
         } catch (\Throwable $e) {
             log_message('error', "callWithNamedArgs failed [{$method}]: " . $e->getMessage());
-            return call_user_func([$instance, $method]);
+            return [
+                'success' => false,
+                'error' => "Execution failed for metric '{$method}': " . $e->getMessage(),
+                'do_not_estimate' => true
+            ];
         }
     }
 }

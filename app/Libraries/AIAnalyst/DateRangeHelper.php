@@ -31,7 +31,7 @@ class DateRangeHelper
         $clean = strtolower(trim($dateRange));
         $cleanNormalized = str_replace(['-', ' '], '_', $clean);
 
-        // 2. Check for explicit date range inside string e.g. "2026-06-01 to 2026-06-30" or "2026_06_01_2026_06_30"
+        // 2. Check for explicit date range inside string e.g. "2026-06-01 to 2026-06-30" or "custom:2026-06-01:2026-06-30"
         if (preg_match('/(\d{4}[-_\.]\d{2}[-_\.]\d{2}).*?(\d{4}[-_\.]\d{2}[-_\.]\d{2})/', $clean, $m)) {
             $sDate = preg_replace('/[-_\.]/', '-', $m[1]);
             $eDate = preg_replace('/[-_\.]/', '-', $m[2]);
@@ -44,8 +44,15 @@ class DateRangeHelper
             return [self::formatStart($single), self::formatEnd($single)];
         }
 
-        // Named month and optional year e.g. "september 2026", "september_2026", "september month 2026"
-        if (preg_match('/(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)(?:[_\s]+month)?[_\s]*(\d{4})?/i', $clean, $m)) {
+        // 2b. Check for natural language custom date ranges (e.g. "sep 25 till date", "june, july, august", "sep 25 to oct 27")
+        $customResolved = self::resolveCustomRange($clean);
+        if ($customResolved !== null) {
+            return $customResolved;
+        }
+
+        // Named single month and optional year e.g. "september 2026", "september_2026", "september month 2026"
+        if (preg_match('/^(?:for\s+|in\s+)?(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)(?:[_\s]+month)?[_\s]*(\d{4})?$/i', $clean, $m) ||
+            preg_match('/^(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)_(\d{4})$/i', $cleanNormalized, $m)) {
             $monthStr = $m[1];
             $yearStr  = !empty($m[2]) ? $m[2] : date('Y');
             $timestamp = strtotime("first day of {$monthStr} {$yearStr}");
@@ -194,10 +201,19 @@ class DateRangeHelper
                 return [null, null];
         }
 
+        // 3b. 4-Digit Calendar Year (e.g. "2024", "2025", "2026", "2027", "year_2026")
+        if (preg_match('/^(?:year_?)?(19\d{2}|20\d{2})$/', $cleanNormalized, $yMatch)) {
+            $yr = $yMatch[1];
+            return [
+                "{$yr}-01-01 00:00:00",
+                "{$yr}-12-31 23:59:59"
+            ];
+        }
+
         // 4. Fallback for relative numeric day count e.g. "60_days" or "14"
-        if (preg_match('/(\d+)/', $cleanNormalized, $matches)) {
+        if (preg_match('/^(?:last_|past_)?(\d+)(?:_?days?)?$/', $cleanNormalized, $matches)) {
             $days = (int) $matches[1];
-            if ($days >= 9999) {
+            if ($days > 1000) {
                 return [null, null];
             }
             return [
@@ -211,6 +227,109 @@ class DateRangeHelper
             date('Y-m-d 00:00:00', strtotime('-30 days')),
             date('Y-m-d 23:59:59')
         ];
+    }
+
+    /**
+     * Resolves natural language custom date ranges such as:
+     * - "june, july, august", "june to august", "june, july and august"
+     * - "sep 25 till date", "from sep 25 till date", "from 25 sep till now"
+     * - "sep 25 to oct 27", "25 sep to 27 oct"
+     * - "from sep 25", "since 25th september"
+     *
+     * @param string $text
+     * @return array|null [?string $startDateTime, ?string $endDateTime]
+     */
+    public static function resolveCustomRange(string $text): ?array
+    {
+        date_default_timezone_set('Asia/Kolkata');
+        $clean = strtolower(trim($text));
+        $clean = str_replace(['_', ','], ' ', $clean);
+        $clean = preg_replace('/\s+/', ' ', $clean);
+
+        $monthsRegex = 'january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec';
+
+        // 1. Explicit multi-month lists e.g. "june july august", "june to august", "june july and august"
+        if (preg_match_all("/\b($monthsRegex)\b/i", $clean, $monthMatches)) {
+            $foundMonths = $monthMatches[1];
+            if (count($foundMonths) >= 2 && !preg_match('/\b\d{1,2}(?:st|nd|rd|th)?\b/', $clean)) {
+                $firstMonth = $foundMonths[0];
+                $lastMonth  = end($foundMonths);
+                $year = date('Y');
+                if (preg_match('/\b(20\d\d)\b/', $clean, $ym)) {
+                    $year = $ym[1];
+                }
+                $tStart = strtotime("first day of {$firstMonth} {$year}");
+                $tEnd   = strtotime("last day of {$lastMonth} {$year}");
+                if ($tStart !== false && $tEnd !== false) {
+                    if ($tStart > $tEnd) {
+                        $tmp = $tStart; $tStart = $tEnd; $tEnd = $tmp;
+                    }
+                    return [date('Y-m-01 00:00:00', $tStart), date('Y-m-t 23:59:59', $tEnd)];
+                }
+            }
+        }
+
+        // 2. Month Day to Date / Today / Now e.g. "sep 25 till date", "from sep 25 till date", "25 sep to date"
+        if (preg_match("/(?:from|since)?\s*($monthsRegex)\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s+(20\d\d))?\s*(?:to|till|until|-)\s*(?:date|today|now)/i", $clean, $m)) {
+            $mName = $m[1];
+            $day   = $m[2];
+            $yr    = !empty($m[3]) ? $m[3] : date('Y');
+            $ts    = strtotime("{$day} {$mName} {$yr}");
+            if ($ts !== false) {
+                return [date('Y-m-d 00:00:00', $ts), date('Y-m-d 23:59:59')];
+            }
+        }
+        if (preg_match("/(?:from|since)?\s*(\d{1,2})(?:st|nd|rd|th)?\s+($monthsRegex)(?:\s+(20\d\d))?\s*(?:to|till|until|-)\s*(?:date|today|now)/i", $clean, $m)) {
+            $day   = $m[1];
+            $mName = $m[2];
+            $yr    = !empty($m[3]) ? $m[3] : date('Y');
+            $ts    = strtotime("{$day} {$mName} {$yr}");
+            if ($ts !== false) {
+                return [date('Y-m-d 00:00:00', $ts), date('Y-m-d 23:59:59')];
+            }
+        }
+
+        // 3. Month Day to Month Day e.g. "sep 25 to oct 27", "25 sep to 27 oct"
+        if (preg_match("/(?:from)?\s*($monthsRegex)\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s+(20\d\d))?\s*(?:to|till|until|-)\s*($monthsRegex)\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s+(20\d\d))?/i", $clean, $m)) {
+            $m1 = $m[1]; $d1 = $m[2]; $y1 = !empty($m[3]) ? $m[3] : date('Y');
+            $m2 = $m[4]; $d2 = $m[5]; $y2 = !empty($m[6]) ? $m[6] : $y1;
+            $ts1 = strtotime("{$d1} {$m1} {$y1}");
+            $ts2 = strtotime("{$d2} {$m2} {$y2}");
+            if ($ts1 !== false && $ts2 !== false) {
+                return [date('Y-m-d 00:00:00', $ts1), date('Y-m-d 23:59:59', $ts2)];
+            }
+        }
+        if (preg_match("/(?:from)?\s*(\d{1,2})(?:st|nd|rd|th)?\s+($monthsRegex)(?:\s+(20\d\d))?\s*(?:to|till|until|-)\s*(\d{1,2})(?:st|nd|rd|th)?\s+($monthsRegex)(?:\s+(20\d\d))?/i", $clean, $m)) {
+            $d1 = $m[1]; $m1 = $m[2]; $y1 = !empty($m[3]) ? $m[3] : date('Y');
+            $d2 = $m[4]; $m2 = $m[5]; $y2 = !empty($m[6]) ? $m[6] : $y1;
+            $ts1 = strtotime("{$d1} {$m1} {$y1}");
+            $ts2 = strtotime("{$d2} {$m2} {$y2}");
+            if ($ts1 !== false && $ts2 !== false) {
+                return [date('Y-m-d 00:00:00', $ts1), date('Y-m-d 23:59:59', $ts2)];
+            }
+        }
+
+        // 4. "from <month> <day>" without end date (defaults to till today)
+        if (preg_match("/\b(?:from|since)\s+($monthsRegex)\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s+(20\d\d))?\b/i", $clean, $m)) {
+            $mName = $m[1];
+            $day   = $m[2];
+            $yr    = !empty($m[3]) ? $m[3] : date('Y');
+            $ts    = strtotime("{$day} {$mName} {$yr}");
+            if ($ts !== false) {
+                return [date('Y-m-d 00:00:00', $ts), date('Y-m-d 23:59:59')];
+            }
+        }
+        if (preg_match("/\b(?:from|since)\s+(\d{1,2})(?:st|nd|rd|th)?\s+($monthsRegex)(?:\s+(20\d\d))?\b/i", $clean, $m)) {
+            $day   = $m[1];
+            $mName = $m[2];
+            $yr    = !empty($m[3]) ? $m[3] : date('Y');
+            $ts    = strtotime("{$day} {$mName} {$yr}");
+            if ($ts !== false) {
+                return [date('Y-m-d 00:00:00', $ts), date('Y-m-d 23:59:59')];
+            }
+        }
+
+        return null;
     }
 
     private static function formatStart(string $d): string

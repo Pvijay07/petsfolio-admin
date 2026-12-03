@@ -10,11 +10,13 @@ class User extends Model
   protected $primaryKey = 'id';
   protected $db;
   protected $admin;
+  protected $user_service_wallet;
 
   public function __construct()
   {
-    $this->db    = \Config\Database::connect();
-    $this->admin = 'employees';
+    $this->db                  = \Config\Database::connect();
+    $this->admin               = 'employees';
+    $this->user_service_wallet = 'user_service_wallet';
   }
   protected $protectFields = false;
   protected $allowedFields = [
@@ -58,7 +60,7 @@ class User extends Model
       ->get()
       ->getRow();
   }
-  public function getAll($status = 'active')
+  public function getAll($status = 'active', $from_date = null, $to_date = null)
   {
     $builder = $this->db->table('users')
       ->select('users.*')
@@ -94,6 +96,13 @@ class User extends Model
         ->where('users.gender IS NOT NULL', null, false);
     }
 
+    if (!empty($from_date)) {
+      $builder->where('users.created_at >=', $from_date . ' 00:00:00');
+    }
+    if (!empty($to_date)) {
+      $builder->where('users.created_at <=', $to_date . ' 23:59:59');
+    }
+
     $users = $builder
       ->orderBy('users.id', 'DESC')
       ->get()
@@ -120,32 +129,50 @@ class User extends Model
     return $users;
   }
 
-  public function getClientCounts()
+  public function getClientCounts($from_date = null, $to_date = null)
   {
-    $total = $this->db->table('users')
-      ->countAllResults();
+    $builderTotal = $this->db->table('users');
+    if (!empty($from_date)) {
+      $builderTotal->where('created_at >=', $from_date . ' 00:00:00');
+    }
+    if (!empty($to_date)) {
+      $builderTotal->where('created_at <=', $to_date . ' 23:59:59');
+    }
+    $total = $builderTotal->countAllResults();
 
-    $active = $this->db->table('users')
+    $builderActive = $this->db->table('users')
       ->where('status', 'active')
       ->where('name!=', '')
       ->where('name IS NOT NULL', null, false)
       ->where('email!=', '')
       ->where('email IS NOT NULL', null, false)
       ->where('gender!=', '')
-      ->where('gender IS NOT NULL', null, false)
-      ->countAllResults();
+      ->where('gender IS NOT NULL', null, false);
+    if (!empty($from_date)) {
+      $builderActive->where('created_at >=', $from_date . ' 00:00:00');
+    }
+    if (!empty($to_date)) {
+      $builderActive->where('created_at <=', $to_date . ' 23:59:59');
+    }
+    $active = $builderActive->countAllResults();
 
-    $inactive = $this->db->table('users')
+    $builderInactive = $this->db->table('users')
       ->where('status', 'inactive')
       ->where('name!=', '')
       ->where('name IS NOT NULL', null, false)
       ->where('email!=', '')
       ->where('email IS NOT NULL', null, false)
       ->where('gender!=', '')
-      ->where('gender IS NOT NULL', null, false)
-      ->countAllResults();
+      ->where('gender IS NOT NULL', null, false);
+    if (!empty($from_date)) {
+      $builderInactive->where('created_at >=', $from_date . ' 00:00:00');
+    }
+    if (!empty($to_date)) {
+      $builderInactive->where('created_at <=', $to_date . ' 23:59:59');
+    }
+    $inactive = $builderInactive->countAllResults();
 
-    $incomplete = $this->db->table('users')
+    $builderIncomplete = $this->db->table('users')
       ->groupStart()
         ->where('name', '')
         ->orWhere('name IS NULL', null, false)
@@ -153,8 +180,14 @@ class User extends Model
         ->orWhere('email IS NULL', null, false)
         ->orWhere('gender', '')
         ->orWhere('gender IS NULL', null, false)
-      ->groupEnd()
-      ->countAllResults();
+      ->groupEnd();
+    if (!empty($from_date)) {
+      $builderIncomplete->where('created_at >=', $from_date . ' 00:00:00');
+    }
+    if (!empty($to_date)) {
+      $builderIncomplete->where('created_at <=', $to_date . ' 23:59:59');
+    }
+    $incomplete = $builderIncomplete->countAllResults();
 
     return [
       'total'      => $total,
@@ -543,7 +576,8 @@ class User extends Model
   }
   public function getServiceWalletSum($user_id)
   {
-    $serviceAmountResult = $this->db->table($this->user_service_wallet)
+    $tableName = !empty($this->user_service_wallet) ? $this->user_service_wallet : 'user_service_wallet';
+    $serviceAmountResult = $this->db->table($tableName)
       ->selectSum('walking_amount', 'walking_amount')
       ->selectSum('training_amount', 'training_amount')
       ->selectSum('boarding_amount', 'boarding_amount')
@@ -585,5 +619,196 @@ class User extends Model
       ->where('id', $id)
       ->get()
       ->getRow();
+  }
+
+  /**
+   * Fetch repeated clients (clients with >= 2 bookings across walking, grooming, training, sitting)
+   */
+  public function getRepeatedClients($limit = null, $offset = null, $search = null, $minBookings = 2, $from_date = null, $to_date = null)
+  {
+    $minBookings = (int)$minBookings > 0 ? (int)$minBookings : 2;
+    $searchCondition = "";
+    if (!empty($search)) {
+      $escapedSearch = $this->db->escapeLikeString(trim($search));
+      $searchCondition = " AND (u.name LIKE '%{$escapedSearch}%' OR u.email LIKE '%{$escapedSearch}%' OR u.phone LIKE '%{$escapedSearch}%')";
+    }
+
+    $bookingDateClause = "";
+    if (!empty($from_date)) {
+      $escapedFrom = $this->db->escapeString($from_date . ' 00:00:00');
+      $bookingDateClause .= " AND created_at >= '{$escapedFrom}'";
+    }
+    if (!empty($to_date)) {
+      $escapedTo = $this->db->escapeString($to_date . ' 23:59:59');
+      $bookingDateClause .= " AND created_at <= '{$escapedTo}'";
+    }
+
+    $limitClause = "";
+    if ($limit !== null && (int)$limit > 0) {
+      $limitInt = (int)$limit;
+      $offsetInt = (int)($offset ?? 0);
+      $limitClause = " LIMIT {$offsetInt}, {$limitInt}";
+    }
+
+    $sql = "
+      SELECT 
+        u.id,
+        u.name,
+        u.email,
+        u.phone,
+        u.gender,
+        u.status,
+        u.created_at,
+        b_summary.total_bookings,
+        b_summary.total_spent,
+        b_summary.last_booking_date,
+        b_summary.first_booking_date,
+        b_summary.walking_count,
+        b_summary.grooming_count,
+        b_summary.training_count,
+        b_summary.sitting_count
+      FROM users u
+      INNER JOIN (
+        SELECT 
+          b.user_id,
+          COUNT(b.id) AS total_bookings,
+          ROUND(SUM(COALESCE(b.amount, 0)), 2) AS total_spent,
+          MAX(b.created_at) AS last_booking_date,
+          MIN(b.created_at) AS first_booking_date,
+          SUM(CASE WHEN b.service_type = 'walking' THEN 1 ELSE 0 END) AS walking_count,
+          SUM(CASE WHEN b.service_type = 'grooming' THEN 1 ELSE 0 END) AS grooming_count,
+          SUM(CASE WHEN b.service_type = 'training' THEN 1 ELSE 0 END) AS training_count,
+          SUM(CASE WHEN b.service_type = 'sitting' THEN 1 ELSE 0 END) AS sitting_count
+        FROM (
+          SELECT user_id, id, 'walking' AS service_type, COALESCE(final_payable, total_price, 0) AS amount, created_at
+          FROM walking_service_bookings
+          WHERE user_id IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL) {$bookingDateClause}
+
+          UNION ALL
+
+          SELECT user_id, id, 'grooming' AS service_type, COALESCE(final_payable, total_price, 0) AS amount, created_at
+          FROM grooming_service_bookings
+          WHERE user_id IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL) {$bookingDateClause}
+
+          UNION ALL
+
+          SELECT user_id, id, 'training' AS service_type, COALESCE(final_payable, total_price, 0) AS amount, created_at
+          FROM training_service_bookings
+          WHERE user_id IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL) {$bookingDateClause}
+
+          UNION ALL
+
+          SELECT user_id, id, 'sitting' AS service_type, COALESCE(final_payable, total_price, 0) AS amount, created_at
+          FROM sitting_service_bookings
+          WHERE user_id IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL) {$bookingDateClause}
+        ) b
+        GROUP BY b.user_id
+        HAVING COUNT(b.id) >= {$minBookings}
+      ) b_summary ON b_summary.user_id = u.id
+      WHERE 1=1 {$searchCondition}
+      ORDER BY b_summary.total_bookings DESC, b_summary.total_spent DESC
+      {$limitClause}
+    ";
+
+    $results = $this->db->query($sql)->getResult();
+
+    if (!empty($results)) {
+      foreach ($results as $client) {
+        // Attach pets
+        $client->pets = $this->getUserPets($client->id);
+
+        // Attach primary address safely
+        $client->address = $this->db->table('user_addresses')
+          ->select('*')
+          ->where('user_id', $client->id)
+          ->orderBy('id', 'DESC')
+          ->limit(1)
+          ->get()
+          ->getRow();
+
+        // Attach wallet summary
+        $client->service_wallet = $this->getServiceWalletSum($client->id);
+      }
+    }
+
+    return $results;
+  }
+
+  /**
+   * Aggregate high-level statistics for repeated clients
+   */
+  public function getRepeatedClientsStats($minBookings = 2, $from_date = null, $to_date = null)
+  {
+    $minBookings = (int)$minBookings > 0 ? (int)$minBookings : 2;
+
+    $bookingDateClause = "";
+    if (!empty($from_date)) {
+      $escapedFrom = $this->db->escapeString($from_date . ' 00:00:00');
+      $bookingDateClause .= " AND created_at >= '{$escapedFrom}'";
+    }
+    if (!empty($to_date)) {
+      $escapedTo = $this->db->escapeString($to_date . ' 23:59:59');
+      $bookingDateClause .= " AND created_at <= '{$escapedTo}'";
+    }
+
+    $sql = "
+      SELECT 
+        COUNT(b_summary.user_id) AS total_clients,
+        COALESCE(SUM(b_summary.total_bookings), 0) AS total_bookings,
+        COALESCE(ROUND(SUM(b_summary.total_spent), 2), 0) AS total_revenue,
+        COALESCE(ROUND(AVG(b_summary.total_bookings), 1), 0) AS avg_bookings,
+        COALESCE(SUM(b_summary.walking_count), 0) AS total_walking,
+        COALESCE(SUM(b_summary.grooming_count), 0) AS total_grooming,
+        COALESCE(SUM(b_summary.training_count), 0) AS total_training,
+        COALESCE(SUM(b_summary.sitting_count), 0) AS total_sitting
+      FROM (
+        SELECT 
+          b.user_id,
+          COUNT(b.id) AS total_bookings,
+          SUM(COALESCE(b.amount, 0)) AS total_spent,
+          SUM(CASE WHEN b.service_type = 'walking' THEN 1 ELSE 0 END) AS walking_count,
+          SUM(CASE WHEN b.service_type = 'grooming' THEN 1 ELSE 0 END) AS grooming_count,
+          SUM(CASE WHEN b.service_type = 'training' THEN 1 ELSE 0 END) AS training_count,
+          SUM(CASE WHEN b.service_type = 'sitting' THEN 1 ELSE 0 END) AS sitting_count
+        FROM (
+          SELECT user_id, id, 'walking' AS service_type, COALESCE(final_payable, total_price, 0) AS amount
+          FROM walking_service_bookings
+          WHERE user_id IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL) {$bookingDateClause}
+
+          UNION ALL
+
+          SELECT user_id, id, 'grooming' AS service_type, COALESCE(final_payable, total_price, 0) AS amount
+          FROM grooming_service_bookings
+          WHERE user_id IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL) {$bookingDateClause}
+
+          UNION ALL
+
+          SELECT user_id, id, 'training' AS service_type, COALESCE(final_payable, total_price, 0) AS amount
+          FROM training_service_bookings
+          WHERE user_id IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL) {$bookingDateClause}
+
+          UNION ALL
+
+          SELECT user_id, id, 'sitting' AS service_type, COALESCE(final_payable, total_price, 0) AS amount
+          FROM sitting_service_bookings
+          WHERE user_id IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL) {$bookingDateClause}
+        ) b
+        GROUP BY b.user_id
+        HAVING COUNT(b.id) >= {$minBookings}
+      ) b_summary
+    ";
+
+    $stats = $this->db->query($sql)->getRowArray();
+
+    return $stats ?? [
+      'total_clients'  => 0,
+      'total_bookings' => 0,
+      'total_revenue'  => 0,
+      'avg_bookings'   => 0,
+      'total_walking'  => 0,
+      'total_grooming' => 0,
+      'total_training' => 0,
+      'total_sitting'  => 0,
+    ];
   }
 }

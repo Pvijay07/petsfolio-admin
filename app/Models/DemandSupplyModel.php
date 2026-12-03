@@ -171,12 +171,12 @@ class DemandSupplyModel extends Model
             ->get()->getRowArray();
         $callPending = (int)($callPendingRow['cnt'] ?? 0);
 
-        // 4. KYC Pending (service_providers with pending_kyc or unverified Aadhar)
+        // 4. KYC Pending (service_providers with pending_kyc or without KYC in sp_kyc)
         $kycPendingRow = $this->db->table('service_providers sp')
+            ->join('sp_kyc kyc', 'kyc.provider_id = sp.id', 'left')
             ->groupStart()
                 ->where('sp.status', 'pending_kyc')
-                ->orWhere('sp.aadhar_verified', '0')
-                ->orWhere('sp.aadhar_verified IS NULL')
+                ->orWhere('kyc.id IS NULL')
             ->groupEnd()
             ->whereNotIn('sp.status', ['rejected','pending_verification','active'])
             ->select('COUNT(DISTINCT sp.id) as cnt')

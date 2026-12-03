@@ -40,6 +40,9 @@
   <!-- jQuery -->
   <script src="<?= base_url() ?>public/assets/js/jquery.min.js"></script>
 
+  <!-- Chart.js 4.4.0 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
   <style>
     input[type="date"] {
       display: block;
@@ -506,13 +509,13 @@
       overflow-x: auto;
     }
 
-    table {
+    .table-container table {
       width: 100%;
       border-collapse: separate;
       border-spacing: 0;
     }
 
-    th {
+    .table-container th {
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       color: white;
       padding: 18px 20px;
@@ -523,14 +526,14 @@
       letter-spacing: 0.5px;
     }
 
-    td {
+    .table-container td {
       padding: 18px 20px;
       border-bottom: 1px solid #f0f0f0;
       color: #555;
       font-size: 14px;
     }
 
-    tr:hover td {
+    .table-container tr:hover td {
       background: #f8f9ff;
     }
 
@@ -1391,7 +1394,7 @@
       <!-- AI Business Analyst -->
       <?php if (hasPermission('ai_analyst.view')) : ?>
         <div class="nav-item">
-          <button class="nav-button <?= service('uri')->getSegment(1) === 'ai-analyst' || service('uri')->getSegment(1) === 'ai-analysis' ? 'active' : '' ?>"
+          <button class="nav-button <?= (service('uri')->getSegment(1) === 'ai-analyst' && service('uri')->getSegment(2) !== 'diagnostics') || service('uri')->getSegment(1) === 'ai-analysis' ? 'active' : '' ?>"
             onclick="window.location.href='<?= base_url('ai-analyst') ?>'" data-tooltip="AI Analyst">
             <div class="nav-button-content">
               <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
@@ -1405,7 +1408,38 @@
             </div>
           </button>
         </div>
+
+        <div class="nav-item">
+          <button class="nav-button <?= service('uri')->getSegment(1) === 'ai-analyst' && service('uri')->getSegment(2) === 'diagnostics' ? 'active' : '' ?>"
+            onclick="window.location.href='<?= base_url('ai-analyst/diagnostics') ?>'" data-tooltip="Root-Cause Analyzer">
+            <div class="nav-button-content">
+              <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <span class="nav-text">Root-Cause Insights</span>
+            </div>
+          </button>
+        </div>
       <?php endif; ?>
+
+      <!-- Analytics & Ads -->
+      <div class="nav-item">
+        <button class="nav-button <?= service('uri')->getSegment(1) === 'analytics' ? 'active' : '' ?>"
+          onclick="window.location.href='<?= base_url('analytics') ?>'" data-tooltip="Analytics & Ads">
+          <div class="nav-button-content">
+            <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+            <span class="nav-text">Analytics & Ads <span class="badge bg-primary ms-1" style="font-size:10px;">NEW</span></span>
+          </div>
+        </button>
+      </div>
 
 
       <!-- Bookings Dropdown -->
@@ -2031,6 +2065,8 @@
         <?php endif; ?>
       </div>
 
+      
+
       <hr class="nav-divider">
 
       <!-- Insurance Section -->
@@ -2157,6 +2193,39 @@
           </button>
         <?php endif; ?>
       </div>
+
+      <!-- Renewal History -->
+      <div class="nav-item">
+        <?php if (hasPermission('insurance.view')) : ?>
+          <button class="nav-button <?= service('uri')->getSegment(1) === 'renewals' ? 'active' : '' ?>"
+            onclick="window.location.href='<?= base_url() ?>renewals'" data-tooltip="Renewal History">
+            <div class="nav-button-content">
+              <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+              <span class="nav-text">Renewal History</span>
+            </div>
+          </button>
+        <?php else : ?>
+          <button class="nav-button disabled-link" data-tooltip="Renewal History">
+            <div class="nav-button-content">
+              <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+              <span class="nav-text">Renewal History</span>
+            </div>
+            <i class="fas fa-lock"></i>
+          </button>
+        <?php endif; ?>
+      </div>
+
+    
 
       <hr class="nav-divider">
 
@@ -2467,6 +2536,8 @@
           </button>
         <?php endif; ?>
       </div>
+
+      
 
       <hr class="nav-divider">
 
@@ -2794,6 +2865,8 @@
         <?php endif; ?>
       </div>
 
+   
+
       <hr class="nav-divider">
 
       <!-- Reports Section -->
@@ -2831,6 +2904,8 @@
           </button>
         <?php endif; ?>
       </div>
+
+      
 
       <hr class="nav-divider">
 
@@ -3183,6 +3258,8 @@
           </button>
         <?php endif; ?>
       </div>
+
+     
 
       <hr class="nav-divider">
 

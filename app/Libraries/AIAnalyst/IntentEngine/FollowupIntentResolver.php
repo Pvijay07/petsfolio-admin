@@ -31,6 +31,63 @@ class FollowupIntentResolver
         $msgLower = strtolower(trim($userMessage));
         $topic    = $state['topic'] ?? 'business_performance';
 
+        // ── 0. CLARIFICATION SELECTION FOLLOW-UP ──
+        if (!empty($state['waiting_for_clarification'])) {
+            $options = $state['clarification_options'] ?? [];
+            $pendingEntities = $state['pending_entities'] ?? [];
+            $selectedOpt = null;
+
+            if (preg_match('/^(?:option\s*)?1\b|first/i', $msgLower)) {
+                $selectedOpt = $options[0] ?? null;
+            } elseif (preg_match('/^(?:option\s*)?2\b|second/i', $msgLower)) {
+                $selectedOpt = $options[1] ?? null;
+            } elseif (preg_match('/^(?:option\s*)?3\b|third/i', $msgLower)) {
+                $selectedOpt = $options[2] ?? null;
+            } elseif (preg_match('/^(?:option\s*)?4\b|fourth/i', $msgLower)) {
+                $selectedOpt = $options[3] ?? null;
+            } else {
+                foreach ($options as $opt) {
+                    $domain = $opt['domain'] ?? '';
+                    if ($domain === 'providers' && preg_match('/\b(?:providers?|sps?|walkers?|groomers?|trainers?)\b/i', $msgLower)) {
+                        $selectedOpt = $opt;
+                        break;
+                    } elseif ($domain === 'bookings' && preg_match('/\b(?:bookings?|requests?|jobs?|orders?)\b/i', $msgLower)) {
+                        $selectedOpt = $opt;
+                        break;
+                    } elseif ($domain === 'finance' && preg_match('/\b(?:revenue|financials?|earnings?|payouts?|money)\b/i', $msgLower)) {
+                        $selectedOpt = $opt;
+                        break;
+                    } elseif ($domain === 'customers' && preg_match('/\b(?:clients?|customers?|users?|parents?)\b/i', $msgLower)) {
+                        $selectedOpt = $opt;
+                        break;
+                    }
+                }
+            }
+
+            if ($selectedOpt !== null && !empty($selectedOpt['intent_id'])) {
+                $mergedEntities = array_merge($pendingEntities, $extractedEntities);
+                $planned = MetricPlanner::plan([
+                    'intent_id' => $selectedOpt['intent_id'],
+                    'resolved'  => true,
+                    'entities'  => $mergedEntities,
+                ]);
+
+                if (!empty($planned['metrics'])) {
+                    return [
+                        'is_followup'       => true,
+                        'intent_id'         => $selectedOpt['intent_id'],
+                        'parent_intent'     => 'system.clarification',
+                        'topic'             => $selectedOpt['domain'] ?? 'business_performance',
+                        'action'            => 'clarification_selected',
+                        'context_inherited' => true,
+                        'inherited_state'   => $state,
+                        'entities'          => $mergedEntities,
+                        'metrics'           => $planned['metrics']
+                    ];
+                }
+            }
+        }
+
         // ── 1. ROOT CAUSE SOLUTION / RECOMMENDATION FOLLOW-UP ──
         // e.g. "how to solve this issue?", "how to fix this?", "how to reduce cancellations?", "recommendations"
         $isSolutionQuery = (bool) preg_match(
@@ -127,9 +184,9 @@ class FollowupIntentResolver
         $hasDateChange    = !empty($extractedEntities['date_range']);
 
         $isFilterSliceOnly = (bool) preg_match(
-            '/^(?:show\s+)?(?:only\s+)?(?:for\s+)?(?:in\s+)?(?:what\s*about\s+)?(?:just\s+)?(?:hyderabad|bangalore|bengaluru|mumbai|delhi|walking|grooming|training|boarding|sitting|this\s*month|last\s*month|yesterday|today)\b/i',
+            '/^(?:show\s+)?(?:only\s+)?(?:for\s+)?(?:in\s+)?(?:what\s*about\s+)?(?:just\s+)?(?:hyderabad|bangalore|bengaluru|mumbai|delhi|walking|grooming|training|boarding|sitting|this\s*month|last\s*month|yesterday|today)(?:\s*(?:only|data|stats|numbers?|count|please))?[\s.?!]*$/i',
             $msgLower
-        );
+        ) && !preg_match('/\b(?:how\s*many|how\s*much|new|joined|registered|cancell\w*|bookings?|revenue|payout|status|why|which|who|tickets?|breakdown)\b/i', $msgLower);
 
         if ($isFilterSliceOnly && ($hasCityChange || $hasServiceChange || $hasDateChange)) {
             $newFilters = array_merge($state['filters'] ?? [], array_filter([
@@ -138,7 +195,7 @@ class FollowupIntentResolver
                 'date_range'   => $extractedEntities['date_range'] ?? $state['date_range'] ?? '30_days'
             ]));
 
-            $metricName = $state['primary_metric'] ?? $state['metric'] ?? 'bookings_summary';
+            $metricName = $state['primary_metric'] ?? ($state['metric'] !== 'cancelled_bookings' && !empty($state['metric']) ? $state['metric'] : null) ?? 'bookings_summary';
             if ($metricName === 'cancelled_bookings') {
                 $metricName = 'cancellation_rate';
             }

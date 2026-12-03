@@ -192,129 +192,326 @@ class ServiceController extends BaseController
   public function sendNotification()
   {
     $ids        = $this->request->getPost('id');
-    $title      = $this->request->getPost('title');
-    $message    = $this->request->getPost('message');
-    $module     = $this->request->getPost('module');
+    $title      = trim((string)($this->request->getPost('title') ?? ''));
+    $message    = trim((string)($this->request->getPost('message') ?? ''));
+    $module     = trim((string)($this->request->getPost('module') ?? ''));
     $queueOnly  = $this->request->getPost('queue_only');
     $routeName  = $this->request->getPost('route_name');
+    $bookingId  = $this->request->getPost('booking_id');
 
-    if (empty($ids) || !$title || !$message) {
+    if (empty($ids) || $title === '' || $message === '') {
       return $this->response->setJSON([
         'status'  => false,
-        'message' => 'Invalid data provided'
+        'message' => 'Please provide valid recipients, title, and message.'
       ]);
     }
 
-    $notify       = new PushNotify();
-    $errors       = [];
-    $successCount = 0;
-    $tokens       = [];
+    // Determine target recipient type and table
+    $moduleLower = strtolower($module);
+    $isProvider  = in_array($moduleLower, ['service_providers', 'service_provider', 'provider', 'providers', 'sp'], true);
+    $userType    = $isProvider ? 'provider' : 'user';
+    $targetTable = $isProvider ? 'service_providers' : 'users';
 
+    // Normalize IDs to an array of integers/strings
     if (is_string($ids)) {
-      $decodedIds = json_decode($ids, true);
-
-      if (json_last_error() === JSON_ERROR_NONE) {
-        $ids = $decodedIds;
+      $decoded = json_decode($ids, true);
+      if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+        $ids = $decoded;
       } else {
-        $ids = is_numeric($ids) ? [$ids] : explode(',', $ids);
+        $ids = is_numeric($ids) ? [(int)$ids] : explode(',', $ids);
       }
     }
-
     if (!is_array($ids)) {
       $ids = [$ids];
     }
+    $ids = array_values(array_unique(array_filter(array_map('trim', $ids))));
 
-    foreach ($ids as $id) {
-      $result = $this->serviceModel->getUser($id, $module);
+    if (empty($ids)) {
+      return $this->response->setJSON([
+        'status'  => false,
+        'message' => 'No valid recipient IDs selected.'
+      ]);
+    }
 
-      if ($result && !empty($result->device_token) && $result->device_token !== 'default_token') {
-        $tokens[] = $result->device_token;
+    $db         = \Config\Database::connect();
+    $logModel   = new \App\Models\NotificationLogModel();
+    $pushNotify = new PushNotify();
+
+    // Query recipient records in batch
+    $recipientMap = [];
+    $foundRows = $db->table($targetTable)
+      ->select('id, name, phone, device_token')
+      ->whereIn('id', $ids)
+      ->get()->getResult();
+
+    foreach ($foundRows as $row) {
+      $recipientMap[(string)$row->id] = $row;
+    }
+
+    $validTokensMap = []; // token => array of recipient objects
+    $logsToInsert   = [];
+    $errors         = [];
+    $noTokenCount   = 0;
+    $notFoundCount  = 0;
+    $now            = date('Y-m-d H:i:s');
+
+    foreach ($ids as $rawId) {
+      $idStr = (string)$rawId;
+      $recipId = is_numeric($rawId) ? (int)$rawId : $rawId;
+
+      if (!isset($recipientMap[$idStr])) {
+        $notFoundCount++;
+        $errors[] = ($isProvider ? "Provider" : "Client") . " #{$rawId} was not found in database.";
+        $logsToInsert[] = [
+          'user_id'       => ($userType === 'user' ? $recipId : null),
+          'provider_id'   => ($userType === 'provider' ? $recipId : null),
+          'user_type'     => $userType,
+          'booking_id'    => !empty($bookingId) ? (int)$bookingId : null,
+          'channel'       => 'push',
+          'title'         => $title,
+          'body'          => $message,
+          'status'        => 'failed',
+          'error_message' => 'Recipient record not found in database',
+          'device_token'  => null,
+          'sent_at'       => null,
+          'created_at'    => $now,
+        ];
+        continue;
+      }
+
+      $recipient = $recipientMap[$idStr];
+      $token = trim($recipient->device_token ?? '');
+
+      if (!empty($token) && $token !== 'default_token') {
+        $validTokensMap[$token][] = $recipient;
       } else {
-        $errors[] = "User ID $id not found or missing device token";
+        $noTokenCount++;
+        $dispName = !empty($recipient->name) ? $recipient->name : ($isProvider ? "Provider #{$rawId}" : "Client #{$rawId}");
+        $errors[] = "{$dispName}: Missing or inactive device push token";
+
+        $logsToInsert[] = [
+          'user_id'       => ($userType === 'user' ? $recipId : null),
+          'provider_id'   => ($userType === 'provider' ? $recipId : null),
+          'user_type'     => $userType,
+          'booking_id'    => !empty($bookingId) ? (int)$bookingId : null,
+          'channel'       => 'push',
+          'title'         => $title,
+          'body'          => $message,
+          'status'        => 'failed',
+          'error_message' => 'Missing or inactive device push token',
+          'device_token'  => (!empty($token) ? $token : null),
+          'sent_at'       => null,
+          'created_at'    => $now,
+        ];
       }
     }
 
     $isQueue = ($queueOnly === '1' || $queueOnly === 1 || $queueOnly === true || $queueOnly === 'true' || $queueOnly === 'on');
+    $tokensList = array_keys($validTokensMap);
 
-    if (!empty($tokens)) {
+    $sentCount   = 0;
+    $queuedCount = 0;
+
+    if (!empty($tokensList)) {
       if ($isQueue) {
-        $db = \Config\Database::connect();
-        $inserted = $db->table('notification_queue')->insert([
-          'tokens'       => json_encode(array_values($tokens)),
+        // 1. Insert into notification_queue
+        $queueData = [
+          'tokens'       => json_encode(array_values($tokensList)),
           'title'        => $title,
           'message'      => $message,
           'priority'     => 'high',
           'status'       => 'pending',
-          'scheduled_at' => date('Y-m-d H:i:s'),
+          'scheduled_at' => $now,
           'attempts'     => 0,
           'route_name'   => $routeName ?? null,
-          'created_at'   => date('Y-m-d H:i:s'),
-          'updated_at'   => date('Y-m-d H:i:s')
-        ]);
-        $successCount = count($tokens);
+          'created_at'   => $now,
+          'updated_at'   => $now,
+        ];
 
-        return $this->response->setJSON([
-          'status'   => $inserted ? true : false,
-          'is_queue' => true,
-          'message'  => "$successCount notification(s) queued successfully for background dispatch",
-          'errors'   => $errors
-        ]);
+        if ($isProvider && $db->fieldExists('provider_id', 'notification_queue') && count($ids) === 1) {
+          $queueData['provider_id'] = reset($ids);
+        }
+        if (!empty($bookingId) && $db->fieldExists('booking_id', 'notification_queue')) {
+          $queueData['booking_id'] = (int)$bookingId;
+        }
+
+        $db->table('notification_queue')->insert($queueData);
+
+        // 2. Log queued notification for every recipient with active token
+        foreach ($validTokensMap as $tok => $recipGroup) {
+          foreach ($recipGroup as $recip) {
+            $queuedCount++;
+            $logsToInsert[] = [
+              'user_id'       => ($userType === 'user' ? (int)$recip->id : null),
+              'provider_id'   => ($userType === 'provider' ? (int)$recip->id : null),
+              'user_type'     => $userType,
+              'booking_id'    => !empty($bookingId) ? (int)$bookingId : null,
+              'channel'       => 'push',
+              'title'         => $title,
+              'body'          => $message,
+              'status'        => 'queued',
+              'error_message' => null,
+              'device_token'  => $tok,
+              'sent_at'       => null,
+              'created_at'    => $now,
+            ];
+          }
+        }
       } else {
-        $logModel = new \App\Models\NotificationLogModel();
-        if (count($tokens) === 1) {
-          $response     = $notify->notify($tokens[0], $title, $message);
-          $isSent       = ($response['status_code'] ?? 0) === 200;
-          $successCount = $isSent ? 1 : 0;
-          $logModel->createLog([
+        // Direct Push Dispatch via PushNotify
+        if (count($tokensList) === 1) {
+          $singleTok = $tokensList[0];
+          $res       = $pushNotify->notify($singleTok, $title, $message, $routeName);
+          $isSent    = (($res['status_code'] ?? 0) === 200);
+          $errMsg    = $isSent ? null : ($res['message'] ?? 'Push notification dispatch failed');
+
+          foreach ($validTokensMap[$singleTok] as $recip) {
+            if ($isSent) {
+              $sentCount++;
+            }
+            $logsToInsert[] = [
+              'user_id'       => ($userType === 'user' ? (int)$recip->id : null),
+              'provider_id'   => ($userType === 'provider' ? (int)$recip->id : null),
+              'user_type'     => $userType,
+              'booking_id'    => !empty($bookingId) ? (int)$bookingId : null,
               'channel'       => 'push',
               'title'         => $title,
               'body'          => $message,
               'status'        => $isSent ? 'sent' : 'failed',
-              'error_message' => $isSent ? null : ($response['message'] ?? 'Push failed'),
-              'device_token'  => $tokens[0],
-              'sent_at'       => $isSent ? date('Y-m-d H:i:s') : null,
-              'created_at'    => date('Y-m-d H:i:s'),
-          ]);
+              'error_message' => $errMsg,
+              'device_token'  => $singleTok,
+              'sent_at'       => $isSent ? $now : null,
+              'created_at'    => $now,
+            ];
+          }
         } else {
-          $response     = $notify->notifyMultipleParallel($tokens, $title, $message);
-          $successCount = 0;
-          $batchLogs    = [];
-          foreach ($response as $res) {
-              $tok = $res['token'] ?? '';
-              $isSent = ($res['status'] === 'sent');
-              if ($isSent) {
-                  $successCount++;
-              }
-              $batchLogs[] = [
+          // Multicast parallel dispatch
+          $results = $pushNotify->notifyMultipleParallel($tokensList, $title, $message, $routeName);
+
+          foreach ($results as $res) {
+            $tok    = $res['token'] ?? '';
+            $isSent = (($res['status'] ?? '') === 'sent');
+            $errMsg = $isSent ? null : ($res['error'] ?? 'Push notification dispatch failed');
+
+            if (!empty($tok) && isset($validTokensMap[$tok])) {
+              foreach ($validTokensMap[$tok] as $recip) {
+                if ($isSent) {
+                  $sentCount++;
+                }
+                $logsToInsert[] = [
+                  'user_id'       => ($userType === 'user' ? (int)$recip->id : null),
+                  'provider_id'   => ($userType === 'provider' ? (int)$recip->id : null),
+                  'user_type'     => $userType,
+                  'booking_id'    => !empty($bookingId) ? (int)$bookingId : null,
                   'channel'       => 'push',
                   'title'         => $title,
                   'body'          => $message,
                   'status'        => $isSent ? 'sent' : 'failed',
-                  'error_message' => $isSent ? null : ($res['error'] ?? 'Push failed'),
+                  'error_message' => $errMsg,
                   'device_token'  => $tok,
-                  'sent_at'       => $isSent ? date('Y-m-d H:i:s') : null,
-                  'created_at'    => date('Y-m-d H:i:s'),
-              ];
-          }
-          if (!empty($batchLogs)) {
-              $logModel->createBatchLogs($batchLogs);
+                  'sent_at'       => $isSent ? $now : null,
+                  'created_at'    => $now,
+                ];
+              }
+            }
           }
         }
-
-        return $this->response->setJSON([
-          'status'   => $successCount > 0,
-          'is_queue' => false,
-          'message'  => "$successCount notification(s) sent successfully",
-          'errors'   => $errors,
-          'response' => $response
-        ]);
       }
     }
 
+    // Save all logs into notification_logs table (both successes and failures)
+    if (!empty($logsToInsert)) {
+      $logModel->createBatchLogs($logsToInsert);
+    }
+
+    // Also insert into in-app notifications table if available
+    if ($db->tableExists('notifications') && !empty($recipientMap)) {
+      $inAppRows = [];
+      $hasTypeCol     = $db->fieldExists('type', 'notifications');
+      $hasUserTypeCol = $db->fieldExists('user_type', 'notifications');
+      $hasTitleCol    = $db->fieldExists('title', 'notifications');
+
+      foreach ($recipientMap as $recip) {
+        $row = [
+          'user_id'    => $recip->id,
+          'message'    => $message,
+          'created_at' => $now,
+        ];
+        if ($hasUserTypeCol) {
+          $row['user_type'] = $userType;
+        }
+        if ($hasTitleCol) {
+          $row['title'] = $title;
+        }
+        if ($hasTypeCol) {
+          $row['type'] = 'broadcast';
+        }
+        $inAppRows[] = $row;
+      }
+
+      if (!empty($inAppRows)) {
+        try {
+          $db->table('notifications')->insertBatch($inAppRows);
+        } catch (\Throwable $e) {
+          log_message('error', 'In-app notifications insert error: ' . $e->getMessage());
+        }
+      }
+    }
+
+    $failedCount = count(array_filter($logsToInsert, fn($l) => ($l['status'] ?? '') === 'failed'));
+    $totalCount  = count($ids);
+    $logsUrl     = base_url('notification-manager/logs?user_type=' . $userType);
+
+    if ($isQueue && $queuedCount > 0) {
+      $msg = "{$queuedCount} of {$totalCount} notification(s) queued for background delivery.";
+      if ($failedCount > 0) {
+        $msg .= " ({$failedCount} failed due to missing device tokens).";
+      }
+      return $this->response->setJSON([
+        'status'         => true,
+        'is_queue'       => true,
+        'message'        => $msg,
+        'total'          => $totalCount,
+        'sent_count'     => $queuedCount,
+        'queued_count'   => $queuedCount,
+        'delivered_count'=> $queuedCount,
+        'failed_count'   => $failedCount,
+        'no_token_count' => $noTokenCount,
+        'logs_url'       => $logsUrl,
+        'errors'         => $errors,
+      ]);
+    }
+
+    if ($sentCount > 0) {
+      $msg = "{$sentCount} of {$totalCount} notification(s) sent successfully.";
+      if ($failedCount > 0) {
+        $msg .= " ({$failedCount} failed due to missing device tokens or delivery error).";
+      }
+      return $this->response->setJSON([
+        'status'         => true,
+        'is_queue'       => false,
+        'message'        => $msg,
+        'total'          => $totalCount,
+        'sent_count'     => $sentCount,
+        'queued_count'   => 0,
+        'failed_count'   => $failedCount,
+        'no_token_count' => $noTokenCount,
+        'logs_url'       => $logsUrl,
+        'errors'         => $errors,
+      ]);
+    }
+
     return $this->response->setJSON([
-      'status'   => false,
-      'message'  => "No active device tokens found for selected recipients",
-      'errors'   => $errors
+      'status'         => false,
+      'is_queue'       => $isQueue,
+      'message'        => "No notifications delivered. All {$totalCount} selected recipient(s) failed or lack active device tokens. Logged in Notification Center.",
+      'total'          => $totalCount,
+      'sent_count'     => 0,
+      'queued_count'   => 0,
+      'failed_count'   => $failedCount,
+      'no_token_count' => $noTokenCount,
+      'logs_url'       => $logsUrl,
+      'errors'         => $errors,
     ]);
   }
 
@@ -381,10 +578,54 @@ class ServiceController extends BaseController
     $selectedIds = json_decode($this->request->getVar('ids')) ?? [];
     $status = $this->request->getVar('status');
 
+    $date_preset = $this->request->getVar('date_preset');
+    $from_date   = $this->request->getVar('from_date');
+    $to_date     = $this->request->getVar('to_date');
+
+    if (!empty($date_preset)) {
+      switch ($date_preset) {
+        case 'today':
+          $from_date = date('Y-m-d');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'yesterday':
+          $from_date = date('Y-m-d', strtotime('-1 day'));
+          $to_date   = date('Y-m-d', strtotime('-1 day'));
+          break;
+        case 'last_7_days':
+          $from_date = date('Y-m-d', strtotime('-7 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_15_days':
+          $from_date = date('Y-m-d', strtotime('-15 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_30_days':
+          $from_date = date('Y-m-d', strtotime('-30 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'this_month':
+          $from_date = date('Y-m-01');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_month':
+          $from_date = date('Y-m-01', strtotime('first day of last month'));
+          $to_date   = date('Y-m-t', strtotime('last day of last month'));
+          break;
+        case 'custom':
+          break;
+        case 'all':
+        default:
+          $from_date = null;
+          $to_date   = null;
+          break;
+      }
+    }
+
     if (!empty($selectedIds)) {
-      $data = $this->serviceModel->getAllUsers($selectedIds, $status);
+      $data = $this->serviceModel->getAllUsers($selectedIds, $status, $from_date, $to_date);
     } else {
-      $data = $this->serviceModel->getUsers();
+      $data = $this->serviceModel->getUsers($status, $from_date, $to_date);
     }
 
     $header = ['id', 'name', 'number', 'email', 'location', 'pets'];

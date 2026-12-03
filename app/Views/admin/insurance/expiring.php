@@ -40,16 +40,19 @@ if (!function_exists('getInitialsAvatar')) {
 // Compute summary stats for hero banner cards
 $totalExpiring = count($insurances ?? []);
 $criticalCount = 0;
+$graceCount = 0;
 $expiringPremiumSum = 0;
-$todayDate = new DateTime();
+$todayDate = new DateTime('today');
 
 if (!empty($insurances)) {
     foreach ($insurances as $ins) {
         $expiringPremiumSum += (float)($ins->amount ?? 0);
         if (!empty($ins->end_date)) {
             $expDate = new DateTime($ins->end_date);
-            $diffDays = $todayDate->diff($expDate)->days;
-            if ($diffDays <= 7) {
+            $diffDays = (int)$todayDate->diff($expDate)->format('%r%a');
+            if ($diffDays < 0) {
+                $graceCount++;
+            } elseif ($diffDays <= 7) {
                 $criticalCount++;
             }
         }
@@ -328,6 +331,10 @@ if (!empty($insurances)) {
     height: 6px;
     border-radius: 50%;
   }
+  .status-grace-completed { background: #f1f5f9; color: #334155; }
+  .status-grace-completed .status-dot { background: #475569; }
+  .status-grace { background: #fce7f3; color: #9d174d; }
+  .status-grace .status-dot { background: #db2777; }
   .status-critical { background: #fee2e2; color: #b91c1c; }
   .status-critical .status-dot { background: #dc2626; }
   .status-expiring { background: #fef3c7; color: #b45309; }
@@ -342,8 +349,11 @@ if (!empty($insurances)) {
     font-size: 11px;
     font-weight: 700;
   }
+  .badge-days-left.grace-completed { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+  .badge-days-left.grace { background: #fce7f3; color: #9d174d; border: 1px solid #f9a8d4; }
   .badge-days-left.critical { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
   .badge-days-left.warning { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+  .nl-action-btn.renew:hover { background: #ecfdf5; border-color: #10b981; color: #059669; }
 
   .nl-action-btn {
     width: 32px;
@@ -456,15 +466,19 @@ if (!empty($insurances)) {
           </div>
           <h2 class="fw-bold text-white mb-2" style="font-size: 30px; letter-spacing: -0.02em;">Policies Expiring Soon</h2>
           <p class="mb-0 text-white text-opacity-75" style="font-size: 13.5px; max-width: 560px; line-height: 1.55;">
-            Track active insurance policies due for expiration within 10 days, initiate instant renewal reminders, and preserve customer continuity.
+            Track active policies expiring within 30 days or in the 30-day grace period, dispatch 3-day follow-ups, and renew policies seamlessly.
           </p>
         </div>
 
         <div class="col-lg-5">
           <div class="d-flex align-items-center gap-2 flex-wrap justify-content-lg-end">
             <div class="nl-stat-card">
-              <span class="label">Expiring ≤ 10 Days</span>
+              <span class="label">Expiring / Grace</span>
               <div class="value"><?= number_format($totalExpiring) ?></div>
+            </div>
+            <div class="nl-stat-card">
+              <span class="label">In Grace (≤ 30d)</span>
+              <div class="value" style="color: #f9a8d4;"><?= number_format($graceCount) ?></div>
             </div>
             <div class="nl-stat-card">
               <span class="label">Critical (≤ 7d)</span>
@@ -487,11 +501,6 @@ if (!empty($insurances)) {
           <span>New Enquiries</span>
           <span class="nl-tab-badge"><?= $tabCounts['enquiries'] ?? 0 ?></span>
         </a>
-        <a href="<?= base_url('quotations') ?>" class="nl-tab-pill">
-          <i class="bi bi-file-earmark-text"></i>
-          <span>Quotations</span>
-          <span class="nl-tab-badge"><?= $tabCounts['quotations'] ?? 0 ?></span>
-        </a>
         <a href="<?= base_url('active') ?>" class="nl-tab-pill">
           <i class="bi bi-shield-check"></i>
           <span>Active Policies</span>
@@ -506,6 +515,11 @@ if (!empty($insurances)) {
           <i class="bi bi-clipboard2-pulse"></i>
           <span>Insurance Claims</span>
           <span class="nl-tab-badge"><?= $tabCounts['claims'] ?? 0 ?></span>
+        </a>
+        <a href="<?= base_url('renewals') ?>" class="nl-tab-pill">
+          <i class="bi bi-arrow-repeat"></i>
+          <span>Renewal History</span>
+          <span class="nl-tab-badge"><?= $tabCounts['renewals'] ?? 0 ?></span>
         </a>
       </div>
 
@@ -530,8 +544,10 @@ if (!empty($insurances)) {
         <div class="col-lg-3 col-md-4">
           <select class="nl-select w-100" id="urgencyFilter">
             <option value="all">All Urgencies</option>
+            <option value="grace_completed">Grace Completed (Expired)</option>
+            <option value="grace">Grace Period (< 30d Past)</option>
             <option value="critical">Critical (≤ 7 Days)</option>
-            <option value="expiring">Expiring (8 - 10 Days)</option>
+            <option value="expiring">Expiring (8 - 30 Days)</option>
           </select>
         </div>
         <div class="col-lg-3 col-md-3">
@@ -579,25 +595,60 @@ if (!empty($insurances)) {
                 $daysUntilExpiry = 0;
                 if (!empty($ins->end_date)) {
                     $expObj = new DateTime($ins->end_date);
-                    $daysUntilExpiry = $todayDate->diff($expObj)->days;
+                    $daysUntilExpiry = (int)$todayDate->diff($expObj)->format('%r%a');
                 }
 
-                $isCritical = $daysUntilExpiry <= 7;
-                $urgencyKey = $isCritical ? 'critical' : 'expiring';
-                $statusText = $isCritical ? 'Critical (≤ 7d)' : 'Expiring Soon';
-                $statusPillClass = $isCritical ? 'status-critical' : 'status-expiring';
-                $badgeClass = $isCritical ? 'critical' : 'warning';
+                $isGraceCompleted = ($ins->status === 'Expired') || ($daysUntilExpiry < 0 && abs($daysUntilExpiry) >= 30);
+                $isGrace = !$isGraceCompleted && $daysUntilExpiry < 0;
+                $isCritical = !$isGraceCompleted && !$isGrace && $daysUntilExpiry <= 7;
+                if ($isGraceCompleted) {
+                    $urgencyKey = 'grace_completed';
+                    $statusText = 'Grace Completed';
+                    $statusPillClass = 'status-grace-completed';
+                    $badgeClass = 'grace-completed';
+                    $daysBadgeText = 'Grace completed (' . abs($daysUntilExpiry) . 'd overdue)';
+                } elseif ($isGrace) {
+                    $graceRemaining = max(0, 30 - abs($daysUntilExpiry));
+                    $urgencyKey = 'grace';
+                    $statusText = 'Grace Period';
+                    $statusPillClass = 'status-grace';
+                    $badgeClass = 'grace';
+                    $daysBadgeText = $graceRemaining . 'd grace left';
+                } elseif ($isCritical) {
+                    $urgencyKey = 'critical';
+                    $statusText = 'Critical (≤ 7d)';
+                    $statusPillClass = 'status-critical';
+                    $badgeClass = 'critical';
+                    $daysBadgeText = $daysUntilExpiry . ' days left';
+                } else {
+                    $urgencyKey = 'expiring';
+                    $statusText = 'Expiring Soon';
+                    $statusPillClass = 'status-expiring';
+                    $badgeClass = 'warning';
+                    $daysBadgeText = $daysUntilExpiry . ' days left';
+                }
+
+                $followupInfo = !empty($ins->last_followup_sent_at)
+                    ? 'Sent ' . date('d M', strtotime($ins->last_followup_sent_at)) . ' (#' . (int)($ins->followup_count ?? 1) . ')'
+                    : 'Pending';
 
                 $policyJson = json_encode([
+                    "id"               => $ins->id,
                     "policyNumber"     => $ins->policy_number ?? 'N/A',
                     "clientName"       => $ins->full_name ?? 'N/A',
                     "contact"          => $ins->phone ?? 'N/A',
                     "email"            => $ins->email ?? 'N/A',
                     "startDate"        => $startDate,
                     "expiryDate"       => $endDate,
+                    "rawStartDate"     => $ins->start_date ?? '',
+                    "rawEndDate"       => $ins->end_date ?? '',
+                    "durationYears"    => (int)($ins->duration_years ?? 1),
+                    "rawAmount"        => (float)($ins->amount ?? 0),
                     "premium"          => '₹' . $formattedAmount,
                     "daysUntilExpiry"  => $daysUntilExpiry,
+                    "daysBadgeText"    => $daysBadgeText,
                     "status"           => $statusText,
+                    "followupInfo"     => $followupInfo,
                     "breed"            => $ins->breed ?? 'Dog',
                     "age"              => $ins->dob ?? 'N/A',
                     "gender"           => $ins->gender ?? 'N/A',
@@ -648,8 +699,11 @@ if (!empty($insurances)) {
                       <div>
                         <span class="badge-days-left <?= $badgeClass ?>">
                           <i class="bi bi-hourglass-split"></i>
-                          <span><?= $daysUntilExpiry ?> days left</span>
+                          <span><?= $daysBadgeText ?></span>
                         </span>
+                      </div>
+                      <div class="text-muted" style="font-size: 11px;">
+                        <i class="bi bi-bell-fill text-primary me-1"></i>Follow-up: <?= esc($followupInfo) ?>
                       </div>
                     </div>
                   </td>
@@ -676,6 +730,10 @@ if (!empty($insurances)) {
                       <button type="button" class="nl-action-btn reminder" title="Send Renewal Notice"
                         onclick="openRenewalReminder(<?= htmlspecialchars($policyJson, ENT_QUOTES, 'UTF-8') ?>)">
                         <i class="bi bi-bell"></i>
+                      </button>
+                      <button type="button" class="nl-action-btn renew" title="Renew Policy"
+                        onclick="openRenewModal(<?= htmlspecialchars($policyJson, ENT_QUOTES, 'UTF-8') ?>)">
+                        <i class="bi bi-arrow-repeat"></i>
                       </button>
                     </div>
                   </td>
@@ -779,9 +837,14 @@ if (!empty($insurances)) {
         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">
           Close
         </button>
-        <button type="button" class="btn btn-sm btn-primary rounded-pill px-4 fw-semibold" id="expModalRemindBtn">
-          <i class="bi bi-bell me-1.5"></i>Send Renewal Notice
-        </button>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-primary rounded-pill px-4 fw-semibold" id="expModalRemindBtn">
+            <i class="bi bi-bell me-1.5"></i>Send Renewal Notice
+          </button>
+          <button type="button" class="btn btn-sm btn-success rounded-pill px-4 fw-semibold" id="expModalRenewBtn">
+            <i class="bi bi-arrow-repeat me-1.5"></i>Renew Policy
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -1040,12 +1103,16 @@ function showExpiringPolicyDetails(policy) {
 
     document.getElementById('expModalStartDate').textContent = policy.startDate || 'N/A';
     document.getElementById('expModalExpiryDate').textContent = policy.expiryDate || 'N/A';
-    document.getElementById('expModalDaysLeft').textContent = `${policy.daysUntilExpiry || 0} Days Left`;
+    document.getElementById('expModalDaysLeft').textContent = policy.daysBadgeText || `${policy.daysUntilExpiry || 0} Days Left`;
     document.getElementById('expModalPremium').textContent = policy.premium || '₹0.00';
 
     document.getElementById('expModalRemindBtn').onclick = () => {
         bootstrap.Modal.getInstance(document.getElementById('expiringPolicyDetailsModal')).hide();
         openRenewalReminder(policy);
+    };
+    document.getElementById('expModalRenewBtn').onclick = () => {
+        bootstrap.Modal.getInstance(document.getElementById('expiringPolicyDetailsModal')).hide();
+        openRenewModal(policy);
     };
 
     const modalEl = document.getElementById('expiringPolicyDetailsModal');
@@ -1125,6 +1192,178 @@ function exportExpiringPoliciesToCSV() {
     link.download = `expiring_insurance_policies_${new Date().toISOString().split('T')[0]}.csv`;
     link.click();
 }
+
+function openRenewModal(policy) {
+    if (typeof policy === 'string') {
+        try { policy = JSON.parse(policy); } catch(e){}
+    }
+
+    document.getElementById('renewPolicyId').value = policy.id || '';
+    document.getElementById('renewPolicyNumberText').textContent = '#' + (policy.policyNumber || 'N/A');
+    document.getElementById('renewClientNameText').textContent = policy.clientName || 'N/A';
+    document.getElementById('renewOldPeriodText').textContent = (policy.startDate || 'N/A') + ' → ' + (policy.expiryDate || 'N/A');
+
+    // Default new start date: day after old end_date (or today if rawEndDate missing)
+    let defaultStart = new Date();
+    if (policy.rawEndDate) {
+        const endParts = policy.rawEndDate.split('-');
+        if (endParts.length === 3) {
+            const d = new Date(parseInt(endParts[0], 10), parseInt(endParts[1], 10) - 1, parseInt(endParts[2], 10));
+            d.setDate(d.getDate() + 1);
+            defaultStart = d;
+        }
+    }
+    const yyyy = defaultStart.getFullYear();
+    const mm = String(defaultStart.getMonth() + 1).padStart(2, '0');
+    const dd = String(defaultStart.getDate()).padStart(2, '0');
+    document.getElementById('renewNewStartDate').value = `${yyyy}-${mm}-${dd}`;
+    document.getElementById('renewDurationYears').value = policy.durationYears || 1;
+    document.getElementById('renewPremiumAmount').value = policy.rawAmount || '';
+    document.getElementById('renewMethod').value = 'manual';
+    document.getElementById('renewRemarks').value = '';
+    updateRenewEndDate();
+
+    const modalEl = document.getElementById('renewPolicyModal');
+    let bsModal = bootstrap.Modal.getInstance(modalEl);
+    if (!bsModal) bsModal = new bootstrap.Modal(modalEl);
+    bsModal.show();
+}
+
+function updateRenewEndDate() {
+    const startVal = document.getElementById('renewNewStartDate').value;
+    const years = parseInt(document.getElementById('renewDurationYears').value || '1', 10);
+    if (!startVal) return;
+    const parts = startVal.split('-');
+    if (parts.length !== 3) return;
+    const d = new Date(parseInt(parts[0], 10) + years, parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    document.getElementById('renewNewEndDate').value = `${yyyy}-${mm}-${dd}`;
+}
+
+function submitPolicyRenewal() {
+    const btn = document.getElementById('confirmRenewBtn');
+    const payload = {
+        policy_id: document.getElementById('renewPolicyId').value,
+        new_start_date: document.getElementById('renewNewStartDate').value,
+        new_end_date: document.getElementById('renewNewEndDate').value,
+        duration_years: document.getElementById('renewDurationYears').value,
+        premium_amount: document.getElementById('renewPremiumAmount').value,
+        renewal_method: document.getElementById('renewMethod').value,
+        remarks: document.getElementById('renewRemarks').value
+    };
+
+    if (!payload.policy_id || !payload.new_start_date || !payload.new_end_date) {
+        alert('Please fill in valid start and end dates.');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Renewing...';
+
+    fetch('<?= base_url('insurance/renewPolicy') ?>', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.status) {
+            alert(data.message || 'Policy renewed successfully!');
+            window.location.reload();
+        } else {
+            alert(data.message || 'Failed to renew policy.');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check-circle me-1"></i>Confirm Renewal';
+        }
+    })
+    .catch(() => {
+        alert('Network error while renewing policy.');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check-circle me-1"></i>Confirm Renewal';
+    });
+}
 </script>
+
+<!-- 3. Renew Policy Modal -->
+<div class="modal fade" id="renewPolicyModal" tabindex="-1" aria-labelledby="renewPolicyModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-2xl rounded-4 overflow-hidden">
+      <div class="modal-header modal-header-gradient">
+        <div class="d-flex align-items-center gap-2.5">
+          <div class="d-flex align-items-center justify-content-center rounded-circle bg-white bg-opacity-20" style="width: 38px; height: 38px;">
+            <i class="bi bi-arrow-repeat text-white fs-5"></i>
+          </div>
+          <div>
+            <h5 class="modal-title fw-bold text-white mb-0" id="renewPolicyModalLabel">Renew Insurance Policy</h5>
+            <span class="text-white-50 small">Extend policy validity & record renewal history</span>
+          </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <input type="hidden" id="renewPolicyId">
+        <div class="p-3 rounded-3 bg-light border mb-3 small">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Policy #:</span>
+            <span class="fw-bold font-monospace text-dark" id="renewPolicyNumberText">-</span>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted">Client:</span>
+            <span class="fw-semibold text-dark" id="renewClientNameText">-</span>
+          </div>
+          <div class="d-flex justify-content-between">
+            <span class="text-muted">Current Period:</span>
+            <span class="fw-medium text-dark" id="renewOldPeriodText">-</span>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-dark">New Start Date</label>
+            <input type="date" class="form-control rounded-3" id="renewNewStartDate" onchange="updateRenewEndDate()">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-dark">Duration (Years)</label>
+            <select class="form-select rounded-3" id="renewDurationYears" onchange="updateRenewEndDate()">
+              <option value="1">1 Year</option>
+              <option value="2">2 Years</option>
+              <option value="3">3 Years</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-dark">New End Date</label>
+            <input type="date" class="form-control rounded-3" id="renewNewEndDate">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-dark">Renewal Premium (₹)</label>
+            <input type="number" step="0.01" class="form-control rounded-3" id="renewPremiumAmount" placeholder="e.g. 4999">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-dark">Renewal Method</label>
+            <select class="form-select rounded-3" id="renewMethod">
+              <option value="manual">Manual</option>
+              <option value="auto">Auto</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-dark">Remarks</label>
+            <input type="text" class="form-control rounded-3" id="renewRemarks" placeholder="Optional renewal note">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-top bg-light px-4 py-2.5 d-flex justify-content-between">
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm btn-success rounded-pill px-4 fw-semibold" id="confirmRenewBtn" onclick="submitPolicyRenewal()">
+          <i class="bi bi-check-circle me-1"></i>Confirm Renewal
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <?php echo $this->endSection(); ?>

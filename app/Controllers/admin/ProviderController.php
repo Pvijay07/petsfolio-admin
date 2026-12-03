@@ -48,7 +48,9 @@ class ProviderController extends BaseController
     }
 
     // Verify permission for the requested status
-    if ($status === 'pending_registration' && !hasPermission('providers.view') && !hasPermission('fee_pending.view')) {
+    if ($status === 'all' && !hasPermission('providers.view')) {
+      return redirect()->to(getDefaultPermittedRoute())->with('error', 'You do not have permission to view All providers.');
+    } elseif ($status === 'pending_registration' && !hasPermission('providers.view') && !hasPermission('fee_pending.view')) {
       return redirect()->to(getDefaultPermittedRoute())->with('error', 'You do not have permission to view Fee Pending providers.');
     } elseif ($status === 'pending_verification' && !hasPermission('providers.view') && !hasPermission('wait_for_call.view') && !hasPermission('wait_for_call_24.view')) {
       return redirect()->to(getDefaultPermittedRoute())->with('error', 'You do not have permission to view Waiting for Call providers.');
@@ -64,7 +66,7 @@ class ProviderController extends BaseController
       return redirect()->to(getDefaultPermittedRoute())->with('error', 'You do not have permission to view Suspended providers.');
     }
 
-    $perServiceStatuses = ['pending_registration', 'pending_verification', 'approval', 'active', 'non_verified', 'pending_kyc'];
+    $perServiceStatuses = ['pending_registration', 'pending_verification', 'approval', 'active', 'non_verified', 'pending_kyc', 'rejected', 'all'];
 
     $experience        = $this->request->getGet('experience');
     $filter_service_id = $this->request->getGet('service_id');
@@ -72,6 +74,54 @@ class ProviderController extends BaseController
     $area              = $this->request->getGet('area');
     $search            = $this->request->getGet('search');
     $reg_type          = $this->request->getGet('reg_type');
+
+    // Date filters (Presets & Custom range)
+    $date_preset = $this->request->getGet('date_preset');
+    $from_date   = $this->request->getGet('from_date');
+    $to_date     = $this->request->getGet('to_date');
+
+    if (!empty($date_preset)) {
+      switch ($date_preset) {
+        case 'today':
+          $from_date = date('Y-m-d');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'yesterday':
+          $from_date = date('Y-m-d', strtotime('-1 day'));
+          $to_date   = date('Y-m-d', strtotime('-1 day'));
+          break;
+        case 'last_7_days':
+          $from_date = date('Y-m-d', strtotime('-7 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_15_days':
+          $from_date = date('Y-m-d', strtotime('-15 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_30_days':
+          $from_date = date('Y-m-d', strtotime('-30 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'this_month':
+          $from_date = date('Y-m-01');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_month':
+          $from_date = date('Y-m-01', strtotime('first day of last month'));
+          $to_date   = date('Y-m-t', strtotime('last day of last month'));
+          break;
+        case 'custom':
+          // Keep explicit $from_date and $to_date from query
+          break;
+        case 'all':
+        default:
+          $from_date = null;
+          $to_date   = null;
+          break;
+      }
+    } elseif (!empty($from_date) || !empty($to_date)) {
+      $date_preset = 'custom';
+    }
 
     $perPage = (int) ($this->request->getGet('limit') ?? 50);
     if (!in_array($perPage, [10, 25, 50, 100, 250, 500, 10000])) {
@@ -86,11 +136,11 @@ class ProviderController extends BaseController
     if ($status) {
       if (in_array($status, $perServiceStatuses)) {
         $overdue           = $this->request->getGet('overdue') === '1';
-        $total             = $this->model->getServiceWiseProviders($status, $experience, $filter_service_id, $city, $area, $overdue, null, 0, true, $search, $reg_type);
-        $data['providers'] = $this->model->getServiceWiseProviders($status, $experience, $filter_service_id, $city, $area, $overdue, $perPage, $offset, false, $search, $reg_type);
+        $total             = $this->model->getServiceWiseProviders($status, $experience, $filter_service_id, $city, $area, $overdue, null, 0, true, $search, $reg_type, null, $from_date, $to_date);
+        $data['providers'] = $this->model->getServiceWiseProviders($status, $experience, $filter_service_id, $city, $area, $overdue, $perPage, $offset, false, $search, $reg_type, null, $from_date, $to_date);
       } else {
-        $total             = $this->model->getAll($status, $filter_service_id, $city, $area, null, 0, true, $search, $reg_type);
-        $data['providers'] = $this->model->getAll($status, $filter_service_id, $city, $area, $perPage, $offset, false, $search, $reg_type);
+        $total             = $this->model->getAll($status, $filter_service_id, $city, $area, null, 0, true, $search, $reg_type, null, $from_date, $to_date);
+        $data['providers'] = $this->model->getAll($status, $filter_service_id, $city, $area, $perPage, $offset, false, $search, $reg_type, null, $from_date, $to_date);
       }
     } else {
       // Determine service_id based on type
@@ -113,7 +163,7 @@ class ProviderController extends BaseController
     }
 
     $pager = service('pager');
-    $allowedParams = ['status', 'type', 'experience', 'service_id', 'city', 'area', 'search', 'limit', 'overdue', 'flow', 'reg_type'];
+    $allowedParams = ['status', 'type', 'experience', 'service_id', 'city', 'area', 'search', 'limit', 'overdue', 'flow', 'reg_type', 'date_preset', 'from_date', 'to_date'];
     $allGetKeys    = array_keys($this->request->getGet());
     $pagerParams   = array_diff(array_unique(array_merge($allowedParams, $allGetKeys)), ['page']);
     $pager->only($pagerParams);
@@ -124,6 +174,9 @@ class ProviderController extends BaseController
     $data['per_page']     = $perPage;
     $data['current_page'] = $page;
     $data['reg_type']     = $reg_type;
+    $data['date_preset']  = $date_preset;
+    $data['from_date']    = $from_date;
+    $data['to_date']      = $to_date;
 
     $data['title']             = '';
     $data['type']              = $status ?? $type ?? 'active';
@@ -361,9 +414,59 @@ class ProviderController extends BaseController
   }
   public function payments()
   {
-    $data['title']    = '';
-    $data['page']     = 'payments';
-    $data['payments'] = $this->model->getPaymentsRequests();
+    $data['title'] = '';
+    $data['page']  = 'payments';
+
+    $date_preset = $this->request->getGet('date_preset');
+    $from_date   = $this->request->getGet('from_date');
+    $to_date     = $this->request->getGet('to_date');
+
+    if (!empty($date_preset)) {
+      switch ($date_preset) {
+        case 'today':
+          $from_date = date('Y-m-d');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'yesterday':
+          $from_date = date('Y-m-d', strtotime('-1 day'));
+          $to_date   = date('Y-m-d', strtotime('-1 day'));
+          break;
+        case 'last_7_days':
+          $from_date = date('Y-m-d', strtotime('-7 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_15_days':
+          $from_date = date('Y-m-d', strtotime('-15 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_30_days':
+          $from_date = date('Y-m-d', strtotime('-30 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'this_month':
+          $from_date = date('Y-m-01');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_month':
+          $from_date = date('Y-m-01', strtotime('first day of last month'));
+          $to_date   = date('Y-m-t', strtotime('last day of last month'));
+          break;
+        case 'custom':
+          break;
+        case 'all':
+        default:
+          $from_date = null;
+          $to_date   = null;
+          break;
+      }
+    } elseif (!empty($from_date) || !empty($to_date)) {
+      $date_preset = 'custom';
+    }
+
+    $data['payments']    = $this->model->getPaymentsRequests($from_date, $to_date);
+    $data['date_preset'] = $date_preset;
+    $data['from_date']   = $from_date;
+    $data['to_date']     = $to_date;
 
     return $this->loadView('admin/provider/payments', $data);
   }
@@ -1019,6 +1122,18 @@ class ProviderController extends BaseController
           'sent_at'       => $isSent ? date('Y-m-d H:i:s') : null,
           'created_at'    => date('Y-m-d H:i:s'),
         ]);
+      } else {
+        $db->table('notification_logs')->insert([
+          'provider_id'   => $providerId,
+          'user_type'     => 'provider',
+          'channel'       => 'push',
+          'title'         => $title,
+          'body'          => $message,
+          'status'        => 'failed',
+          'error_message' => 'No active push device token registered on device',
+          'device_token'  => null,
+          'created_at'    => date('Y-m-d H:i:s'),
+        ]);
       }
     } catch (\Throwable $e) {
       log_message('error', 'Provider Notification Error: ' . $e->getMessage());
@@ -1315,20 +1430,75 @@ class ProviderController extends BaseController
       $status = $type;
     }
 
-    $perServiceStatuses = ['pending_registration', 'pending_verification', 'approval', 'active', 'non_verified', 'pending_kyc', 'rejected', 'inactive'];
+    $perServiceStatuses = ['pending_registration', 'pending_verification', 'approval', 'active', 'non_verified', 'pending_kyc', 'rejected', 'inactive', 'all'];
+
+    $date_preset = $this->request->getVar('date_preset');
+    $from_date   = $this->request->getVar('from_date');
+    $to_date     = $this->request->getVar('to_date');
+
+    if (!empty($date_preset)) {
+      switch ($date_preset) {
+        case 'today':
+          $from_date = date('Y-m-d');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'yesterday':
+          $from_date = date('Y-m-d', strtotime('-1 day'));
+          $to_date   = date('Y-m-d', strtotime('-1 day'));
+          break;
+        case 'last_7_days':
+          $from_date = date('Y-m-d', strtotime('-7 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_15_days':
+          $from_date = date('Y-m-d', strtotime('-15 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_30_days':
+          $from_date = date('Y-m-d', strtotime('-30 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'this_month':
+          $from_date = date('Y-m-01');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_month':
+          $from_date = date('Y-m-01', strtotime('first day of last month'));
+          $to_date   = date('Y-m-t', strtotime('last day of last month'));
+          break;
+        case 'custom':
+          break;
+        case 'all':
+        default:
+          $from_date = null;
+          $to_date   = null;
+          break;
+      }
+    }
 
     if ($status && in_array($status, $perServiceStatuses)) {
-      $providers = $this->model->getServiceWiseProviders($status, $experience, $filter_service_id, $city, $area, $overdue, null, 0, false, $search, $reg_type, $selectedIds);
+      $providers = $this->model->getServiceWiseProviders($status, $experience, $filter_service_id, $city, $area, $overdue, null, 0, false, $search, $reg_type, $selectedIds, $from_date, $to_date);
     } elseif ($status) {
-      $providers = $this->model->getAll($status, $filter_service_id, $city, $area, null, 0, false, $search, $reg_type, $selectedIds);
+      $providers = $this->model->getAll($status, $filter_service_id, $city, $area, null, 0, false, $search, $reg_type, $selectedIds, $from_date, $to_date);
     } else {
       switch ($type) {
-        case 'walkers':  $service_id = 4; break;
-        case 'groomers': $service_id = 2; break;
-        case 'trainers': $service_id = 3; break;
-        case 'sitters':  $service_id = 6; break;
-        case 'boarders': $service_id = 1; break;
-        default:         $service_id = 1;
+        case 'walkers':
+          $service_id = 4;
+          break;
+        case 'groomers':
+          $service_id = 2;
+          break;
+        case 'trainers':
+          $service_id = 3;
+          break;
+        case 'sitters':
+          $service_id = 6;
+          break;
+        case 'boarders':
+          $service_id = 1;
+          break;
+        default:
+          $service_id = 1;
       }
       $providers = $this->model->getByService($service_id, null, 0, false, $search, $selectedIds);
     }
@@ -1345,7 +1515,7 @@ class ProviderController extends BaseController
     header('Expires: 0');
 
     $output = fopen('php://output', 'w');
-    fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF)); // UTF-8 BOM
+    fprintf($output, chr(0xEF) . chr(0xBB) . chr(0xBF)); // UTF-8 BOM
 
     if ($status === 'pending_verification' && !empty($providers)) {
       $pids = [];
@@ -1373,8 +1543,18 @@ class ProviderController extends BaseController
     }
 
     $csvHeaders = [
-      'ID', 'Name', 'Phone', 'Email', 'Gender', 'Services',
-      'Experience', 'City', 'Area', 'State', 'Service Address', 'Joined At'
+      'ID',
+      'Name',
+      'Phone',
+      'Email',
+      'Gender',
+      'Services',
+      'Experience',
+      'City',
+      'Area',
+      'State',
+      'Service Address',
+      'Joined At'
     ];
     if ($status === 'pending_verification') {
       $csvHeaders[] = 'Call Attempts';
@@ -1718,8 +1898,9 @@ class ProviderController extends BaseController
     $media  = $this->model->getServiceMedia($status === 'all' ? null : $status, $media_type === 'all' ? null : $media_type, $provider_id, $search, $perPage, $offset, false);
     $counts = $this->model->getServiceMediaCounts();
 
+    $apiBase = rtrim(env('apiUrl') ?: (strpos(base_url(), 'staging-admin') !== false ? 'https://staging-api.petsfolio.in/' : 'https://api.petsfolio.in/'), '/') . '/';
     foreach ($media as &$item) {
-      $item->file_url = ('https://api.petsfolio.in/public/uploads/providers_service/' . $item->file_name);
+      $item->file_url = ($apiBase . 'public/uploads/providers_service/' . $item->file_name);
       $ext = strtolower(pathinfo($item->file_name, PATHINFO_EXTENSION));
       if (in_array($ext, ['mp4', 'mov', 'avi', 'mkv', 'webm', '3gp'])) {
         $item->is_video = true;

@@ -19,15 +19,67 @@ class UserController extends BaseController
     if ($status === null || $status === '') {
       $status = 'active';
     }
-    $data['clients'] = $this->userModel->getAll($status);
+
+    // Date filters (Presets & Custom range)
+    $date_preset = $this->request->getGet('date_preset');
+    $from_date   = $this->request->getGet('from_date');
+    $to_date     = $this->request->getGet('to_date');
+
+    if (!empty($date_preset)) {
+      switch ($date_preset) {
+        case 'today':
+          $from_date = date('Y-m-d');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'yesterday':
+          $from_date = date('Y-m-d', strtotime('-1 day'));
+          $to_date   = date('Y-m-d', strtotime('-1 day'));
+          break;
+        case 'last_7_days':
+          $from_date = date('Y-m-d', strtotime('-7 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_15_days':
+          $from_date = date('Y-m-d', strtotime('-15 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_30_days':
+          $from_date = date('Y-m-d', strtotime('-30 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'this_month':
+          $from_date = date('Y-m-01');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_month':
+          $from_date = date('Y-m-01', strtotime('first day of last month'));
+          $to_date   = date('Y-m-t', strtotime('last day of last month'));
+          break;
+        case 'custom':
+          // Keep explicit $from_date and $to_date from query
+          break;
+        case 'all':
+        default:
+          $from_date = null;
+          $to_date   = null;
+          break;
+      }
+    } elseif (!empty($from_date) || !empty($to_date)) {
+      $date_preset = 'custom';
+    }
+
+    $data['clients']        = $this->userModel->getAll($status, $from_date, $to_date);
     $data['current_status'] = $status;
-    $counts = $this->userModel->getClientCounts();
+    $counts                 = $this->userModel->getClientCounts($from_date, $to_date);
     $data['total_count']      = $counts['total'];
     $data['active_count']     = $counts['active'];
     $data['inactive_count']   = $counts['inactive'];
     $data['incomplete_count'] = $counts['incomplete'];
-    $data['title']   = '';
-    $data['page']    = 'client';
+    $data['date_preset']      = $date_preset;
+    $data['from_date']        = $from_date;
+    $data['to_date']          = $to_date;
+    $data['title']            = '';
+    $data['page']             = 'client';
     if (!empty($data['clients'])) {
       foreach ($data['clients'] as $clients) {
         if (!empty($clients->pets)) {
@@ -111,5 +163,86 @@ class UserController extends BaseController
     ]);
 
     return $this->response->setJSON(['status' => 'success']);
+  }
+
+  public function repeatedClients()
+  {
+    $search      = $this->request->getGet('search');
+    $minBookings = $this->request->getGet('min_bookings') ?? 2;
+
+    // Date filters (Presets & Custom range)
+    $date_preset = $this->request->getGet('date_preset');
+    $from_date   = $this->request->getGet('from_date');
+    $to_date     = $this->request->getGet('to_date');
+
+    if (!empty($date_preset)) {
+      switch ($date_preset) {
+        case 'today':
+          $from_date = date('Y-m-d');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'yesterday':
+          $from_date = date('Y-m-d', strtotime('-1 day'));
+          $to_date   = date('Y-m-d', strtotime('-1 day'));
+          break;
+        case 'last_7_days':
+          $from_date = date('Y-m-d', strtotime('-7 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_15_days':
+          $from_date = date('Y-m-d', strtotime('-15 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_30_days':
+          $from_date = date('Y-m-d', strtotime('-30 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'this_month':
+          $from_date = date('Y-m-01');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_month':
+          $from_date = date('Y-m-01', strtotime('first day of last month'));
+          $to_date   = date('Y-m-t', strtotime('last day of last month'));
+          break;
+        case 'custom':
+          break;
+        case 'all':
+        default:
+          $from_date = null;
+          $to_date   = null;
+          break;
+      }
+    } elseif (!empty($from_date) || !empty($to_date)) {
+      $date_preset = 'custom';
+    }
+
+    $data['clients'] = $this->userModel->getRepeatedClients(null, null, $search, $minBookings, $from_date, $to_date);
+    $data['stats']   = $this->userModel->getRepeatedClientsStats($minBookings, $from_date, $to_date);
+    $counts          = $this->userModel->getClientCounts($from_date, $to_date);
+
+    $data['total_count']      = $counts['total'];
+    $data['active_count']     = $counts['active'];
+    $data['inactive_count']   = $counts['inactive'];
+    $data['incomplete_count'] = $counts['incomplete'];
+    $data['min_bookings']     = (int)$minBookings;
+    $data['search']           = $search ?? '';
+    $data['date_preset']      = $date_preset;
+    $data['from_date']        = $from_date;
+    $data['to_date']          = $to_date;
+    $data['title']            = 'Repeated Clients';
+    $data['page']             = 'repeated_clients';
+
+    if (!empty($data['clients'])) {
+      foreach ($data['clients'] as $client) {
+        if (!empty($client->pets)) {
+          array_walk($client->pets, function ($pet) {
+            $pet->age = ageCalculator($pet->dob);
+          });
+        }
+      }
+    }
+
+    return $this->loadView('admin/user/repeated_clients', $data);
   }
 }

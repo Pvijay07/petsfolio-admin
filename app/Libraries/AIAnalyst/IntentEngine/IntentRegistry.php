@@ -141,13 +141,13 @@ class IntentRegistry
             // ─────────────────────────────────────────────
             'provider.registrations' => [
                 'domain'   => 'providers',
-                'priority' => 15,
+                'priority' => 8,
                 'patterns' => [
-                    ['regex' => '/\b(?:new\s*(?:service\s*)?providers?|providers?\s*registered|service\s*providers?\s*registered|providers?\s*onboarded|registered\s*(?:service\s*)?providers?|new\s*sps?|sp\s*registrations?|provider\s*registrations?|registered\s*today|registered\s*yesterday|registered\s*this\s*month|registered\s*this\s*week)\b/i', 'weight' => 30],
-                    ['regex' => '/\b(?:how\s*many|count|number\s*of|total|breakdown|today|yesterday|this\s*month|last\s*month|this\s*week|new)\b/i', 'weight' => 10],
+                    ['regex' => '/\b(?:new\s*(?:service\s*)?providers?|providers?\s*(?:have\s+|are\s+)?(?:newly\s+)?(?:registered|joined|onboarded|signed\s*up)|service\s*providers?\s*(?:have\s+|are\s+)?(?:newly\s+)?(?:registered|joined|onboarded|signed\s*up)|providers?\s*(?:onboarded|joined)|registered\s*(?:service\s*)?providers?|joined\s*(?:service\s*)?providers?|new\s*sps?|sp\s*(?:registrations?|signups?)|provider\s*(?:registrations?|signups?)|(?:service\s*provider\s*)?onboarding\s*(?:&|and)?\s*registrations?|(?:registered|joined|onboarded|signed\s*up)\s*(?:in|on)\s*(?:the\s*)?app|(?:registered|joined)\s*(?:today|yesterday|this\s*month|this\s*week)|newly\s*(?:registered|joined|onboarded))\b/i', 'weight' => 50],
+                    ['regex' => '/\b(?:how\s*many|count|number\s*of|total|breakdown|today|yesterday|this\s*month|last\s*month|this\s*week|new|stats?|statistics?|give\s*stats?|joined|registered|onboarded|onboarding|for\s*\d+\s*days?)\b/i', 'weight' => 20],
                 ],
                 'exclusions' => [
-                    '/\b(?:clients?|customers?|pet\s*parents?|users?|bookings?|booking|orders?|order)\b/i',
+                    '/\b(?:clients?|customers?|pet\s*parents?|users?|bookings?|booking|orders?|order|payments?|payment|paid|recieved|received|collected|fee\s*received|fee\s*recieved|payments?\s*received|payments?\s*recieved|sp\s*payments?|questions?|tutorials?)\b/i',
                 ],
                 'required_entities' => [],
                 'optional_entities' => ['date_range', 'city', 'service_type', 'status'],
@@ -170,7 +170,7 @@ class IntentRegistry
                     ['regex' => '/\b(?:walkers?|trainers?|groomers?|sitters?|boarders?|providers?|sps?|service\s*providers?)\b/i', 'weight' => 15],
                 ],
                 'exclusions' => [
-                    '/\b(?:posts?|comments?|channels?|notifications?|bids?|bidding|earnings?|revenue|payouts?|withdrawals?)\b/i',
+                    '/\b(?:posts?|comments?|channels?|notifications?|bids?|bidding|earnings?|revenue|payouts?|withdrawals?|payments?|paid|fee\s*collected|registration\s*fee)\b/i',
                 ],
                 'required_entities' => [],
                 'optional_entities' => ['service_type', 'city', 'status', 'date_range'],
@@ -287,6 +287,7 @@ class IntentRegistry
                 ],
                 'exclusions' => [
                     '/\b(?:calls?|community|tickets?|sms|campaigns?|payouts?|withdrawals?|posts?|channels?|loyalty|points?)\b/i',
+                    '/\b(?:last\s*\d+\s*days?|past\s*\d+\s*days?|today|yesterday|this\s*month|last\s*month|reports?|summaries|summary|breakdown|cancellations?|cancelled|canceled|halted|deleted|new\s*requests?)\b/i',
                 ],
                 'required_entities' => [],
                 'optional_entities' => ['service_type', 'city'],
@@ -304,7 +305,7 @@ class IntentRegistry
                     ['regex' => '/\b(?:total\s*booking\s*value|booking\s*value\s*generated)\b/i', 'weight' => 60],
                 ],
                 'exclusions' => [
-                    '/\b(?:calls?|community|tickets?|sms|campaigns?|payouts?|withdrawals?)\b/i',
+                    '/\b(?:calls?|community|tickets?|sms|campaigns?|payouts?|withdrawals?|shortages?|density|deficit)\b/i',
                 ],
                 'required_entities' => [],
                 'optional_entities' => ['date_range', 'service_type', 'city'],
@@ -328,7 +329,7 @@ class IntentRegistry
                     ['regex' => '/\b(?:high\s*demand|highest\s*demand)\s+(?:areas?|localit(?:y|ies)|locations?)\b/i', 'weight' => 45],
                 ],
                 'exclusions' => [
-                    '/\b(?:calls?|community|tickets?|sms|campaigns?|payouts?|withdrawals?)\b/i',
+                    '/\b(?:calls?|community|tickets?|sms|campaigns?|payouts?|withdrawals?|shortages?|density|deficit)\b/i',
                 ],
                 'required_entities' => [],
                 'optional_entities' => ['date_range', 'service_type', 'city'],
@@ -342,17 +343,52 @@ class IntentRegistry
                 ],
             ],
 
+            'booking.monthly_trend' => [
+                'domain'   => 'bookings',
+                'priority' => 85,
+                'patterns' => [
+                    ['regex' => '/\b(?:highest|lowest|peak|busiest|best|top|worst|most)\s+(?:new\s*)?(?:booking|service)?\s*(?:requests?|bookings?)\s*months?\b/i', 'weight' => 85],
+                    ['regex' => '/\b(?:highest|peak|busiest|most|lowest)\s+(?:new\s*)?(?:booking|service)?\s*(?:requests?|bookings?)\s*months?\b/i', 'weight' => 85],
+                    ['regex' => '/\b(?:highest|peak|busiest|most|lowest)\s+booking\s+month\b/i', 'weight' => 85],
+                    ['regex' => '/\b(?:which|what)\s+month\b.*\b(?:highest|peak|most|busiest|lowest|bookings?|requests?)\b/i', 'weight' => 80],
+                    ['regex' => '/\bfrom\s+[a-z]+\s+(?:\d{4}\s+)?to\s+[a-z]+\s+(?:\d{4}\s+)?.*\b(?:highest|peak|lowest|month|trend)\b/i', 'weight' => 85],
+                    ['regex' => '/\b(?:monthly|month\s*(?:by|over|-)\s*month|month\s*wise)\s+(?:booking|service)?\s*(?:requests?|bookings?|volume|trend|breakdown|history)\b/i', 'weight' => 75],
+                    ['regex' => '/\b(?:booking|service)\s+(?:requests?|bookings?)\s+(?:by|per|across)\s+months?\b/i', 'weight' => 75],
+                ],
+                'exclusions' => [
+                    '/\b(?:calls?|community|tickets?|sms|campaigns?|payouts?|withdrawals?|posts?|channels?|loyalty|points?)\b/i',
+                    '/\b(?:service\s*providers?|providers?\s*(?:have\s+)?(?:newly\s+)?registered|sp\s*registrations?|registered\s*(?:service\s*)?providers?)\b/i',
+                ],
+                'required_entities' => [],
+                'optional_entities' => ['date_range', 'service_type', 'booking_status', 'city'],
+                'metrics'  => [
+                    ['name' => 'monthly_booking_trend', 'arg_map' => [
+                        'date_range'   => '{date_range|2026}',
+                        'service_type' => '{service_type|}',
+                        'start_date'   => '{start_date|}',
+                        'end_date'     => '{end_date|}',
+                        'status'       => '{booking_status|}',
+                    ]],
+                ],
+            ],
+
             'booking.summary' => [
                 'domain'   => 'bookings',
                 'priority' => 10,
                 'patterns' => [
                     ['regex' => '/\b(?:how\s*many\s*)?(?:bookings?|orders?|service\s*requests?)\s*(?:were\s*)?(?:created|placed|received|booked|made)\b/i', 'weight' => 45],
                     ['regex' => '/\b(?:how\s*many|count|number\s*of|total)\s+(?:bookings?|orders?|service\s*requests?)\b/i', 'weight' => 30],
+                    ['regex' => '/\b(?:give|show|get|export|download|generate)\s+.*(?:walking|training|grooming|sitting|boarding|bookings?|service\s*requests?).*(?:reports?|csv|summaries|summary|performance|data)\b/i', 'weight' => 50],
+                    ['regex' => '/\b(?:reports?|summaries|summary|performance|stats?|breakdown|history)\s+(?:on|for|of)\s+(?:the\s+)?(?:walking|training|grooming|sitting|boarding|bookings?|service\s*requests?|orders?|jobs?)\b/i', 'weight' => 50],
+                    ['regex' => '/\b(?:walking|training|grooming|sitting|boarding|bookings?|service\s*requests?|orders?|jobs?)\s+(?:reports?|summaries|summary|performance|history|csv|breakdown|stats?)\b/i', 'weight' => 50],
+                    ['regex' => '/\b(?:new\s*requests?|active|confirmed|halted|cancelled|canceled|deleted)\b.*\b(?:new\s*requests?|active|confirmed|halted|cancelled|canceled|deleted)\b/i', 'weight' => 55],
+                    ['regex' => '/\b(?:last\s*\d+\s*days?|past\s*\d+\s*days?|today|yesterday|this\s*month)\s+(?:booking|bookings|request|requests)\s+(?:reports?|summary|summaries)\b/i', 'weight' => 60],
                     ['regex' => '/\b(?:bookings?|jobs?|service\s*requests?|orders?|cancellations?|cancelled|canceled|halted)\b/i', 'weight' => 15],
                 ],
                 'exclusions' => [
                     '/\b(?:calls?|community|tickets?|sms|campaigns?|payouts?|withdrawals?|posts?|channels?|loyalty|points?)\b/i',
                     '/\b(?:which\s*areas?|which\s*localit|by\s*areas?|by\s*localit|top\s*areas?|highest\s*areas?|areas?\s*generated|areas?\s*with|areas?\s*having)\b/i',
+                    '/\b(?:service\s*providers?|providers?\s*(?:have\s+)?(?:newly\s+)?registered|sp\s*registrations?|registered\s*(?:service\s*)?providers?)\b/i',
                 ],
                 'required_entities' => [],
                 'optional_entities' => ['date_range', 'status', 'service_type', 'city', 'booking_status'],
@@ -390,8 +426,8 @@ class IntentRegistry
                 'domain'   => 'bookings',
                 'priority' => 17,
                 'patterns' => [
-                    ['regex' => '/\b(?:untracked|not\s*tracked|without\s*tracking|missed\s*tracking)\b/i', 'weight' => 30],
-                    ['regex' => '/\b(?:walks?|sessions?)\b.*\b(?:untracked|missed|tracking|short\s*walk|suspicious\s*walk)\b/i', 'weight' => 30],
+                    ['regex' => '/\b(?:untracked|not\s*tracked|without\s*tracking|missed\s*tracking|without\s*gps|no\s*gps|missing\s*gps)\b/i', 'weight' => 45],
+                    ['regex' => '/\b(?:walks?|sessions?)\b.*\b(?:untracked|missed|tracking|short\s*walk|suspicious\s*walk|without\s*gps|gps)\b/i', 'weight' => 45],
                 ],
                 'exclusions' => [],
                 'required_entities' => [],
@@ -410,9 +446,9 @@ class IntentRegistry
             // ─────────────────────────────────────────────
             'ops.approval_queue' => [
                 'domain'   => 'operations',
-                'priority' => 13,
+                'priority' => 20,
                 'patterns' => [
-                    ['regex' => '/\b(?:manager\s*approval|approval\s*(?:queue|pending)|pending\s*(?:manager\s*)?approval|awaiting\s*(?:manager\s*)?approval)\b/i', 'weight' => 35],
+                    ['regex' => '/\b(?:manager\s*approval|approval\s*(?:queue|pending)|pending\s*(?:manager\s*)?approval|awaiting\s*(?:manager\s*)?approval|waiting\s*(?:for\s*)?manager\s*approval)\b/i', 'weight' => 60],
                 ],
                 'exclusions' => [],
                 'required_entities' => [],
@@ -424,9 +460,9 @@ class IntentRegistry
 
             'ops.fee_pending' => [
                 'domain'   => 'operations',
-                'priority' => 13,
+                'priority' => 20,
                 'patterns' => [
-                    ['regex' => '/\b(?:fee\s*pending|registration\s*fee\s*pending|pending\s*registration|unpaid\s*registration|pending\s*fee|unpaid\s*fee)\b/i', 'weight' => 35],
+                    ['regex' => '/\b(?:fee\s*pending|registration\s*fee\s*pending|pending\s*registration|unpaid\s*registration|pending\s*fee|unpaid\s*fee)\b/i', 'weight' => 60],
                 ],
                 'exclusions' => [],
                 'required_entities' => [],
@@ -438,10 +474,10 @@ class IntentRegistry
 
             'ops.waiting_call' => [
                 'domain'   => 'operations',
-                'priority' => 13,
+                'priority' => 20,
                 'patterns' => [
-                    ['regex' => '/\b(?:waiting\s*(?:for)?\s*call|call\s*verification\s*queue)\b/i', 'weight' => 35],
-                    ['regex' => '/\bpending\s*verification\b/i', 'weight' => 20],
+                    ['regex' => '/\b(?:waiting\s*(?:for)?\s*call|call\s*verification\s*queue|pending\s*verification\s*call)\b/i', 'weight' => 60],
+                    ['regex' => '/\bpending\s*verification\b/i', 'weight' => 30],
                 ],
                 'exclusions' => [
                     '/\b(?:calls?\s*happened|calls?\s*done|calls?\s*conducted|interview)\b/i',
@@ -492,6 +528,8 @@ class IntentRegistry
                 'priority' => 15,
                 'patterns' => [
                     ['regex' => '/\b(?:verification\s*executives?|sp\s*verifiers?|verifier\s*performance|verification\s*team)\b/i', 'weight' => 40],
+                    ['regex' => '/\b(?:call\s*verifications?|verification\s*calls?)\b.*\b(?:varalaxmi|abhinaya|tara\s*devi|divya\s*executive|completed|conducted)\b/i', 'weight' => 50],
+                    ['regex' => '/\b(?:varalaxmi|abhinaya|tara\s*devi|divya\s*executive)\b.*\b(?:call\s*verifications?|verification\s*calls?)\b/i', 'weight' => 50],
                 ],
                 'exclusions' => [],
                 'required_entities' => [],
@@ -589,10 +627,11 @@ class IntentRegistry
             ],
 
             'revenue.overview' => [
-                'domain'   => 'analytics',
-                'priority' => 11,
+                'domain'   => 'finance',
+                'priority' => 10,
                 'patterns' => [
-                    ['regex' => '/\b(?:what\s*is\s*(?:our\s*)?revenue|platform\s*revenue|gross\s*(?:revenue|booking|value)|gmv|total\s*revenue|revenue\s*overview|revenue\s*summary)\b/i', 'weight' => 50],
+                    ['regex' => '/\b(?:gross\s*booking\s*value|gross\s*revenue|gmv)\b/i', 'weight' => 55],
+                    ['regex' => '/\b(?:what\s*is\s*(?:our\s*)?revenue|platform\s*revenue|total\s*revenue|revenue\s*overview|revenue\s*summary)\b/i', 'weight' => 50],
                     ['regex' => '/\b(?:how\s*much\s*(?:money|revenue|did\s*we\s*(?:make|get|collect|receive))|platform\s*earnings?|clean\s*commission)\b/i', 'weight' => 45],
                     ['regex' => '/\b(?:gmv\s*this\s*month|revenue\s*this\s*month|revenue\s*today|gmv\s*today)\b/i', 'weight' => 50],
                     ['regex' => '/\b(?:compare\s*.*revenue|revenue\s*by\s*service|highest\s*revenue\s*(?:locations?|cities)|which\s*(?:cities|locations?)\s*(?:generate|have|make)?\s*(?:the\s*)?highest\s*revenue)\b/i', 'weight' => 50],
@@ -639,17 +678,26 @@ class IntentRegistry
 
             'revenue.registration_fee' => [
                 'domain'   => 'revenue',
-                'priority' => 20,
+                'priority' => 35,
                 'patterns' => [
+                    ['regex' => '/\b(?:sp|service\s*providers?|providers?)\s*(?:[a-z0-9_-]+\s*)*(?:payments?|fees?)\b/i', 'weight' => 70],
+                    ['regex' => '/\b(?:how\s*many|count|total|sum|amount)?\s*(?:.*)?(?:sp\s*payments?|service\s*provider\s*payments?|provider\s*payments?|sp\s*fee\s*payments?|registration\s*payments?)\b/i', 'weight' => 70],
+                    ['regex' => '/\b(?:sp|service\s*providers?|providers?)\s*payments?\s*(?:received|recieved|collected)\b/i', 'weight' => 65],
+                    ['regex' => '/\b(?:payments?\s*(?:received|recieved|collected)\s*(?:from|by)\s*(?:sps?|service\s*providers?|providers?))\b/i', 'weight' => 65],
+                    ['regex' => '/\b(?:(?:how\s*many|\d+)?\s*(?:sps?|service\s*providers?|providers?)\s+(?:have\s+)?paid\s+(?:the\s+)?(?:registration\s*|verification\s*)?fee)\b/i', 'weight' => 65],
                     ['regex' => '/\b(?:registration\s*fees?|sp\s*registration\s*fees?|verification\s*fees?|onboarding\s*fees?)\b/i', 'weight' => 50],
                     ['regex' => '/\b(?:amount\s*collected\s*(?:only\s*)?from\s*(?:service\s*)?providers?\s*(?:for\s*verification|for\s*registration)?)\b/i', 'weight' => 50],
                     ['regex' => '/\b(?:how\s*much\s*registration\s*fee|registration\s*amount\s*collected)\b/i', 'weight' => 50],
+                    ['regex' => '/\b(?:(?:how\s*many|\d+)?\s*(?:sps?|providers?)\s*paid)\b/i', 'weight' => 60],
+                    ['regex' => '/sp-payments\b/i', 'weight' => 80],
                 ],
-                'exclusions' => [],
+                'exclusions' => [
+                    '/\b(?:fee\s*pending|pending\s*registration|unpaid\s*registration|unpaid\s*fee|client\s*payments?|customer\s*payments?|booking\s*payments?|gmv|gross\s*booking\s*value)\b/i',
+                ],
                 'required_entities' => [],
                 'optional_entities' => ['date_range', 'service_type'],
                 'metrics'  => [
-                    ['name' => 'registration_fee', 'arg_map' => ['date_range' => '{date_range|all_time}', 'service_type' => '{service_type|}']],
+                    ['name' => 'registration_fee', 'arg_map' => ['date_range' => '{date_range|today}', 'service_type' => '{service_type|}']],
                 ],
             ],
 
@@ -699,7 +747,7 @@ class IntentRegistry
                 'domain'   => 'analytics',
                 'priority' => 10,
                 'patterns' => [
-                    ['regex' => '/\b(?:new\s*to\s*petsfolio|executive\s*overview|executive\s*summary|business\s*health|platform\s*overview|high\s*level\s*(?:overview|summary|metrics)|kpi\s*summary|ceo\s*dashboard)\b/i', 'weight' => 50],
+                    ['regex' => '/\b(?:new\s*to\s*petsfolio|executive\s*overview|executive\s*summary|business\s*health|platform\s*overview|high\s*level\s*(?:overview|summary|metrics)|kpi\s*summary|ceo\s*dashboard|what\s*metrics\s*can\s*i\s*track|what\s*can\s*i\s*track)\b/i', 'weight' => 50],
                     ['regex' => '/\b(?:what\s*metrics\s*(?:can|should)\s*i\s*(?:track|look\s*at)|give\s*me\s*an\s*overview\s*of\s*petsfolio)\b/i', 'weight' => 50],
                 ],
                 'exclusions' => [],
@@ -743,7 +791,7 @@ class IntentRegistry
                 'domain'   => 'operations',
                 'priority' => 14,
                 'patterns' => [
-                    ['regex' => '/\b(?:verification\s*questions?|screening\s*questions?|interview\s*questions?|sp\s*verification\s*questions?|questions?\s*asked\s*(?:to|for)\s*(?:new\s*)?(?:service\s*)?providers?)\b/i', 'weight' => 50],
+                    ['regex' => '/\b(?:verification\s*questions?|screening\s*questions?|interview\s*questions?|sp\s*verification\s*questions?|questions?\s*asked\s*(?:to|for)\s*(?:new\s*)?(?:service\s*)?providers?)\b/i', 'weight' => 75],
                 ],
                 'exclusions' => [],
                 'required_entities' => [],
@@ -975,7 +1023,7 @@ class IntentRegistry
                 'domain'   => 'operations',
                 'priority' => 12,
                 'patterns' => [
-                    ['regex' => '/\b(?:low\s*(?:provider\s*)?density|provider\s*shortages?|supply\s*shortages?|severe\s*provider\s*shortages?|deficit\s*areas?|sparse\s*coverage)\b/i', 'weight' => 50],
+                    ['regex' => '/\b(?:low\s*(?:provider\s*)?density|provider\s*shortages?|supply\s*shortages?|severe\s*provider\s*shortages?|deficit\s*areas?|sparse\s*coverage)\b/i', 'weight' => 65],
                 ],
                 'exclusions' => [],
                 'required_entities' => [],

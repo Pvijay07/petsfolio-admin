@@ -237,9 +237,10 @@ class Wallet extends Model
   }
   public function getProviderBank($provider_id)
   {
-    return $this->db->table('sp_verified_bank_details')
-      ->select('sp_verified_bank_details.*')
-      ->where('sp_verified_bank_details.provider_id', $provider_id)
+    $bankTable = $this->db->tableExists('sp_verified_bank_details') ? 'sp_verified_bank_details' : 'sp_bank_details';
+    return $this->db->table($bankTable)
+      ->select("{$bankTable}.*")
+      ->where("{$bankTable}.provider_id", $provider_id)
       ->get()
       ->getRow();
   }

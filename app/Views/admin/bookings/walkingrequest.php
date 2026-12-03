@@ -50,7 +50,12 @@
                       <td><?= $booking->id; ?></td>
                       <td><?= $i ?></td>
                       <td><?= $booking->user_name ?? '--' ?></td>
-                      <td><?= date('d M, y - H:i', strtotime($booking->created_at)) ?></td>
+                      <td>
+                        <?= date('d M, y - H:i', strtotime((!empty($booking->repost) && !empty($booking->updated_at)) ? $booking->updated_at : $booking->created_at)) ?>
+                        <?php if (!empty($booking->repost)): ?>
+                          <span class="badge bg-warning text-dark ms-1" style="font-size: 10px;">Reposted</span>
+                        <?php endif; ?>
+                      </td>
                       <td><?= $booking->pet_name ?? '--' ?></td>
                       <td><?= $booking->type . ' (' . ($booking->breed) . ')' ?></td>
                       <td><?= $booking->package_name ?></td>

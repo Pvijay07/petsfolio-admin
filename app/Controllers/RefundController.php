@@ -17,8 +17,85 @@ class RefundController extends BaseController
     $walletModel = new Booking();
     $refundModel = new RefundModel();
 
+    // Auto-sync pending refunds that have active Cashfree payout transfers
+    $db = \Config\Database::connect();
+    $rawPending = $refundModel->where('status', 'pending')->findAll();
+    if (!empty($rawPending)) {
+      $payoutService = null;
+      foreach ($rawPending as $pr) {
+        $tx = $db->table('payout_transactions')
+          ->where('refund_id', $pr['id'])
+          ->orderBy('id', 'DESC')
+          ->get()
+          ->getRowArray();
+        if ($tx && !empty($tx['transfer_id'])) {
+          try {
+            if (!$payoutService) {
+              $payoutService = new \App\Libraries\CashfreePayoutService();
+            }
+            $cfRes = $payoutService->getTransferStatus($tx['transfer_id']);
+            if (!empty($cfRes['success']) && !empty($cfRes['data'])) {
+              $normSt = $payoutService->normalizePayoutStatus($cfRes['data']['status'] ?? '');
+              if (in_array($normSt, ['SUCCESS', 'FAILED', 'REVERSED'])) {
+                $payoutService->updateRefundFromPayout($tx['transfer_id'], $cfRes['data'], $pr['user_id']);
+              }
+            }
+          } catch (\Exception $e) {
+            log_message('error', 'Refund status sync error for refund #' . $pr['id'] . ': ' . $e->getMessage());
+          }
+        }
+      }
+    }
+
+    // Date filters (Presets & Custom range)
+    $date_preset = $this->request->getGet('date_preset');
+    $from_date   = $this->request->getGet('from_date');
+    $to_date     = $this->request->getGet('to_date');
+
+    if (!empty($date_preset)) {
+      switch ($date_preset) {
+        case 'today':
+          $from_date = date('Y-m-d');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'yesterday':
+          $from_date = date('Y-m-d', strtotime('-1 day'));
+          $to_date   = date('Y-m-d', strtotime('-1 day'));
+          break;
+        case 'last_7_days':
+          $from_date = date('Y-m-d', strtotime('-7 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_15_days':
+          $from_date = date('Y-m-d', strtotime('-15 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_30_days':
+          $from_date = date('Y-m-d', strtotime('-30 days'));
+          $to_date   = date('Y-m-d');
+          break;
+        case 'this_month':
+          $from_date = date('Y-m-01');
+          $to_date   = date('Y-m-d');
+          break;
+        case 'last_month':
+          $from_date = date('Y-m-01', strtotime('first day of last month'));
+          $to_date   = date('Y-m-t', strtotime('last day of last month'));
+          break;
+        case 'custom':
+          break;
+        case 'all':
+        default:
+          $from_date = null;
+          $to_date   = null;
+          break;
+      }
+    } elseif (!empty($from_date) || !empty($to_date)) {
+      $date_preset = 'custom';
+    }
+
     // Get client wallets with user info
-    $wallets = $walletModel->getClientWallets();
+    $wallets = $walletModel->getClientWallets($from_date, $to_date);
 
     // Get refund status for each wallet
     foreach ($wallets as $wallet) {
@@ -46,10 +123,14 @@ class RefundController extends BaseController
     $data['wallets'] = $wallets;
 
     // Get pending refunds
-    $data['pending_refunds'] = $refundModel->pendingRefunds();
+    $data['pending_refunds'] = $refundModel->pendingRefunds($from_date, $to_date);
 
     // Get completed refunds
-    $data['completed_refunds'] = $refundModel->completedRefunds();
+    $data['completed_refunds'] = $refundModel->completedRefunds($from_date, $to_date);
+
+    $data['date_preset'] = $date_preset;
+    $data['from_date']   = $from_date;
+    $data['to_date']     = $to_date;
 
     return $this->loadView('admin/user/client-wallets', $data);
   }
@@ -163,9 +244,33 @@ public function refundProcess()
 
     try {
       $payoutService = new \App\Libraries\CashfreePayoutService();
+      $db = \Config\Database::connect();
+
+      // Check if a transfer was already created/initiated for this refund
+      $existingTx = $db->table('payout_transactions')
+        ->where('refund_id', $refundId)
+        ->orderBy('id', 'DESC')
+        ->get()
+        ->getRowArray();
+
+      if ($existingTx && !empty($existingTx['transfer_id'])) {
+        $cfRes = $payoutService->getTransferStatus($existingTx['transfer_id']);
+        if (!empty($cfRes['success']) && !empty($cfRes['data'])) {
+          $pData  = $cfRes['data'];
+          $normSt = $payoutService->normalizePayoutStatus($pData['status'] ?? '');
+          $payoutService->updateRefundFromPayout($existingTx['transfer_id'], $pData, $existingTx['user_id'] ?? null);
+
+          if ($normSt === 'SUCCESS') {
+            return $this->respond([
+              'status'      => 'success',
+              'message'     => 'Refund payout already processed and confirmed successful (UTR: ' . ($pData['transfer_utr'] ?? ($pData['utr'] ?? $existingTx['transfer_id'])) . ')',
+              'transfer_id' => $existingTx['transfer_id']
+            ]);
+          }
+        }
+      }
 
       // Update status to pending before processing
-      $db = \Config\Database::connect();
       $db->table('user_refunds')
         ->where('id', $refundId)
         ->update([
@@ -196,6 +301,50 @@ public function refundProcess()
         'message' => 'An error occurred while processing refund: ' . $e->getMessage()
       ], 500);
     }
+  }
+
+  public function checkRefundStatus()
+  {
+    $request = \Config\Services::request();
+    $refundId = $request->getPost('id') ?? $request->getGet('id');
+
+    if (!$refundId) {
+      return $this->respond(['status' => 'error', 'message' => 'Refund ID is required'], 400);
+    }
+
+    try {
+      $db = \Config\Database::connect();
+      $tx = $db->table('payout_transactions')
+        ->where('refund_id', $refundId)
+        ->orderBy('id', 'DESC')
+        ->get()
+        ->getRowArray();
+
+      if (!$tx || empty($tx['transfer_id'])) {
+        return $this->respond(['status' => 'error', 'message' => 'No payout transfer record found for this refund.'], 404);
+      }
+
+      $payoutService = new \App\Libraries\CashfreePayoutService();
+      $cfRes = $payoutService->getTransferStatus($tx['transfer_id']);
+
+      if (!empty($cfRes['success']) && !empty($cfRes['data'])) {
+        $pData = $cfRes['data'];
+        $payoutService->updateRefundFromPayout($tx['transfer_id'], $pData, $tx['user_id'] ?? null);
+        $normSt = $payoutService->normalizePayoutStatus($pData['status'] ?? '');
+        $utr = $pData['transfer_utr'] ?? ($pData['utr'] ?? null);
+
+        return $this->respond([
+          'status'        => 'success',
+          'payout_status' => $normSt,
+          'message'       => 'Refund status: ' . $normSt . ($utr ? ' (UTR: ' . $utr . ')' : ''),
+          'utr'           => $utr
+        ]);
+      }
+
+      return $this->respond(['status' => 'error', 'message' => $cfRes['error'] ?? 'Failed to check status with Cashfree'], 500);
+    } catch (\Exception $e) {
+      return $this->respond(['status' => 'error', 'message' => $e->getMessage()], 500);
+    }
   }  public function processRefund()
   {
     $input = $this->request->getPost();
@@ -210,6 +359,7 @@ public function refundProcess()
       'ifsc_code'           => strtoupper(trim(preg_replace('/\s+/', '', (string)($input['ifsc_code'] ?? '')))),
       'city'                => trim($input['city'] ?? ''),
       'branch'              => trim($input['branch'] ?? ''),
+      'reason'              => trim($input['reason'] ?? ''),
       'status'              => 'pending',
       'processed_by'        => session()->get('user')->id,
       'requested_by'        => session()->get('user')->id,

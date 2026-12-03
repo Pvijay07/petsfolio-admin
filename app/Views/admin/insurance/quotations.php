@@ -494,6 +494,11 @@ $avgQuoteAmount = $totalQuotes > 0 ? round($totalQuoteAmount / $totalQuotes) : 0
           <span>Insurance Claims</span>
           <span class="nl-tab-badge"><?= $tabCounts['claims'] ?? 0 ?></span>
         </a>
+        <a href="<?= base_url('renewals') ?>" class="nl-tab-pill">
+          <i class="bi bi-arrow-repeat"></i>
+          <span>Renewal History</span>
+          <span class="nl-tab-badge"><?= $tabCounts['renewals'] ?? 0 ?></span>
+        </a>
       </div>
 
       <div class="d-flex align-items-center gap-2">

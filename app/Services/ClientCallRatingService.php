@@ -20,6 +20,9 @@ class ClientCallRatingService
         // Policy violation flags
         $offPlatformPayment    = (!empty($rawAnalysis['off_platform_payment']) || !empty($rawAnalysis['platform_bypass']) || !empty($rawAnalysis['gst_bypass'])) ? 1 : 0;
         $contactSharing        = !empty($rawAnalysis['contact_sharing']) ? 1 : 0;
+        if (!$contactSharing && $this->detectContactSharingFromTranscript($transcript)) {
+            $contactSharing = 1;
+        }
         $outsideServiceRequest = !empty($rawAnalysis['outside_service_request']) ? 1 : 0;
         $refundRequested       = !empty($rawAnalysis['refund_requested']) ? 1 : 0;
         $hasComplaint          = !empty($rawAnalysis['has_complaint']) ? 1 : 0;
@@ -35,16 +38,16 @@ class ClientCallRatingService
             $customerSentiment = ($hasComplaint || $hasAbuse || $refundRequested) ? 'Negative' : 'Positive';
         }
 
-        if (!empty($rawProvSent)) {
+        if ($offPlatformPayment || $contactSharing) {
+            $providerSentiment = 'Non-Compliant';
+        } elseif (!empty($rawProvSent)) {
             if (strtolower($rawProvSent) === 'non-compliant' || strtolower($rawProvSent) === 'non_compliant') {
                 $providerSentiment = 'Non-Compliant';
             } else {
                 $providerSentiment = ucfirst(strtolower($rawProvSent));
             }
         } else {
-            if ($offPlatformPayment || $contactSharing) {
-                $providerSentiment = 'Non-Compliant';
-            } elseif ($hasAbuse) {
+            if ($hasAbuse) {
                 $providerSentiment = 'Negative';
             } else {
                 $providerSentiment = 'Positive';
@@ -55,6 +58,13 @@ class ClientCallRatingService
         $serviceRelevanceScore = isset($rawAnalysis['service_relevance_score']) ? (float)$rawAnalysis['service_relevance_score'] : 9.0;
         $serviceRelatedPct     = isset($rawAnalysis['service_related_pct']) ? (float)$rawAnalysis['service_related_pct'] : 90.0;
         $unrelatedPct          = isset($rawAnalysis['unrelated_pct']) ? (float)$rawAnalysis['unrelated_pct'] : max(0.0, 100.0 - $serviceRelatedPct);
+
+        // Policy violations (Contact Sharing, Off-Platform Pay) must NEVER be 100% relevant / clean!
+        if ($offPlatformPayment || $contactSharing) {
+            $serviceRelatedPct = min($serviceRelatedPct, 80.0);
+            $unrelatedPct = max($unrelatedPct, 20.0);
+            $serviceRelevanceScore = min($serviceRelevanceScore, 8.0);
+        }
 
         // Overall rating calculation & category
         if (isset($rawAnalysis['ai_rating_score'])) {
@@ -130,6 +140,34 @@ class ClientCallRatingService
         $aiRecommendations       = is_array($rawAnalysis['ai_recommendations'] ?? null) ? $rawAnalysis['ai_recommendations'] : ($rawAnalysis['recommendations'] ?? []);
         $strengths               = is_array($rawAnalysis['strengths'] ?? null) ? $rawAnalysis['strengths'] : [];
         $weaknesses              = is_array($rawAnalysis['weaknesses'] ?? null) ? $rawAnalysis['weaknesses'] : [];
+
+        if ($contactSharing) {
+            if (!in_array('Contact Sharing', $policyViolations)) {
+                $policyViolations[] = 'Contact Sharing';
+            }
+            $hasCsAlert = false;
+            foreach ($alerts as $al) {
+                if (($al['category'] ?? '') === 'Contact Sharing' || ($al['type'] ?? '') === 'Contact Sharing') {
+                    $hasCsAlert = true;
+                    break;
+                }
+            }
+            if (!$hasCsAlert) {
+                $alerts[] = [
+                    'type'     => 'Critical Alert',
+                    'category' => 'Contact Sharing',
+                    'message'  => 'Client and Provider exchanged personal mobile numbers / contact details.',
+                    'icon'     => '🔴'
+                ];
+            }
+            if (str_contains($summary, 'No critical compliance concerns') || str_contains($summary, 'highly focused and relevant')) {
+                $summary = str_replace(
+                    'No critical compliance concerns, policy violations, or unresolved disputes were identified.',
+                    'Admin Attention Required: 🚨 Personal phone / direct contact details exchanged off-platform.',
+                    $summary
+                );
+            }
+        }
 
         $tags = ['Client-SP Call', ucfirst($serviceType), ucfirst($aiRatingCategory)];
         if ($offPlatformPayment) $tags[] = 'Off-Platform Payment';
@@ -216,5 +254,92 @@ class ClientCallRatingService
 
         arsort($wordCounts);
         return array_slice($wordCounts, 0, 10, true);
+    }
+
+    /**
+     * Deterministic contact sharing detector from transcript (Defense-in-depth safety net).
+     */
+    public function detectContactSharingFromTranscript(string $transcript): bool
+    {
+        if (empty(trim($transcript))) {
+            return false;
+        }
+
+        $norm = str_replace(['\r', '\n'], ["\r", "\n"], $transcript);
+        $textLower = strtolower($norm);
+
+        // 1. Check phrase triggers
+        $triggers = [
+            'personal phone number', 'personal mobile number', 'give me your number', 'take my number',
+            'call my personal', 'save my number', 'whatsapp me', 'share your whatsapp', 'my whatsapp number',
+            'send on whatsapp', 'message me on whatsapp', 'can i whatsapp you', 'personal email', 'my personal contact',
+            'tell me your number', 'what is your number', "what's your number", 'whats your number', 'my number is',
+            'my phone number', 'call you directly', 'call me directly', 'share your number', 'give your number',
+            'note down my number', 'tell your number', 'your number please', 'share contact', 'share mobile number',
+            'note down the number', 'whats your mobile', 'what is your mobile', 'called you', 'calling you directly',
+            // Hindi / Hinglish / Urdu
+            'aapka number', 'apka number', 'apna number', 'mera number', 'meri number',
+            'number boliye', 'number boliyena', 'number bolo', 'number bolna', 'number batao', 'number bataiye',
+            'number do', 'number dijiye', 'number de do', 'number de dijiye', 'number le lo', 'number le lijiye',
+            'number likho', 'number likhiye', 'number note karo', 'number note kijiye', 'number save karo',
+            'number share karo', 'number send karo', 'number bhejo', 'number bhej do', 'number bhej dena',
+            'call kiya hu', 'call kiya tha', 'call karta hu', 'call karunga', 'call karungi', 'call karo', 'call kijiye',
+            'direct call', 'normal call',
+            'location bhejta hu', 'location bhej dunga', 'location bhej do', 'location bhej dena', 'location send karo',
+            'location share karo', 'location dal do', 'location daal dena',
+            'whatsapp pe bhej do', 'whatsapp pe bhejo', 'whatsapp pe', 'whatsapp karta hu', 'whatsapp kar do', 'whatsapp karo', 'whatsapp number',
+            // Telugu
+            'నెంబర్', 'నెంబరు', 'నెంబర్ చెప్పండి', 'నెంబర్ ఇవ్వండి', 'నెంబర్ తీసుకోండి', 'కాల్ చేస్తాను', 'నెంబర్ టెక్స్ట్', 'మ్యాప్ టెక్స్ట్',
+            'number cheppandi', 'number ivvandi', 'number teesukondi', 'call chestanu', 'call cheyandi'
+        ];
+
+        foreach ($triggers as $trig) {
+            if (str_contains($textLower, $trig)) {
+                return true;
+            }
+        }
+
+        // 2. Regex for asking/giving phone/number/whatsapp
+        $intentPatterns = [
+            '/\b(?:aapka|apka|apna|mera|meri|give|share|tell|note|send)\b.*?\b(?:number|no\.?|contact|mobile|phone|whatsapp)\b/i',
+            '/\b(?:number|no\.?|contact|mobile|phone|whatsapp)\b.*?\b(?:boliye|boliyena|bolo|batao|bataiye|dijiye|do|likho|likhiye|note|share|send|bhejo|bhej|save|le\s*lo|le\s*lijiye)\b/i',
+            '/\b(?:call|phone)\s+(?:kiya|karunga|karungi|karta|karenge|karo|kijiye|cheyandi|chestanu)\b/i',
+            '/\b(?:location|map)\b.*?\b(?:bhejta|bhejo|bhej|send|share|text|dal\s*do|daal)\b/i',
+            '/\bwhatsapp\b.*?\b(?:pe|me|par|karo|bhejo|send|share|message)\b/i',
+            '/\b(?:(?:\+?91[\s-]?)?[6-9]\d{9,12}|\d{10,13}|\d{5}\s*\d{5})\b/'
+        ];
+
+        foreach ($intentPatterns as $pat) {
+            if (preg_match($pat, $norm)) {
+                return true;
+            }
+        }
+
+        // 3. Chunked digits check across lines
+        $lines = preg_split('/\r\n|\r|\n/', $norm);
+        $digitLinesCount = 0;
+        $allDigits = '';
+
+        foreach ($lines as $l) {
+            $cleanLine = trim(preg_replace('/^(?:\[\d+:\d+(?:\s*-\s*\d+:\d+)?\])?\s*(?:Client|Service Provider|SP|Caller|Receiver|Agent)?\s*:\s*/i', '', $l));
+            $cleanLine = trim(preg_replace('/\(.*?\)/', '', $cleanLine));
+            if (empty($cleanLine)) continue;
+
+            preg_match_all('/\b\d{2,10}\b/', $cleanLine, $matches);
+            if (!empty($matches[0])) {
+                $numDigits = strlen(implode('', $matches[0]));
+                $charLen = strlen(preg_replace('/[\s\.,\-_]+/', '', $cleanLine));
+                if ($charLen > 0 && ($numDigits / $charLen) >= 0.5) {
+                    $digitLinesCount++;
+                    $allDigits .= implode('', $matches[0]);
+                }
+            }
+        }
+
+        if ($digitLinesCount >= 3 && strlen($allDigits) >= 10) {
+            return true;
+        }
+
+        return false;
     }
 }

@@ -12,7 +12,7 @@ class Provider extends Model
     $this->db = \Config\Database::connect();
   }
 
-  public function getAll($status, $service_id = null, $city = null, $area = null, $limit = null, $offset = 0, $countOnly = false, $search = null, $reg_type = null, $selectedIds = null)
+  public function getAll($status, $service_id = null, $city = null, $area = null, $limit = null, $offset = 0, $countOnly = false, $search = null, $reg_type = null, $selectedIds = null, $from_date = null, $to_date = null)
   {
     $builder = $this->db->table('service_providers')
       ->select('service_providers.id, service_providers.name, service_providers.email, service_providers.phone,
@@ -70,8 +70,17 @@ class Provider extends Model
       $builder->where('service_providers.status !=', 'inactive');
       $builder->where('service_providers.status !=', 'pending_verification');
       $builder->where('service_providers.status !=', 'PENDING_VERIFICATION');
+    } elseif ($status === 'all') {
+      // All providers - no status constraint
     } else {
       $builder->where('service_providers.status', $status);
+    }
+
+    if (!empty($from_date)) {
+      $builder->where('service_providers.created_at >=', $from_date . ' 00:00:00');
+    }
+    if (!empty($to_date)) {
+      $builder->where('service_providers.created_at <=', $to_date . ' 23:59:59');
     }
 
     if ($service_id) {
@@ -205,7 +214,7 @@ class Provider extends Model
     return $providers;
   }
 
-  public function getServiceWiseProviders($status, $experience = null, $service_id = null, $city = null, $area = null, $overdue = false, $limit = null, $offset = 0, $countOnly = false, $search = null, $reg_type = null, $selectedIds = null)
+  public function getServiceWiseProviders($status, $experience = null, $service_id = null, $city = null, $area = null, $overdue = false, $limit = null, $offset = 0, $countOnly = false, $search = null, $reg_type = null, $selectedIds = null, $from_date = null, $to_date = null)
   {
     $builder = $this->db->table('service_providers')
       ->select('service_providers.id as id, service_providers.name, service_providers.email, service_providers.phone,
@@ -357,8 +366,19 @@ class Provider extends Model
       $builder->where('service_providers.status !=', 'pending_verification');
       $builder->where('service_providers.status !=', 'PENDING_VERIFICATION');
       $builder->where('service_providers.status!=', 'pending_kyc');
+    } elseif ($status === 'rejected') {
+      $builder->where('sp_services.status', $status);
+    } elseif ($status === 'all') {
+      // All providers - no status constraint
     } else {
       $builder->where('sp_services.status', $status);
+    }
+
+    if (!empty($from_date)) {
+      $builder->where('service_providers.created_at >=', $from_date . ' 00:00:00');
+    }
+    if (!empty($to_date)) {
+      $builder->where('service_providers.created_at <=', $to_date . ' 23:59:59');
     }
 
     if ($service_id) {
@@ -404,7 +424,7 @@ class Provider extends Model
       $builder->whereIn('service_providers.id', $selectedIds);
     }
 
-    if ($status === 'active') {
+    if ($status === 'active' || $status === 'all') {
       $builder->groupBy('service_providers.id');
     } elseif ($status === 'non_verified') {
       $builder->groupBy('service_providers.id');
@@ -818,24 +838,31 @@ class Provider extends Model
       return "0.0 (0)";
     }
   }
-  public function getPaymentsRequests()
+  public function getPaymentsRequests($from_date = null, $to_date = null)
   {
-    $data = $this->db->table('wallet_withdrawals')
+    $bankTable = $this->db->tableExists('sp_verified_bank_details') ? 'sp_verified_bank_details' : 'sp_bank_details';
+
+    $builder = $this->db->table('wallet_withdrawals')
       ->select('wallet_withdrawals.*')
-      ->select('service_providers.id as provider_id,service_providers.name,service_providers.phone,service_providers.aadhar_name')
-      ->select('sp_verified_bank_details.account_number,sp_verified_bank_details.bank_name,sp_verified_bank_details.ifsc_code,sp_verified_bank_details.account_holder_name')
+      ->select('service_providers.id as provider_id,service_providers.name,service_providers.phone,sp_kyc.aadhaar_full_name as aadhar_name')
+      ->select("{$bankTable}.account_number,{$bankTable}.bank_name,{$bankTable}.ifsc_code,{$bankTable}.account_holder_name")
       ->select('wallet_withdrawals.receipt,processed_at,requested_at')
-
       ->join('service_providers', 'service_providers.id = wallet_withdrawals.user_id', 'left')
-      ->join('sp_verified_bank_details', 'sp_verified_bank_details.id = wallet_withdrawals.bank_id', 'left')
-
-      // ->where('withdrawal_receipts.withdrawl_request', true)
+      ->join('sp_kyc', 'sp_kyc.provider_id = service_providers.id', 'left')
+      ->join($bankTable, "{$bankTable}.id = wallet_withdrawals.bank_id", 'left')
       ->where('wallet_withdrawals.amount>', 0)
       ->whereIn('wallet_withdrawals.status', ['pending', 'in_progress', 'completed', 'rejected'])
-      ->where('wallet_withdrawals.isBankConfirmed', 1)
+      ->where('wallet_withdrawals.isBankConfirmed', 1);
 
+    if (!empty($from_date)) {
+      $builder->where('wallet_withdrawals.requested_at >=', $from_date . ' 00:00:00');
+    }
+    if (!empty($to_date)) {
+      $builder->where('wallet_withdrawals.requested_at <=', $to_date . ' 23:59:59');
+    }
+
+    $data = $builder
       ->orderBy('wallet_withdrawals.requested_at', 'desc')
-
       ->get()
       ->getResult();
 
@@ -1115,12 +1142,16 @@ class Provider extends Model
         $builder->where('service_providers.status!=', 'pending_kyc');
       } elseif ($status === 'rejected') {
         $builder->where('sp_services.status', $status);
+      } elseif ($status === 'all') {
+        // No status filter
       } else {
         $builder->where('sp_services.status', $status);
       }
     } else {
       // Non-service-wise statuses (inactive, etc.)
-      if ($status === 'inactive') {
+      if ($status === 'all') {
+        // No status filter
+      } elseif ($status === 'inactive') {
         $builder->where('service_providers.status', 'inactive');
       } else {
         $builder->where('service_providers.status', $status);

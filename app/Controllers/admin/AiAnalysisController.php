@@ -37,6 +37,50 @@ class AiAnalysisController extends BaseController
     }
 
     /**
+     * Standalone Root-Cause Insights Dashboard (/ai-analyst/diagnostics)
+     */
+    public function diagnostics()
+    {
+        $metrics = new \App\Libraries\AIAnalyst\MySQLMetrics();
+        $focus       = $this->request->getGet('focus') ?: 'all';
+        $dateRange   = $this->request->getGet('date_range') ?: 'all_time';
+        $serviceType = $this->request->getGet('service_type') ?: null;
+        $city        = $this->request->getGet('city') ?: null;
+
+        $data = [
+            'title'         => 'Root-Cause AI Analyzer',
+            'focus'         => $focus,
+            'date_range'    => $dateRange,
+            'service_type'  => $serviceType ?: 'all',
+            'city'          => $city ?: 'all',
+            'bookingDiag'   => $metrics->booking_root_cause_analyzer($focus, $dateRange, $serviceType, $city),
+            'spDiag'        => $metrics->sp_non_attendance_analyzer($dateRange, $serviceType, $city),
+            'funnelDiag'    => $metrics->funnel_and_dropoff_deep_dive($dateRange, $serviceType, $city),
+        ];
+
+        return $this->loadView('admin/ai_diagnostics', $data);
+    }
+
+    /**
+     * AJAX JSON endpoint for Root-Cause Diagnostics filters
+     */
+    public function diagnosticsData()
+    {
+        $metrics     = new \App\Libraries\AIAnalyst\MySQLMetrics();
+        $focus       = $this->request->getGet('focus') ?: 'all';
+        $dateRange   = $this->request->getGet('date_range') ?: 'all_time';
+        $serviceType = $this->request->getGet('service_type') ?: null;
+        $city        = $this->request->getGet('city') ?: null;
+
+        return $this->response->setJSON([
+            'status'      => true,
+            'bookingDiag' => $metrics->booking_root_cause_analyzer($focus, $dateRange, $serviceType, $city),
+            'spDiag'      => $metrics->sp_non_attendance_analyzer($dateRange, $serviceType, $city),
+            'funnelDiag'  => $metrics->funnel_and_dropoff_deep_dive($dateRange, $serviceType, $city),
+        ]);
+    }
+
+    /**
      * Render the main AI Analyst Chat View.
      */
     public function index()
@@ -56,10 +100,14 @@ class AiAnalysisController extends BaseController
             ->get()
             ->getResultArray();
 
+        $userObj = session()->get('user');
+        $adminName = is_object($userObj) ? ($userObj->name ?? 'Executive') : (is_array($userObj) ? ($userObj['name'] ?? 'Executive') : 'Executive');
+
         $data = [
             'conversations' => $conversations,
             'credits'       => $this->getCreditsData($adminId),
-            'title'         => 'AI Business Analyst'
+            'title'         => 'AI Business Analyst',
+            'adminName'     => $adminName
         ];
 
         return $this->loadView('admin/ai_analyst', $data);
@@ -1008,159 +1056,13 @@ class AiAnalysisController extends BaseController
             }
         }
 
-        // Always ensure v_bookings_overview uses explicit utf8mb4_unicode_ci collation to prevent MySQL 9+ collation mismatch errors
+        // Ensure canonical v_bookings_overview exists via MySQLMetrics
         try {
-            // If v_bookings_overview exists as a BASE TABLE, CREATE OR REPLACE VIEW fails with "'v_bookings_overview' is not VIEW".
-            $tableCheck = $this->db->query("SHOW FULL TABLES LIKE 'v_bookings_overview'")->getRowArray();
-            if (!empty($tableCheck)) {
-                $tableType = array_values($tableCheck)[1] ?? '';
-                if (strtoupper($tableType) === 'VIEW') {
-                    $colCheck = $this->db->query("SHOW COLUMNS FROM v_bookings_overview LIKE 'cancel_reason'")->getRowArray();
-                    if (!empty($colCheck)) {
-                        self::$tablesEnsured = true;
-                        return;
-                    }
-                }
-                if (strtoupper($tableType) === 'BASE TABLE') {
-                    $this->db->query("DROP TABLE IF EXISTS v_bookings_overview");
-                }
-            }
-
-            $this->db->query("CREATE OR REPLACE VIEW v_bookings_overview AS
-            SELECT 
-              CAST('walking' AS CHAR) COLLATE utf8mb4_unicode_ci AS service_type,
-              CAST(wsb.id AS CHAR) COLLATE utf8mb4_unicode_ci AS booking_id,
-              wsb.user_id,
-              CAST(CONCAT('***', RIGHT(COALESCE(u.phone, '0000'), 4)) AS CHAR) COLLATE utf8mb4_unicode_ci AS user_phone_masked,
-              CAST(u.name AS CHAR) COLLATE utf8mb4_unicode_ci AS user_name,
-              CAST(wsb.status AS CHAR) COLLATE utf8mb4_unicode_ci AS status,
-              CAST(wsb.type AS CHAR) COLLATE utf8mb4_unicode_ci AS booking_type,
-              wsb.service_start_date,
-              wsb.service_end_date,
-              COALESCE(wsb.final_payable, wsb.total_price, 0) AS total_amount,
-              CAST(wsb.payment_status AS CHAR) COLLATE utf8mb4_unicode_ci AS payment_status,
-              NULL AS payment_mode,
-              CAST(ua.city AS CHAR) COLLATE utf8mb4_unicode_ci AS city,
-              CAST(ua.state AS CHAR) COLLATE utf8mb4_unicode_ci AS state,
-              CAST(s.name AS CHAR) COLLATE utf8mb4_unicode_ci AS service_name,
-              CAST(wsb.cancel_reason AS CHAR) COLLATE utf8mb4_unicode_ci AS cancel_reason,
-              wsb.created_at,
-              wsb.updated_at,
-              CASE WHEN wsb.is_deleted = 1 THEN 1 ELSE 0 END AS is_deleted
-            FROM walking_service_bookings wsb
-            LEFT JOIN users u ON u.id = wsb.user_id
-            LEFT JOIN user_addresses ua ON ua.id = wsb.address_id
-            LEFT JOIN services s ON s.id = wsb.service_id
-
-            UNION ALL
-
-            SELECT 
-              CAST('grooming' AS CHAR) COLLATE utf8mb4_unicode_ci AS service_type,
-              CAST(gsb.id AS CHAR) COLLATE utf8mb4_unicode_ci AS booking_id,
-              gsb.user_id,
-              CAST(CONCAT('***', RIGHT(COALESCE(u.phone, '0000'), 4)) AS CHAR) COLLATE utf8mb4_unicode_ci AS user_phone_masked,
-              CAST(u.name AS CHAR) COLLATE utf8mb4_unicode_ci AS user_name,
-              CAST(gsb.status AS CHAR) COLLATE utf8mb4_unicode_ci AS status,
-              CAST(gsb.service_mode AS CHAR) COLLATE utf8mb4_unicode_ci AS booking_type,
-              gsb.service_start_date,
-              NULL AS service_end_date,
-              COALESCE(gsb.final_payable, gsb.total_price, 0) AS total_amount,
-              CAST(gsb.payment_status AS CHAR) COLLATE utf8mb4_unicode_ci AS payment_status,
-              NULL AS payment_mode,
-              CAST(ua.city AS CHAR) COLLATE utf8mb4_unicode_ci AS city,
-              CAST(ua.state AS CHAR) COLLATE utf8mb4_unicode_ci AS state,
-              CAST(s.name AS CHAR) COLLATE utf8mb4_unicode_ci AS service_name,
-              CAST(gsb.cancel_reason AS CHAR) COLLATE utf8mb4_unicode_ci AS cancel_reason,
-              gsb.created_at,
-              gsb.updated_at,
-              CASE WHEN gsb.is_deleted = 1 THEN 1 ELSE 0 END AS is_deleted
-            FROM grooming_service_bookings gsb
-            LEFT JOIN users u ON u.id = gsb.user_id
-            LEFT JOIN user_addresses ua ON ua.id = gsb.address_id
-            LEFT JOIN services s ON s.id = gsb.service_id
-
-            UNION ALL
-
-            SELECT 
-              CAST('training' AS CHAR) COLLATE utf8mb4_unicode_ci AS service_type,
-              CAST(tsb.id AS CHAR) COLLATE utf8mb4_unicode_ci AS booking_id,
-              tsb.user_id,
-              CAST(CONCAT('***', RIGHT(COALESCE(u.phone, '0000'), 4)) AS CHAR) COLLATE utf8mb4_unicode_ci AS user_phone_masked,
-              CAST(u.name AS CHAR) COLLATE utf8mb4_unicode_ci AS user_name,
-              CAST(tsb.status AS CHAR) COLLATE utf8mb4_unicode_ci AS status,
-              CAST(tsb.type AS CHAR) COLLATE utf8mb4_unicode_ci AS booking_type,
-              tsb.service_start_date,
-              NULL AS service_end_date,
-              COALESCE(tsb.final_payable, tsb.total_price, 0) AS total_amount,
-              CAST(tsb.payment_status AS CHAR) COLLATE utf8mb4_unicode_ci AS payment_status,
-              NULL AS payment_mode,
-              CAST(ua.city AS CHAR) COLLATE utf8mb4_unicode_ci AS city,
-              CAST(ua.state AS CHAR) COLLATE utf8mb4_unicode_ci AS state,
-              CAST(s.name AS CHAR) COLLATE utf8mb4_unicode_ci AS service_name,
-              CAST(tsb.cancel_reason AS CHAR) COLLATE utf8mb4_unicode_ci AS cancel_reason,
-              tsb.created_at,
-              tsb.updated_at,
-              CASE WHEN tsb.is_deleted = 1 THEN 1 ELSE 0 END AS is_deleted
-            FROM training_service_bookings tsb
-            LEFT JOIN users u ON u.id = tsb.user_id
-            LEFT JOIN user_addresses ua ON ua.id = tsb.address_id
-            LEFT JOIN services s ON s.id = tsb.service_id
-
-            UNION ALL
-
-            SELECT 
-              CAST('boarding' AS CHAR) COLLATE utf8mb4_unicode_ci AS service_type,
-              CAST(bsb.id AS CHAR) COLLATE utf8mb4_unicode_ci AS booking_id,
-              bsb.user_id,
-              CAST(CONCAT('***', RIGHT(COALESCE(u.phone, '0000'), 4)) AS CHAR) COLLATE utf8mb4_unicode_ci AS user_phone_masked,
-              CAST(u.name AS CHAR) COLLATE utf8mb4_unicode_ci AS user_name,
-              CAST(bsb.status AS CHAR) COLLATE utf8mb4_unicode_ci AS status,
-              CAST('boarding' AS CHAR) COLLATE utf8mb4_unicode_ci AS booking_type,
-              bsb.service_start_date,
-              bsb.service_end_date,
-              COALESCE(bsb.total_price, 0) AS total_amount,
-              NULL AS payment_status,
-              NULL AS payment_mode,
-              CAST(ua.city AS CHAR) COLLATE utf8mb4_unicode_ci AS city,
-              CAST(ua.state AS CHAR) COLLATE utf8mb4_unicode_ci AS state,
-              CAST(s.name AS CHAR) COLLATE utf8mb4_unicode_ci AS service_name,
-              CAST(NULL AS CHAR) COLLATE utf8mb4_unicode_ci AS cancel_reason,
-              bsb.created_at,
-              bsb.updated_at,
-              CASE WHEN bsb.is_deleted = 1 THEN 1 ELSE 0 END AS is_deleted
-            FROM boarding_service_bookings bsb
-            LEFT JOIN users u ON u.id = bsb.user_id
-            LEFT JOIN user_addresses ua ON ua.id = bsb.address_id
-            LEFT JOIN services s ON s.id = bsb.service_id
-
-            UNION ALL
-
-            SELECT 
-              CAST('sitting' AS CHAR) COLLATE utf8mb4_unicode_ci AS service_type,
-              CAST(ssb.id AS CHAR) COLLATE utf8mb4_unicode_ci AS booking_id,
-              ssb.user_id,
-              CAST(CONCAT('***', RIGHT(COALESCE(u.phone, '0000'), 4)) AS CHAR) COLLATE utf8mb4_unicode_ci AS user_phone_masked,
-              CAST(u.name AS CHAR) COLLATE utf8mb4_unicode_ci AS user_name,
-              CAST(ssb.status AS CHAR) COLLATE utf8mb4_unicode_ci AS status,
-              CAST(ssb.type AS CHAR) COLLATE utf8mb4_unicode_ci AS booking_type,
-              ssb.service_start_date,
-              NULL AS service_end_date,
-              COALESCE(ssb.final_payable, ssb.total_price, 0) AS total_amount,
-              CAST(ssb.payment_status AS CHAR) COLLATE utf8mb4_unicode_ci AS payment_status,
-              NULL AS payment_mode,
-              CAST(ua.city AS CHAR) COLLATE utf8mb4_unicode_ci AS city,
-              CAST(ua.state AS CHAR) COLLATE utf8mb4_unicode_ci AS state,
-              CAST(s.name AS CHAR) COLLATE utf8mb4_unicode_ci AS service_name,
-              CAST(ssb.cancel_reason AS CHAR) COLLATE utf8mb4_unicode_ci AS cancel_reason,
-              ssb.created_at,
-              ssb.updated_at,
-              CASE WHEN ssb.is_deleted = 1 THEN 1 ELSE 0 END AS is_deleted
-            FROM sitting_service_bookings ssb
-            LEFT JOIN users u ON u.id = ssb.user_id
-            LEFT JOIN user_addresses ua ON ua.id = ssb.address_id
-            LEFT JOIN services s ON s.id = ssb.service_id");
+            $mysqlMetrics = new \App\Libraries\AIAnalyst\MySQLMetrics();
+            $mysqlMetrics->ensureViewExists();
+            self::$tablesEnsured = true;
         } catch (\Throwable $e) {
-            log_message('error', 'Failed to update v_bookings_overview view collation: ' . $e->getMessage());
+            log_message('error', "ensureViewExists failed: " . $e->getMessage());
         }
 
         self::$tablesEnsured = true;

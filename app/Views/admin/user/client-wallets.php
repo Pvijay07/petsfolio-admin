@@ -128,6 +128,67 @@
       </div>
     </div>
 
+    <!-- Date Filter Toolbar -->
+    <div class="card border-0 shadow-sm mb-3 rounded-3">
+      <div class="card-body p-3">
+        <div class="row g-2 align-items-center">
+          <div class="col-lg-3 col-md-6">
+            <span class="text-muted small fw-semibold"><i class="far fa-calendar-alt me-1 text-primary"></i>Filter by Date:</span>
+            <select id="datePresetFilter" class="form-select form-select-sm mt-1" onchange="handleDatePresetChange(this.value)">
+              <option value="all" <?= ($date_preset ?? '') === 'all' || empty($date_preset) ? 'selected' : '' ?>>All Time</option>
+              <option value="today" <?= ($date_preset ?? '') === 'today' ? 'selected' : '' ?>>Today</option>
+              <option value="yesterday" <?= ($date_preset ?? '') === 'yesterday' ? 'selected' : '' ?>>Yesterday</option>
+              <option value="last_7_days" <?= ($date_preset ?? '') === 'last_7_days' ? 'selected' : '' ?>>Last 7 Days</option>
+              <option value="last_15_days" <?= ($date_preset ?? '') === 'last_15_days' ? 'selected' : '' ?>>Last 15 Days</option>
+              <option value="last_30_days" <?= ($date_preset ?? '') === 'last_30_days' ? 'selected' : '' ?>>Last 30 Days</option>
+              <option value="this_month" <?= ($date_preset ?? '') === 'this_month' ? 'selected' : '' ?>>This Month</option>
+              <option value="last_month" <?= ($date_preset ?? '') === 'last_month' ? 'selected' : '' ?>>Last Month</option>
+              <option value="custom" <?= (!empty($from_date) || !empty($to_date) || ($date_preset ?? '') === 'custom') ? 'selected' : '' ?>>Custom Range</option>
+            </select>
+          </div>
+
+          <div class="col-lg-6 col-md-6">
+            <div id="customDateRow" class="row g-2 align-items-center mt-2 mt-md-0 <?= (!empty($from_date) || !empty($to_date) || ($date_preset ?? '') === 'custom') ? '' : 'd-none' ?>">
+              <div class="col-auto">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-light text-muted small">From</span>
+                  <input type="date" class="form-control form-control-sm" id="fromDateFilter" value="<?= esc($from_date ?? '') ?>">
+                </div>
+              </div>
+              <div class="col-auto">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-light text-muted small">To</span>
+                  <input type="date" class="form-control form-control-sm" id="toDateFilter" value="<?= esc($to_date ?? '') ?>">
+                </div>
+              </div>
+              <div class="col-auto">
+                <button type="button" class="btn btn-sm btn-outline-primary fw-semibold px-3" onclick="applyWalletDateFilters()">Filter Date</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-3 col-md-12 text-md-end mt-2 mt-lg-0">
+            <button type="button" class="btn btn-sm btn-light border px-3 py-1.5 fw-semibold text-muted" onclick="resetWalletFilters()" title="Reset Date Filter">
+              <i class="fas fa-undo me-1"></i>Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Date Preset Pills -->
+        <div class="d-flex flex-wrap align-items-center gap-1.5 pt-2.5 mt-2 border-top" style="border-color: #f1f5f9 !important;">
+          <span class="text-muted small fw-semibold me-2"><i class="fas fa-clock text-primary me-1"></i>Quick Date:</span>
+          <button type="button" class="btn btn-sm <?= empty($date_preset) || $date_preset === 'all' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('all')">All Time</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'today' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('today')">Today</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'yesterday' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('yesterday')">Yesterday</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_7_days' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_7_days')">Last 7 Days</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_15_days' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_15_days')">Last 15 Days</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_30_days' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_30_days')">Last 30 Days</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'this_month' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('this_month')">This Month</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_month' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_month')">Last Month</button>
+        </div>
+      </div>
+    </div>
+
     <div class="card border-0 shadow-sm overflow-hidden rounded-3">
       <div class="card-header p-3" style="background: #c6d2ff !important; border-bottom: 2px solid #a3b4ff;">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-center">
@@ -393,12 +454,18 @@
                         <?php endif; ?>
                       </td>
                       <td class="py-2 text-center">
-                        <button class="btn btn-sm process-refund" data-id="<?= $id ?>" data-amount="<?= $amount ?>"
-                          data-client="<?= htmlspecialchars($name) ?>" style="background: rgba(34, 197, 94, 0.1) !important; 
-                                                           color: #16a34a !important;
-                                                           border: 1px solid rgba(34, 197, 94, 0.2) !important;">
-                          <i class="bi bi-check-circle me-1"></i>Process Refund
-                        </button>
+                        <?php if (!empty($r->cf_transfer_reference)): ?>
+                          <button class="btn btn-sm btn-outline-info check-refund-status" data-id="<?= $id ?>" style="border-radius: 6px;">
+                            <i class="bi bi-arrow-repeat me-1"></i>Check Status
+                          </button>
+                        <?php else: ?>
+                          <button class="btn btn-sm process-refund" data-id="<?= $id ?>" data-amount="<?= $amount ?>"
+                            data-client="<?= htmlspecialchars($name) ?>" style="background: rgba(34, 197, 94, 0.1) !important; 
+                                                             color: #16a34a !important;
+                                                             border: 1px solid rgba(34, 197, 94, 0.2) !important;">
+                            <i class="bi bi-check-circle me-1"></i>Process Refund
+                          </button>
+                        <?php endif; ?>
                       </td>
                     </tr>
                   <?php $j++;
@@ -1117,6 +1184,36 @@
       });
     });
 
+    // Check refund payout status with Cashfree
+    $(document).on('click', '.check-refund-status', function() {
+      let id = $(this).data('id');
+      let btn = $(this);
+      btn.prop('disabled', true).html('<i class="spinner-border spinner-border-sm me-1"></i>Checking...');
+      $.ajax({
+        url: '<?= base_url("admin/check-refund-status") ?>',
+        method: 'POST',
+        data: { id: id },
+        success: function(resp) {
+          if (resp.status === 'success') {
+            Swal.fire({
+              title: resp.payout_status === 'SUCCESS' ? 'Completed!' : 'Status: ' + resp.payout_status,
+              text: resp.message,
+              icon: resp.payout_status === 'SUCCESS' ? 'success' : 'info'
+            }).then(() => {
+              location.reload();
+            });
+          } else {
+            Swal.fire('Error', resp.message || 'Status check failed', 'error');
+            btn.prop('disabled', false).html('<i class="bi bi-arrow-repeat me-1"></i>Check Status');
+          }
+        },
+        error: function(xhr) {
+          Swal.fire('Error', 'Unable to check refund status.', 'error');
+          btn.prop('disabled', false).html('<i class="bi bi-arrow-repeat me-1"></i>Check Status');
+        }
+      });
+    });
+
     // Open process refund modal
     $(document).on('click', '.process-refund', function() {
       let id = $(this).data('id');
@@ -1223,6 +1320,71 @@
       }
     });
   });
+
+  function handleDatePresetChange(val) {
+    const customRow = document.getElementById('customDateRow');
+    if (val === 'custom') {
+      if (customRow) customRow.classList.remove('d-none');
+    } else {
+      if (customRow) customRow.classList.add('d-none');
+      applyWalletDateFilters();
+    }
+  }
+
+  function setQuickDate(preset) {
+    const presetSelect = document.getElementById('datePresetFilter');
+    if (presetSelect) presetSelect.value = preset;
+    let url = new URL(window.location.href);
+    if (preset === 'all') {
+      url.searchParams.delete('date_preset');
+      url.searchParams.delete('from_date');
+      url.searchParams.delete('to_date');
+    } else {
+      url.searchParams.set('date_preset', preset);
+      url.searchParams.delete('from_date');
+      url.searchParams.delete('to_date');
+    }
+    window.location.href = url.toString();
+  }
+
+  function applyWalletDateFilters() {
+    const datePresetSelect = document.getElementById('datePresetFilter');
+    const fromDateInput = document.getElementById('fromDateFilter');
+    const toDateInput = document.getElementById('toDateFilter');
+
+    let url = new URL(window.location.href);
+    const datePresetVal = datePresetSelect ? datePresetSelect.value : '';
+
+    if (datePresetVal && datePresetVal !== 'all') {
+      url.searchParams.set('date_preset', datePresetVal);
+    } else {
+      url.searchParams.delete('date_preset');
+    }
+
+    const fromDateVal = fromDateInput ? fromDateInput.value.trim() : '';
+    const toDateVal = toDateInput ? toDateInput.value.trim() : '';
+
+    if (datePresetVal === 'custom' || (!datePresetVal && (fromDateVal || toDateVal))) {
+      if (fromDateVal) url.searchParams.set('from_date', fromDateVal);
+      else url.searchParams.delete('from_date');
+      if (toDateVal) url.searchParams.set('to_date', toDateVal);
+      else url.searchParams.delete('to_date');
+      url.searchParams.set('date_preset', 'custom');
+    } else {
+      url.searchParams.delete('from_date');
+      url.searchParams.delete('to_date');
+    }
+
+    window.location.href = url.toString();
+  }
+
+  function resetWalletFilters() {
+    let url = new URL(window.location.href);
+    url.searchParams.delete('date_preset');
+    url.searchParams.delete('from_date');
+    url.searchParams.delete('to_date');
+    window.location.href = url.toString();
+  }
 </script>
 
 <?php echo $this->include('admin/footer') ?>

@@ -1,0 +1,805 @@
+﻿"Provider ID","Provider Name","Provider Phone","Provider Email","Service Name","Transaction Type","Total Failed/Pending Attempts","Latest Status Category","Latest Raw Status","Latest Transaction ID","Latest Amount (INR)","Latest Payment Mode","Latest Failure Reason","Latest Failure Code","Latest Attempt Date","Has Success In Other Services","Other Services With Success"
+13013,MANASI,7218684549,1230reshame@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1794389703_1570,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-11 15:05:04",No,None
+2239,Saipranav,8919410532,saipranav218@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1794388598_1968,57.82,--,--,--,"2026-11-11 14:46:38",No,None
+13007,Vishnu,7386267183,borravishnu8@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1794386385_9696,57.82,--,--,--,"2026-11-11 14:09:45",No,None
+13009,Sharath,9640467274,csharathgoudpro@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1794386376_1404,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-11 14:09:36",No,None
+13005,"Harsha Vardhan Reddy",8688372989,sanditiharshavardhan@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1794386064_8190,57.82,--,--,--,"2026-11-11 14:04:24",No,None
+13003,"Rohit Musale",7039117214,rohitmusale200@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1794382790_6248,57.82,--,--,--,"2026-11-11 13:09:51",No,None
+12996,"Bineet kaur",9717610875,bineetbinny@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1794332640_1604,57.82,--,--,--,"2026-11-10 23:14:01",No,None
+2412,"Suprith Reddy",8328389460,gogireddysuprithreddy@gmail.com,Grooming,Grooming_registration,4,Pending,ACTIVE,REG_1794318441_1975,57.82,--,--,--,"2026-11-10 19:17:21",No,None
+12989,"Siddhart prajapati",7223886176,titanic9589@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1794236701_1514,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-09 20:35:02",No,None
+4255,"Siddu R",9945589148,sidhuss9@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1794225226_8703,57.82,--,--,--,"2026-11-09 17:23:46",No,None
+12875,Sudarshan,6363847855,sudarshandarshan589@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1794213474_8936,57.82,--,--,--,"2026-11-09 14:07:55",No,None
+943,"Gajul Venkatesh",8008856734,cr7venky@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1794206399_8431,57.82,--,--,--,"2026-11-09 12:10:00",No,None
+12722,"Nakka ashok kumar",9187097410,ashokkumar03091991@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1794204201_2614,57.82,--,--,--,"2026-11-09 11:33:21",Yes,Walking
+12692,Nani,7893851897,sunkaravinodkumar27@gmail.com,Walking,Walking_registration,6,Failed,CREATED,REG_1794203005_6307,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-09 11:13:26",No,None
+12981,"Shubham Gorde",7972115299,shubhug26@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1794113772_2634,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-08 10:26:12",No,None
+12963,Ayyappa,9346713297,canikissyou8023@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1794022338_1677,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-07 09:02:19",No,None
+12611,"Biswanath Mandal",7864874350,mandalbisnu027@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1793978197_1953,57.82,--,--,--,"2026-11-06 20:46:38",No,None
+12966,Horam,9209738509,singmayo12@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1793975694_6462,57.82,--,--,--,"2026-11-06 20:04:54",No,None
+12954,"Tushar awad",9167663871,awhadtushar9@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1793943785_5079,57.82,--,--,--,"2026-11-06 11:13:06",No,None
+1930,Ganesh,7337449338,puppyhousekennels@gmail.com,Walking,Walking_registration,4,Failed,CREATED,REG_1793937964_8208,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-06 09:36:04",Yes,Training
+12947,Joseph,9989892008,josephpayyampalil@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793898970_7876,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-05 22:46:10",No,None
+12934,afsal,9943026883,afsalking95230@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793883479_3781,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-05 18:27:59",No,None
+7494,Sriram,8121976594,thoudasriram@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793882870_7553,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-05 18:17:50",No,None
+3425,Chandan,7624820423,chandanvchandu95321@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1793882665_4913,57.82,--,--,--,"2026-11-05 18:14:25",No,None
+12914,Dinesh,7997701782,andhracig@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1793881268_5052,57.82,--,--,--,"2026-11-05 17:51:08",No,None
+12912,Nandhu,9959818296,nakshatranani05@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1793878410_5333,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-05 17:03:30",No,None
+12898,"Pranay das",7005611990,pranaydas2312@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1793875994_1442,57.82,--,--,--,"2026-11-05 16:23:14",No,None
+12891,Sachin,7019905611,sachindorai2727@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793874515_6229,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-05 15:58:36",No,None
+6018,"Sai Kumar",9603025770,saisandy123786@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1793874405_4856,57.82,--,--,--,"2026-11-05 15:56:46",No,None
+12890,Sathvick,7780791426,gsathvick131@gmail.com,Training,Training_registration,1,Failed,CREATED,REG_1793874354_9480,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-05 15:55:54",No,None
+12876,Meet,9930487650,virameet54@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1793873691_4232,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-05 15:44:51",No,None
+12874,Sarvani,6305770630,sarvanivallur926@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793873580_4046,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-05 15:43:01",No,None
+12500,Praveen,8610008586,praveenmurthi66@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1793873422_1838,57.82,--,--,--,"2026-11-05 15:40:23",No,None
+232,Anuj,7262920454,anujbagade007@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1793873137_5463,57.82,--,--,--,"2026-11-05 15:35:37",No,None
+12863,Rakesh,8147473665,rockystarrakeshr@gmail.com,Training,Training_registration,1,Failed,CREATED,REG_1793859638_2067,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-05 11:50:38",No,None
+12838,Vansh,8279457891,vg260106@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1793858616_5169,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-05 11:33:36",Yes,Walking
+12843,Sukh,7527875073,agill22675@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1793840166_3423,57.82,--,--,--,"2026-11-05 06:26:07",No,None
+12861,Zoya,6397757213,alizoyaabbasi786@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1793816441_1639,57.82,--,--,--,"2026-11-04 23:50:41",No,None
+12860,"Beeresh CR",8105213878,beereshr2003@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1793812602_1586,57.82,upi,"User dropped and did not complete the two factor authentication",6919902788,"2026-11-04 22:46:42",No,None
+12841,"Aditya Chorei",6003372845,adityachorei75@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1793785537_6864,57.82,upi,"User dropped and did not complete the two factor authentication",6917289209,"2026-11-04 15:15:37",No,None
+12782,"Raghavendra M",8880604999,raghav.mannikatti@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1793782796_1496,57.82,--,--,--,"2026-11-04 14:29:56",Yes,Walking
+12829,Sofiya,9515677819,kamsalasofiya@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1793782141_7402,57.82,--,--,--,"2026-11-04 14:19:01",No,None
+7061,"Krish chand",9310658624,drchand04@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1793781661_4310,57.82,--,--,--,"2026-11-04 14:11:01",Yes,Sitting
+12744,N/A,8099564325,cchandan71148@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1793780876_6543,57.82,--,--,--,"2026-11-04 13:57:57",No,None
+12772,"Ashish Sirohi",9045440624,jaatsirohi2002@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793776858_2238,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-04 12:50:58",No,None
+2852,"Kavana bv",6363696274,Kavanavishwanath11@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793773529_5052,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-04 11:55:29",No,None
+12821,"Likhitha Suresh",8197903706,sureshlikhitha5@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793772991_2634,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-04 11:46:32",No,None
+555,Sakshi,9820793558,sakshipullak4@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1793738561_6031,57.82,upi,"User dropped and did not complete the two factor authentication",6912341078,"2026-11-04 02:12:41",No,None
+12789,"Akriti Patel",9918825427,akritisarla@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793711321_4074,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-03 18:38:41",No,None
+12785,"Sahil Dalvi",8108415518,sahildalvi91@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793710668_5828,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-03 18:27:48",No,None
+1632,Krishna,6302033305,KrishnaMudiraj49@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1793701299_9247,57.82,--,--,--,"2026-11-03 15:51:40",No,None
+12766,Yashu,8095289700,yashuacharya48@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793691220_8527,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-03 13:03:41",No,None
+11490,Sunil.A,9008170666,sunilsunny838@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1793599404_8427,57.82,--,--,--,"2026-11-02 11:33:24",Yes,Training
+12758,Sujeeth,8106785476,sujeethstalin@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1793586781_5089,57.82,--,--,--,"2026-11-02 08:03:01",No,None
+12757,KAMAL,9110516648,kamalnaiduvks@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1793582197_8834,57.82,--,"Payment abandoned / Incomplete",--,"2026-11-02 06:46:38",No,None
+12748,"Avi kumar",8074358770,avikumarmesa@gmail.com,Walking,Walking_registration,5,Pending,ACTIVE,REG_1793282099_1660,57.82,--,--,--,"2026-10-29 19:24:59",No,None
+11647,"Avinash Swami Devender",7208360161,rapper.avi77@gmail.com,Walking,Walking_registration,14,Pending,ACTIVE,REG_1793272924_6998,57.82,--,--,--,"2026-10-29 16:52:04",No,None
+12745,"B Surya Prakash",7386023410,mrsuryakhalifa@gmail.com,Training,Training_registration,1,Failed,USER_DROPPED,REG_1793195609_9932,57.82,upi,U69::Expired,6856455454,"2026-10-28 19:23:30",No,None
+12740,Mathew,9952944642,edwinmathew26@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793157190_7372,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-28 08:43:11",No,None
+12564,Cherry,7013161398,kondaveetivelanganisathvika@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1793096797_5203,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-27 15:56:38",No,None
+12737,"Sai Teja",9866718098,tejaabstruse@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1793076984_8484,57.82,--,--,--,"2026-10-27 10:26:24",No,None
+2674,"Trinath Movva",8686338695,Trinath.movva129@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1793013649_8051,57.82,--,--,--,"2026-10-26 16:50:50",Yes,Walking
+6422,"Mekanaboina Naga poojitha",9666274337,nagapoojitham03@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1792852296_7997,57.82,--,--,--,"2026-10-24 20:01:37",No,None
+3861,"Gourab sengupta",7003314478,senguptasona450@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1792787435_8088,57.82,--,--,--,"2026-10-24 02:00:35",Yes,Grooming
+12717,Abhijith,9019891693,abhijithvinod646@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1792732096_2604,57.82,wallet,"Wallet provider declined the transaction. User is advised to contact the wallet provider before trying again.",TRANSACTION_DECLINED,"2026-10-23 10:38:16",No,None
+12715,Chaitanya,9922210738,vikrambiradar222@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1792714544_7125,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-23 05:45:45",No,None
+717,"Skanda K Rao",9060881328,skandakrao@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1792664364_6916,57.82,--,--,--,"2026-10-22 15:49:24",No,None
+11164,"Vikas kumar",8570988060,vikaskhatak075@gmail.com,Sitting,Sitting_registration,3,Pending,ACTIVE,REG_1792651821_9736,57.82,--,--,--,"2026-10-22 12:20:21",Yes,Training
+12709,"Sushant Girbide",7875370654,sushantgirbide@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1792646919_9386,57.82,--,--,--,"2026-10-22 10:58:39",No,None
+4114,"Abhinav G Kashyap",9845320257,abhinavg.k16@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1792640811_3244,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-22 09:16:51",No,None
+12703,Raju,7219550129,politicsrj32@gmail.com,Sitting,Sitting_registration,2,Failed,FAILED,REG_1792573223_5362,57.82,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-10-21 14:30:23",No,None
+12333,"Pruthvi m k",7411026445,pruthvimk305@gmail.com,Grooming,Grooming_registration,3,Pending,ACTIVE,REG_1792373958_5759,57.82,--,--,--,"2026-10-19 07:09:18",No,None
+12057,Sudharsan,6374988194,srisudharsanchakravarthi07@gmail.com,Walking,Walking_registration,4,Failed,CREATED,REG_1792237936_4740,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-17 17:22:16",No,None
+12675,Harshvardhan,7083050686,hjadhav251@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1792083987_9065,57.82,--,--,--,"2026-10-15 22:36:27",No,None
+1700,Narasimha,7386921362,ravulanarasiman@gmail.com,Walking,Walking_registration,4,Failed,CREATED,REG_1792069076_2944,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-15 18:27:56",No,None
+12656,"Himanshu Kothari",7477080761,himanshukothari0302@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1792069066_6323,57.82,--,--,--,"2026-10-15 18:27:46",No,None
+1776,Sai,8919979553,Amruth2662003@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1792068884_1395,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-15 18:24:45",No,None
+7179,Abhishek,6305970299,abhiabhishek4019@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1792026961_5993,57.82,--,--,--,"2026-10-15 06:46:02",No,None
+11818,Ebraheem,7569334129,ebraheemzafar@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1792004830_5027,57.82,--,--,--,"2026-10-15 00:37:10",Yes,Walking
+12668,Love,9917799670,lovekushyadav9084@gmail.com,Training,Training_registration,1,Failed,CREATED,REG_1792001114_5912,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-14 23:35:14",No,None
+12666,"S K Reaj",8250465455,skreaj.badabusiness@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1791973614_1637,57.82,--,--,--,"2026-10-14 15:56:54",No,None
+11372,"S BHARANI DHARAN",9492430359,bharanidharan2974@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1791969600_5538,57.82,--,--,--,"2026-10-14 14:50:00",Yes,Walking
+1796,Venu,6302361928,battulasrinivas592@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1791969099_3039,57.82,--,--,--,"2026-10-14 14:41:39",No,None
+12659,"Prabjeet singh",7414978886,prabjeetmatta26@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791960717_8444,57.82,--,--,--,"2026-10-14 12:21:57",No,None
+12658,Aniket,7620631474,shwetadake2@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1791923106_6264,57.82,wallet,"Transaction was cancelled or not attempted by user. Kinldy ask customer to attempt again","Transaction cancelled or unattempted","2026-10-14 01:55:06",No,None
+12651,Sohana,6305050600,sohanakosuri@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791894709_3155,57.82,--,--,--,"2026-10-13 18:01:49",No,None
+12647,Oddisreenu,7659910833,oddisreenumudhiraj3777@gmail.com,Training,Training_registration,1,Failed,CREATED,REG_1791883244_9790,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-13 14:50:45",No,None
+12396,"Tushar singh",9769192281,ts22538347@gmail.com,Walking,Walking_registration,3,Failed,USER_DROPPED,REG_1791838431_3695,57.82,wallet,"User dropped and did not complete the two factor authentication",6729502662,"2026-10-13 02:23:51",No,None
+11306,"Bhukya Chandrashekar",8790556232,Chandrashekarsri7@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1791789334_7604,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-12 12:45:34",Yes,Walking
+4899,"Indu A",8660571813,hinduahindua1@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1791754533_5082,57.82,--,--,--,"2026-10-12 03:05:33",No,None
+2085,"Dayanand swamy",9000406153,dayanand.0211@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791743676_8297,57.82,--,--,--,"2026-10-12 00:04:37",Yes,"Training, Grooming"
+12599,Pavani,8885340309,bunnyprincess.pavani00@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1791623577_8279,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-10 14:42:58",No,None
+12619,"Sparsh Joshi",7222968006,smitasalodkar02@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791612939_4410,57.82,--,--,--,"2026-10-10 11:45:39",No,None
+12617,Rohit,7842979077,rohitbinduking3423@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791575522_1284,57.82,--,--,--,"2026-10-10 01:22:02",No,None
+11324,Jessica,9702972716,siganporiajessica@gmail.com,Walking,Walking_registration,5,Failed,CREATED,REG_1791551192_4643,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-09 18:36:32",No,None
+12610,Gaurav,7678459853,gauravdel98@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791549720_7236,57.82,--,--,--,"2026-10-09 18:12:01",No,None
+6371,"Suraj mahato",8017554301,sm3656543@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791533775_9298,57.82,--,--,--,"2026-10-09 13:46:16",No,None
+12598,Sowmiya,8792794379,sowmiyapalanisamy79@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791533300_3394,57.82,--,--,--,"2026-10-09 13:38:21",No,None
+11258,"Anoop Singh",9868964621,anoop.unbundl@gmail.com,Training,Training_registration,9,Pending,ACTIVE,REG_1791532623_7936,57.82,--,--,--,"2026-10-09 13:27:03",No,None
+11416,Rehan,9866318055,re897631@gmail.com,Sitting,Sitting_registration,4,Pending,ACTIVE,REG_1791521263_4967,57.82,--,--,--,"2026-10-09 10:17:43",Yes,Walking
+12590,Deepak,6302329963,deepakmaripi22@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791490355_4897,57.82,--,--,--,"2026-10-09 01:42:36",No,None
+12451,"Rahul Kumar meena",8764978340,vetrahulmeena@gmail.com,Sitting,Sitting_registration,5,Pending,ACTIVE,REG_1791484699_9554,57.82,--,--,--,"2026-10-09 00:08:19",No,None
+12583,Yamini,9790406335,yamini14pt@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791461618_8181,57.82,--,--,--,"2026-10-08 17:43:38",No,None
+6502,Shivakumar,6360484144,dasshiva4144@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1791456332_8289,57.82,upi,"User dropped and did not complete the two factor authentication",6692816061,"2026-10-08 16:15:32",No,None
+12574,Prajwal,8088827273,ppdanappagoudar@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1791455531_3596,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-08 16:02:11",No,None
+12076,Hemanth,7338474572,hemanth.p.37725@gmail.com,Walking,Walking_registration,5,Pending,ACTIVE,REG_1791437959_1700,57.82,--,--,--,"2026-10-08 11:09:19",No,None
+12561,hsr,9618802894,hafsah.0x7@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791377116_2342,57.82,--,--,--,"2026-10-07 18:15:17",No,None
+12081,Anudeep,7995466533,pagoluanudeep98@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791362368_2264,57.82,--,--,--,"2026-10-07 14:09:28",No,None
+12532,Kanhaiya,9354143693,kanhiyalal93541@gmail.com,Grooming,Grooming_registration,1,Failed,USER_DROPPED,REG_1791296947_8836,57.82,upi,"User dropped and did not complete the two factor authentication",6675889770,"2026-10-06 19:59:07",No,None
+12542,Chandrika,9347936496,145depanjalisingh@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1791296113_2076,57.82,debit_card,"The cardholder did not complete their OTP or other 2FA verification.",USER_DROPPED,"2026-10-06 19:45:14",No,None
+12540,Vini,7021730729,ddcousta99@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1791294212_2516,57.82,--,--,--,"2026-10-06 19:13:32",No,None
+12526,"Sahil Sourav",9155109445,sahil.sourav3@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1791209415_5696,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-05 19:40:15",No,None
+12521,Tarun,7056680878,tarunkumar7056680878@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1791207719_6258,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-05 19:12:00",No,None
+12518,Nobil,7799054394,nobilselvaraj@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791207420_5961,57.82,--,--,--,"2026-10-05 19:07:00",No,None
+12513,"Naveen Kumar",9538842747,arigelanaveenkumar54@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1791207349_1049,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-05 19:05:49",No,None
+6032,"Mohit Trivedi",9879311559,mohit.h.trivedi@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1791207253_2288,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-05 19:04:13",No,None
+12506,Abhishek,8810245842,aryaabhishek238@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1791136078_6896,57.82,--,--,--,"2026-10-04 23:17:59",No,None
+11152,"Sanjay Sharma",9871927465,kabirvaishnav1990@gmail.com,Training,Training_registration,1,Failed,CREATED,REG_1791085592_3891,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-04 09:16:32",No,None
+11644,"Biswajit sahu",7735346941,biswajitsahu550@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1791053667_2049,57.82,--,--,--,"2026-10-04 00:24:28",Yes,Training
+12501,"Vaidehi Gund",8999896464,gundvaidehi06@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1790985144_7989,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-03 05:22:24",No,None
+11808,Darshan,9945201741,darshankv27@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1790919881_4513,57.82,--,--,--,"2026-10-02 11:14:41",No,None
+7521,"Ayush yadav",9137738835,aayushy6543@gmail.com,Sitting,Sitting_registration,2,Pending,ACTIVE,REG_1790914250_9981,57.82,--,--,--,"2026-10-02 09:40:51",No,None
+11851,Kusuma,9392364948,kusuma.m1102@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1790911193_2435,57.82,--,--,--,"2026-10-02 08:49:53",No,None
+5895,"ARUSHABATTU VENKATA RAGESH",8431090845,a.v.ragesh999@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1790875823_5245,57.82,--,--,--,"2026-10-01 23:00:23",No,None
+1728,"Jyoti Deshmukh",9022901182,Itsmejyotid@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1790860692_7838,57.82,--,"Payment abandoned / Incomplete",--,"2026-10-01 18:48:12",No,None
+12484,Narmadha,7010475824,narmadhapalani1027@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1790859592_8156,57.82,--,--,--,"2026-10-01 18:29:52",No,None
+12472,"Sharmila Dhiraj",9629333485,88sharmila.manohar@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1790708049_2610,57.82,--,--,--,"2026-09-30 00:24:09",No,None
+12470,"Ankit singh",9355109238,inyoursurvice@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1790679505_2726,57.82,--,--,--,"2026-09-29 16:28:25",No,None
+1519,"Gopal Das",9867500771,animegopal5771@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1790659167_4084,57.82,--,--,--,"2026-09-29 10:49:27",No,None
+12442,Veer,7042498008,chveerdagar457@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1790595585_4162,57.82,upi,"User dropped and did not complete the two factor authentication",6603939946,"2026-09-28 17:09:45",No,None
+12459,Harsitha,9916881955,harshithashree05@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1790543130_7819,57.82,--,--,--,"2026-09-28 02:35:30",No,None
+10196,"Yash Yadav",7304507466,vastugannank@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1790514210_5568,57.82,--,--,--,"2026-09-27 18:33:30",No,None
+7526,Avinash,9676007637,murarriavinash2@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1790495732_4981,57.82,--,--,--,"2026-09-27 13:25:32",No,None
+12452,Lakshmi,9108384282,lakshmi5757m@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1790446316_4149,57.82,--,--,--,"2026-09-26 23:41:56",No,None
+4986,Sunil,9505985871,sc7242526@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1790442770_6116,57.82,--,--,--,"2026-09-26 22:42:50",No,None
+709,"Chirag dhanani",8200872815,dhananichirag69@gmail.com,Grooming,Grooming_registration,1,Failed,CREATED,REG_1790393594_6697,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-26 09:03:15",No,None
+12438,Subhash,8309338510,sdvp77@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1790266074_5156,57.82,--,--,--,"2026-09-24 21:37:54",No,None
+12426,"Kishor Sarjerao Bhole",9664348608,kishor.9664348608@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1790204522_3750,57.82,upi,"User dropped and did not complete the two factor authentication",6567775027,"2026-09-24 04:32:02",No,None
+6752,Aditya,9167050932,btwaditya0@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1790188542_8710,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-24 00:05:42",No,None
+12413,Elroy,9372572914,melroypatil2@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1790104239_5513,57.82,wallet,"Wallet provider declined the transaction. User is advised to contact the wallet provider before trying again.",TRANSACTION_DECLINED,"2026-09-23 00:40:39",No,None
+11914,Kiran,6362239166,ravikiran69248@gmail.com,Grooming,Grooming_registration,2,Failed,USER_DROPPED,REG_1790062660_3241,57.82,upi,"User dropped and did not complete the two factor authentication",6552766611,"2026-09-22 13:07:40",No,None
+12401,"Jay Kumar Gaud",7208715505,gaudjaykumar06@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1790016817_3384,57.82,--,--,--,"2026-09-22 00:23:37",No,None
+12395,saketh,8341248332,sakethgodse@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1789963473_5129,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-21 09:34:33",No,None
+12042,Vijay,8499851992,vijaygangadharyadav09@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1789933677_4592,57.82,--,--,--,"2026-09-21 01:17:57",Yes,Walking
+4381,Venisha,7204925311,monteirovenisha.7@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1789907574_5206,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-20 18:02:54",No,None
+12382,"Prashant Kumar",8867255756,prash12366px@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1789884674_4458,57.82,--,--,--,"2026-09-20 11:41:15",Yes,Walking
+12274,Jitendra,8839938089,patidarjituu93@gmail.com,Walking,Walking_registration,2,Failed,FAILED,REG_1789883938_7557,57.82,wallet,"Transaction was cancelled or not attempted by user. Kinldy ask customer to attempt again","Transaction cancelled or unattempted","2026-09-20 11:28:58",No,None
+12377,"Pawan Kumar",9355217547,gsutkgfugogi@gmail.com,Grooming,Grooming_registration,3,Failed,CREATED,REG_1789846834_6243,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-20 01:10:34",No,None
+3825,"Suresh Sarkar",8861620647,sureshsarkar171@gmail.com,Grooming,Grooming_registration,1,Failed,CREATED,REG_1789846808_6831,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-20 01:10:08",Yes,Walking
+12375,Umesh,6305358819,dharavathumesh4@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1789833961_4713,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-19 21:36:01",No,None
+12374,"Bharat Harpal",6263461366,bharatharpal50@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789831387_9382,57.82,--,--,--,"2026-09-19 20:53:07",No,None
+176,Mandar,8898708965,Mandarphadke09@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1789824065_2032,57.82,--,--,--,"2026-09-19 18:51:05",No,None
+334,"B Rakshith",8310211980,rakshith.b1040@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1789810314_9723,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-19 15:01:54",No,None
+12365,Naman,9315559353,gaurnaman1608@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789806137_1809,57.82,--,--,--,"2026-09-19 13:52:17",No,None
+12364,"Vedant Dongre",9022578878,vedantdongre2673@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789805708_9641,57.82,--,--,--,"2026-09-19 13:45:09",No,None
+3583,Vamshi,9392774491,mannevamshi9999@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1789753154_5297,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-18 23:09:14",No,None
+12314,"SHAIK IBRAHIM",9600098849,shaikibrahimkadarsheriff@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789729234_4900,57.82,--,--,--,"2026-09-18 16:30:34",No,None
+11486,Punith,8296412439,iampunith8005@gmail.com,Walking,Walking_registration,3,Failed,CREATED,REG_1789652459_5325,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-17 19:10:59",No,None
+12337,"V.Rahul Netha",6281602683,rahulpandu2683@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789639612_4009,57.82,--,--,--,"2026-09-17 15:36:53",No,None
+12239,Archana,9930326488,archanabhatia598@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789596666_5402,57.82,--,--,--,"2026-09-17 03:41:07",No,None
+12327,Indu,9000472766,indumathivaddadi9000@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789588479_5290,57.82,--,--,--,"2026-09-17 01:24:39",No,None
+12325,Akansha,9064504305,akansha4002rai@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789582492_1458,57.82,--,--,--,"2026-09-16 23:44:52",No,None
+12324,"Joseph sebastyn",7892565739,joseph2907sonia@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1789581219_3590,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-16 23:23:39",No,None
+12322,"Farhan Shaikh",8104639114,fmfs87426@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1789579476_1248,57.82,upi,"User dropped and did not complete the two factor authentication",6506680628,"2026-09-16 22:54:36",No,None
+12309,"Pankaj sinh parmar",9327575563,pankajparmar4071@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1789556743_6600,57.82,--,--,--,"2026-09-16 16:35:43",No,None
+12306,Somnath,8553563486,janasomnath7978@gmail.com,Walking,Walking_registration,2,Failed,USER_DROPPED,REG_1789556324_4663,57.82,upi,"User dropped and did not complete the two factor authentication",6504749920,"2026-09-16 16:28:44",No,None
+12300,Kimmy,9445435287,catr31155@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789548768_2458,57.82,--,--,--,"2026-09-16 14:22:48",No,None
+12285,Sunny,9353160595,mrsunnysharma99@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789524424_2427,57.82,--,--,--,"2026-09-16 07:37:04",No,None
+11991,"Jaya Phaneendra",9491217279,gjsriman@gmail.com,Walking,Walking_registration,4,Failed,CREATED,REG_1789477014_1206,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-15 18:26:55",No,None
+1723,"Vinod Pasari",8328410615,pasarivinod@yahoo.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1789457468_9386,57.82,--,--,--,"2026-09-15 13:01:09",No,None
+12273,"Santosh Janardan sarode",9136857113,santoshsarode1711@gmail.com,Sitting,Sitting_registration,1,Failed,FAILED,REG_1789377534_5678,57.82,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-09-14 14:48:54",No,None
+12265,Harshit,8081122960,diwakarharshit647@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789306307_5854,57.82,--,--,--,"2026-09-13 19:01:47",No,None
+12264,Nikitha,9849720825,nikithababuluri@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1789299125_2983,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-13 17:02:05",No,None
+12209,"Mahesh CV",8073072743,ma0364144@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1789281640_8336,57.82,--,--,--,"2026-09-13 12:10:40",Yes,Walking
+11604,"Sudip Mondal",6290445206,s61457999@gmail.com,Walking,Walking_registration,4,Failed,USER_DROPPED,REG_1789238998_2763,57.82,upi,"User dropped and did not complete the two factor authentication",6472326275,"2026-09-13 00:19:58",No,None
+12247,"Arjun Kumar",6381627873,arjunsai00405@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789200613_8093,57.82,--,--,--,"2026-09-12 13:40:13",Yes,Sitting
+12250,Sandeep,6305081801,etaboina.sandeep@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789200327_8828,57.82,--,--,--,"2026-09-12 13:35:28",No,None
+12249,Gopi,6380095146,iamsoloalpha@gmail.com,Sitting,Sitting_registration,3,Failed,FAILED,REG_1789199884_6514,57.82,upi,"The remitter bank deemed high response time. Please request the user to retry after some time.",TRANSACTION_DECLINED,"2026-09-12 13:28:05",No,None
+12248,"RADHEY Sharma",7982484566,sharma.s334@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1789199375_7743,57.82,--,--,--,"2026-09-12 13:19:35",No,None
+12170,"Sasi O",9392953708,mrsasi9392@gmail.com,Walking,Walking_registration,2,Failed,USER_DROPPED,REG_1789197391_7176,57.82,upi,"User dropped and did not complete the two factor authentication",6468533994,"2026-09-12 12:46:31",No,None
+3782,"Rakesh Kumar Hansda",9439762713,animaxtyle@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789154497_7680,57.82,--,--,--,"2026-09-12 00:51:37",No,None
+12236,Umesh,7603856594,umeshnagaraj77@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789137583_7589,57.82,--,--,--,"2026-09-11 20:09:43",No,None
+6748,"Keshav Poonia",8860100909,keshavpoonia06@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1789112060_9125,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-11 13:04:20",No,None
+12224,Shafi,9324350280,shafiinamdar595@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1789062061_2589,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-10 23:11:01",No,None
+5794,"Karan Adhagale",7057472403,adhagalekaran31@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1789056682_7734,57.82,--,--,--,"2026-09-10 21:41:23",No,None
+12221,B.Tharun,7981760766,pandutharun254@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1789052598_5777,57.82,--,--,--,"2026-09-10 20:33:18",No,None
+12120,Anshu,9148703096,raharishi3@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1789022148_4624,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-10 12:05:48",No,None
+12211,"Blessy Babu",8867139879,blessybabu1401@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1789012331_3366,57.82,--,--,--,"2026-09-10 09:22:11",No,None
+11251,"Sujit sharma",7278643683,sujit.denovo@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1789008390_6980,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-10 08:16:30",Yes,Walking
+11806,Aitchya,8688046929,aitchya91@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1789002983_6835,57.82,--,--,--,"2026-09-10 06:46:23",No,None
+12208,"Vishal amale",8855956360,amalevishal407@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1788985544_9909,57.82,upi,"User dropped and did not complete the two factor authentication",6448669474,"2026-09-10 01:55:45",No,None
+1574,Praj,7304292485,prajmand13@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788979465_8867,57.82,--,--,--,"2026-09-10 00:14:25",No,None
+12202,"Ganesh Gavande",9270342342,ganeshgavande0023@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788969726_9463,57.82,--,--,--,"2026-09-09 21:32:06",No,None
+12205,"Navneet singh",9888573772,singhnavneet6515@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1788967632_4388,57.82,upi,"User dropped and did not complete the two factor authentication",6446417566,"2026-09-09 20:57:12",No,None
+12203,Charlie,9115550970,abhinaysatsangi@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788964600_7914,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-09 20:06:40",No,None
+12198,Ravan,7670925749,mrnavadeepgoud@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788961986_5604,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-09 19:23:06",No,None
+12197,"Anukul bagul",8237509416,bagulanukul@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788961562_6104,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-09 19:16:02",No,None
+12195,Ishvar,8949260551,ishvarlalchoudhary2006@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1788961159_2288,57.82,--,--,--,"2026-09-09 19:09:20",No,None
+571,Omkar,8591744503,welovepaw08@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788956009_2503,57.82,--,--,--,"2026-09-09 17:43:30",No,None
+12176,"Kislaya patel",9565015559,kislaya19822405@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788953880_7921,57.82,--,--,--,"2026-09-09 17:08:00",No,None
+12175,"Shreeya N",9731636943,shreeya6369@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788953595_8488,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-09 17:03:16",No,None
+11378,"Rajesh Moger",8867614924,rajeshmoger03@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1788924689_2706,57.82,--,--,--,"2026-09-09 09:01:29",No,None
+2593,"Bharathkumar Gunda",6281198564,gundabharathkumar5@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788922548_1603,57.82,--,--,--,"2026-09-09 08:25:49",No,None
+12165,"Alen Antony",6238403800,alenpadannamakal@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788914838_2906,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-09 06:17:18",No,None
+12156,Dishant,9999989944,mr.mayankmandar0091@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788875322_7988,57.82,--,--,--,"2026-09-08 19:18:43",No,None
+12153,AARYA,9177642288,vaishnavi.patel.2751@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788873612_1755,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-08 18:50:12",No,None
+4361,"Hiten Daimary",8822412286,hitendaimary759@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1788870317_8045,57.82,--,--,--,"2026-09-08 17:55:17",Yes,Walking
+7394,Chandu,7207461965,cvalluri92@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1788864534_4350,57.82,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-09-08 16:18:55",No,None
+12135,"Nagula haripriya",8919644237,haripriyaravinagula@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788859826_1603,57.82,--,--,--,"2026-09-08 15:00:26",No,None
+12134,Jay,8780719180,jaykathiriya064@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788858723_9217,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-08 14:42:03",No,None
+12131,Sowbhagya,7207186620,sowbhagyabegary0@gmail.com,Sitting,Sitting_registration,3,Failed,CREATED,REG_1788858019_2098,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-08 14:30:19",No,None
+12132,Vinith,9900361760,vinithrxvini@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788857620_1913,57.82,--,--,--,"2026-09-08 14:23:40",No,None
+12128,Vishal,8587958861,samudvishal422@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788856085_7182,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-08 13:58:05",No,None
+11260,Sunil,9784234735,sunilgurjarbki@gmail.com,Training,Training_registration,10,Pending,ACTIVE,REG_1788854231_2845,57.82,--,--,--,"2026-09-08 13:27:12",No,None
+11566,"Praveen Kumar",7975145164,ss1615923@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1788844524_6232,57.82,--,--,--,"2026-09-08 10:45:24",No,None
+12039,N/A,7019328445,N/A,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788807686_5142,57.82,--,--,--,"2026-09-08 00:31:26",No,None
+12113,"Sanjay kasi",7989725715,kasisanjay353@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788798890_3797,57.82,--,--,--,"2026-09-07 22:04:50",No,None
+12108,Wilson,6301011085,wilsonsmarty123@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1788791260_5442,57.82,--,--,--,"2026-09-07 19:57:41",No,None
+12107,"Aaditya Pandey",6386737332,aadityapandey5805@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788787971_7703,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-07 19:02:51",No,None
+12106,Nani,9866605254,nn5502298@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788787664_3977,57.82,--,--,--,"2026-09-07 18:57:45",No,None
+11362,"John Fernandes",9820409986,johnferns2023@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788780243_5842,57.82,--,--,--,"2026-09-07 16:54:03",No,None
+1176,Raju,6302831822,modellraaz@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788779702_4134,57.82,--,--,--,"2026-09-07 16:45:02",No,None
+12095,"Gourav Singla",9637281119,singla.gourav89@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788778613_1013,57.82,--,--,--,"2026-09-07 16:26:53",No,None
+12062,"ROHITH M",8618994648,rohith3113m@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788768231_1225,57.82,--,--,--,"2026-09-07 13:33:51",No,None
+6279,"Anish Thapa",7455892136,anthapa1010@gmail.com,Training,Training_registration,2,Failed,CREATED,REG_1788760707_8272,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-07 11:28:27",No,None
+12075,Chetan,6361036550,chetansk778@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788760268_2005,57.82,--,--,--,"2026-09-07 11:21:08",No,None
+12068,Shubham,7000527134,shubhamrahangdale1605@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788754006_7074,57.82,--,--,--,"2026-09-07 09:36:47",No,None
+12060,Megha,9035267081,instabusymarketing@gmail.com,Sitting,Sitting_registration,2,Pending,ACTIVE,REG_1788746673_1465,57.82,--,--,--,"2026-09-07 07:34:33",No,None
+11365,"Brindhadevi Thangavel",8778097138,brinvi02@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1788724328_7169,57.82,--,--,--,"2026-09-07 01:22:08",No,None
+12037,"Karthik Raj S",6361637960,karthikbgl631@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788723481_3336,57.82,--,--,--,"2026-09-07 01:08:01",No,None
+12032,Safal,7477867474,pandeysafal2@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788723101_5285,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-07 01:01:41",No,None
+11615,"Ganesh RATAN GHORPADE",7517748332,ganeshghorapade365@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1788719954_5374,57.82,--,--,--,"2026-09-07 00:09:14",Yes,Walking
+11706,"Akhil Chinthanoori",9866020101,deadfool.india@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1788684395_3529,57.82,--,--,--,"2026-09-06 14:16:36",No,None
+12019,Sachin,8527267664,sachin76275@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788682609_6930,57.82,--,--,--,"2026-09-06 13:46:49",No,None
+12013,"Rajendra pal Arya",9057835112,rajendrapalarya@gmail.com,Grooming,Grooming_registration,4,Pending,ACTIVE,REG_1788672124_7379,57.82,--,--,--,"2026-09-06 10:52:04",No,None
+2796,Surya,7019180933,04suryaprakash@gmail.com,Grooming,Grooming_registration,3,Pending,ACTIVE,REG_1788659119_9366,57.82,--,--,--,"2026-09-06 07:15:20",Yes,Training
+12008,Roshan,8882563932,roshankumar20070111@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788632368_3102,57.82,--,--,--,"2026-09-05 23:49:28",No,None
+11993,Abhay,8356832789,choudhuryabhay317@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1788598942_6870,57.82,--,--,--,"2026-09-05 14:32:22",No,None
+11725,"Rudra Pratap Singh",9520190994,rudrapratapsingh3971@gmail.com,Sitting,Sitting_registration,2,Pending,ACTIVE,REG_1788596848_5110,57.82,--,--,--,"2026-09-05 13:57:28",No,None
+3537,"Badri Narayanan R",6369668320,badrirk07@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788595577_9364,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-05 13:36:17",No,None
+11274,"Sanyog Tamang",9883528425,lamashyong0@gmail.com,Training,Training_registration,3,Failed,CREATED,REG_1788593094_9939,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-05 12:54:54",No,None
+11988,"Prakash Ram Luhar",9363234580,golmaprakash@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788578117_7650,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-05 08:45:17",No,None
+11980,"Sameer roy",7428920422,skrsameerroy@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1788533204_4526,57.82,wallet,"Transaction was cancelled or not attempted by user. Kinldy ask customer to attempt again","Transaction cancelled or unattempted","2026-09-04 20:16:44",No,None
+11970,"Vaishnavi boya",9963883893,boyavaishnavi33@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788524979_1948,57.82,--,--,--,"2026-09-04 17:59:39",No,None
+11960,Prithvi,9844326740,prithvinandan18@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788522798_1924,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-04 17:23:18",No,None
+11956,"Rahul rau",6299870285,rahulraykumar4@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788522426_2893,57.82,--,--,--,"2026-09-04 17:17:06",No,None
+6428,Arathy,8281874300,arathyab333@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788521827_7502,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-04 17:07:07",No,None
+7351,"Siddhesh Amburle",9702514745,siddeshamburle747@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1788510520_8233,57.82,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-09-04 13:58:40",No,None
+11600,"Gadhe jeevan",6305725791,gadhejeevan60@gmail.com,Sitting,Sitting_registration,2,Pending,ACTIVE,REG_1788504541_9094,57.82,--,--,--,"2026-09-04 12:19:01",Yes,Walking
+11940,"Anuj Kumar",9911734230,kmanish15319@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788501421_6434,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-04 11:27:01",No,None
+11938,Chandana,7996982913,chandankumarh06@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1788490309_7909,57.82,--,--,--,"2026-09-04 08:21:49",No,None
+11739,"Sanjeev Kumar",9650395103,sunilraz7086@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1788464396_7332,57.82,--,--,--,"2026-09-04 01:09:56",No,None
+11933,Nikhila,9187973849,nikhila.pasa@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788452626_7060,57.82,--,--,--,"2026-09-03 21:53:46",No,None
+6598,"Himanshu saroj",9580889882,himanshusaroj322002@gmail.com,Training,Training_registration,6,Pending,ACTIVE,REG_1788451844_8962,57.82,--,--,--,"2026-09-03 21:40:44",No,None
+2486,"Atul Kumar",8006444040,saraswat.apu@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788450350_6269,57.82,--,--,--,"2026-09-03 21:15:50",Yes,Grooming
+11905,"Shivam Kumar",7569368134,shivamkuamr951@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1788447808_4684,57.82,--,--,--,"2026-09-03 20:33:28",No,None
+11891,Priya,8073703088,santhupriya736@gmail.com,Sitting,Sitting_registration,1,Failed,USER_DROPPED,REG_1788422646_1755,57.82,upi,"User dropped and did not complete the two factor authentication",6393159992,"2026-09-03 13:34:06",Yes,Walking
+11916,"Hanumat Singh",6376461621,hanumatsingh724@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788413452_3152,57.82,--,--,--,"2026-09-03 11:00:52",No,None
+11918,"Vasava harshit kumar",8849761870,harshitvasava8849@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788412282_6716,57.82,--,--,--,"2026-09-03 10:41:22",No,None
+4491,"Chejarla vikas reddy",8374927782,chejarlavikas@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788382231_2855,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-03 02:20:31",No,None
+11895,Manjunath,6363383657,manjumanju99910@gmail.com,Walking,Walking_registration,3,Failed,CREATED,REG_1788364729_5127,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-02 21:28:49",No,None
+11901,Rahul,6281439899,vaddirahul40@gmail.com,Sitting,Sitting_registration,1,Failed,FAILED,REG_1788360932_3063,57.82,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-09-02 20:25:32",No,None
+11889,Niranjan,9380717550,niranjan01227@gmail.com,Walking,Walking_registration,3,Failed,USER_DROPPED,REG_1788350351_1698,57.82,upi,"User dropped and did not complete the two factor authentication",6385873487,"2026-09-02 17:29:11",No,None
+7402,"Eslavath Naveena",7386554604,eslavathnaveena1@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1788346494_9012,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-02 16:24:54",No,None
+11885,Lokesh,7708173068,waranlokesh646@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1788340539_8962,57.82,upi,"User dropped and did not complete the two factor authentication",6384752692,"2026-09-02 14:45:39",No,None
+11877,"Mo Kaif",8052611804,kaif03720@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788331318_3134,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-02 12:11:58",No,None
+11186,"ADITYA HARAJAN",7715044728,sahilharijan0836@gmail.com,Training,Training_registration,6,Pending,ACTIVE,REG_1788330427_4728,57.82,--,--,--,"2026-09-02 11:57:07",Yes,Walking
+41,Kunar,8367678910,shivamway@gmail.com,Grooming,Grooming_registration,2,Pending,ACTIVE,REG_1788328867_3572,57.82,--,--,--,"2026-09-02 11:31:07",No,None
+11866,"Vedveer chaudhary",8126512860,chaudharyvedveer195@gmail.com,Training,Training_registration,3,Pending,ACTIVE,REG_1788290082_6082,57.82,--,--,--,"2026-09-02 00:44:42",No,None
+709,"Chirag dhanani",8200872815,dhananichirag69@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1788287524_3128,57.82,--,--,--,"2026-09-02 00:02:04",No,None
+11861,"Abhishek Kumar",8959164323,ab0249163@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788276845_6970,57.82,--,--,--,"2026-09-01 21:04:05",Yes,Sitting
+11785,"Dhanalakshmi P",9943725658,dhanam9943725658@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1788275946_5620,57.82,--,--,--,"2026-09-01 20:49:06",No,None
+11859,"Manju raja",9912808373,allinoneraja.946@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788275188_7238,57.82,--,--,--,"2026-09-01 20:36:28",No,None
+11857,"Rain Lobo",9307815049,rainflobo1@outlook.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788272835_5882,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-01 19:57:15",No,None
+11829,Sparsh,8791915417,kushwahsparsh776@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1788271019_7254,57.82,upi,"User dropped and did not complete the two factor authentication",6377660179,"2026-09-01 19:26:59",No,None
+11774,Pranjalchoudhary,7340189772,pranjal20222022@gmail.com,Grooming,Grooming_registration,1,Failed,CREATED,REG_1788269329_4633,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-01 18:58:49",Yes,Walking
+11853,"Pouthuilung panmei",7005895940,panmyhhpwthui@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1788265024_2956,57.82,--,--,--,"2026-09-01 17:47:04",No,None
+11844,"Shaik sonu",9014555343,shaiksonu396@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1788258262_6754,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-01 15:54:22",No,None
+3027,"sai krishna",8008764971,ksai58580@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788258031_1350,57.82,--,--,--,"2026-09-01 15:50:31",No,None
+6527,"Abhi Ram",7569043928,abhiram28112004@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1788255106_4538,57.82,--,"Payment abandoned / Incomplete",--,"2026-09-01 15:01:46",No,None
+7413,Brijesh,9867205709,pawsitivepet173@gmail.com,Training,Training_registration,4,Pending,ACTIVE,REG_1788254162_5223,57.82,--,--,--,"2026-09-01 14:46:03",No,None
+4122,"Balu y",9492833596,yaragorbadaraiah@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1788191826_3122,57.82,--,--,--,"2026-09-01 02:57:06",No,None
+7382,"Mohammad asif . R",6360700693,masif798747@gmail.comm,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788191728_5267,57.82,--,--,--,"2026-09-01 02:55:28",No,None
+11797,Laxmi,7259123271,laxmirajole2005@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788188657_8272,57.82,--,--,--,"2026-09-01 02:04:17",No,None
+7370,Panchami,8431904354,panchami1027@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1788188332_6685,57.82,--,--,--,"2026-09-01 01:58:52",No,None
+11787,"Gajula vikas",9959467143,gajulavikaspatel@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788187037_3022,57.82,--,--,--,"2026-09-01 01:37:17",No,None
+11790,"Muzahid khan",7000179886,mk72632@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788186788_8211,57.82,--,--,--,"2026-09-01 01:33:08",No,None
+2318,"Harish pal",7807056268,harishpal56268@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788186534_5233,57.82,--,--,--,"2026-09-01 01:28:55",No,None
+11745,"Kommu jashwanth",9391743384,kkommujashwanth@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1788158548_3868,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-31 17:42:28",No,None
+11735,"Madhurima Banerjee",9599616889,madhurima2718@gmail.com,Sitting,Sitting_registration,2,Pending,ACTIVE,REG_1788102535_2173,57.82,--,--,--,"2026-08-31 02:08:55",No,None
+11732,"Vardhan v",7899203695,vardhankumar941@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788089342_6952,57.82,--,--,--,"2026-08-30 22:29:02",No,None
+11186,"ADITYA HARAJAN",7715044728,sahilharijan0836@gmail.com,Grooming,Grooming_registration,2,Pending,ACTIVE,REG_1788075116_4483,57.82,--,--,--,"2026-08-30 18:31:56",Yes,Walking
+11727,ABHIRATh,8074338412,abhirath749@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1788074758_3288,57.82,--,--,--,"2026-08-30 18:25:58",No,None
+11488,"Nibedita Misra",9123730095,niveditamishra576@gmail.com,Walking,Walking_registration,4,Failed,CREATED,REG_1788070145_4514,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-30 17:09:05",No,None
+11722,Satwik,9346329201,intisatwik@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1788055653_5868,57.82,upi,"User dropped and did not complete the two factor authentication",6356223413,"2026-08-30 13:07:33",No,None
+1629,"Lakshmi Sudhakar Kandula",6301766866,kandula0325@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1788021805_6319,57.82,upi,"User dropped and did not complete the two factor authentication",6353036060,"2026-08-30 03:43:25",No,None
+11704,"Ashish yadav",9358507493,985ashishyadav@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787999482_2555,57.82,--,--,--,"2026-08-29 21:31:22",No,None
+11661,Ayush,6363959125,devarasettyayush@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1787904462_5666,57.82,--,--,--,"2026-08-28 19:07:42",No,None
+11659,Mahendra,9966954813,9966mahendra@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1787902518_1775,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-28 18:35:18",No,None
+11657,Samanvitha,7899815750,sammy.samanvitha26@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1787897961_9234,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-28 17:19:21",No,None
+1518,"Nitin sharma",7505684155,junsuty226@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1787884027_4363,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-28 13:27:07",No,None
+1642,"Sai Ramakanth",8688736959,sairamakanth426@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1787857366_6433,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-28 06:02:46",No,None
+11650,"Maneendra ravipudi",8247888957,manindraravipudi4@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1787857296_9574,57.82,--,--,--,"2026-08-28 06:01:36",No,None
+11613,Sudarshan,9768762342,yadavsudarshan555@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787838580_7647,57.82,--,--,--,"2026-08-28 00:49:40",No,None
+11601,"Jatin walia",7291858451,simranjainn0711@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1787837946_6074,57.82,--,--,--,"2026-08-28 00:39:06",No,None
+6584,"Kiran nair",8591526699,nairkiran.ind@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787835764_5278,57.82,--,--,--,"2026-08-28 00:02:44",Yes,Training
+6472,"Aabha parmar",7861012179,bynivian@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1787832880_2813,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-27 23:14:40",No,None
+11608,Dipon,9717230461,dipon393@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787817082_1284,57.82,--,--,--,"2026-08-27 18:51:22",No,None
+11590,"Nitul kachari",7674828521,nitulboro2@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1787783431_9241,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-27 09:30:32",No,None
+7437,Joy,7011147827,monahalder244@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787774923_7059,57.82,--,--,--,"2026-08-27 07:08:44",No,None
+11516,"Vikas Chauhan",8010657209,vikash801065@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787757753_3108,57.82,--,--,--,"2026-08-27 02:22:33",No,None
+11573,"Mangal Shahi",9972317693,mangalshahi1122@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787754630_9523,57.82,--,--,--,"2026-08-27 01:30:30",No,None
+11564,"Saheb sen",7865000637,sensaheb542@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787750558_2372,57.82,--,--,--,"2026-08-27 00:22:38",No,None
+11563,Nikhil,9880986226,csnikhil256@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787749398_1935,57.82,--,--,--,"2026-08-27 00:03:18",No,None
+2562,"Mekala Pradeep Sai",7981865652,mksaimp31@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787724985_2140,57.82,--,--,--,"2026-08-26 17:16:25",No,None
+11539,Sanvi,8130397713,kpopmomentsv@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787715902_2588,57.82,--,--,--,"2026-08-26 14:45:02",No,None
+11471,K.Harsha,8008080735,kandellisriharsha@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787666420_8176,57.82,--,--,--,"2026-08-26 01:00:21",No,None
+11267,"Akash Chakraborty",6292137490,akashchakraborty773@gmail.com,Training,Training_registration,4,Failed,FAILED,REG_1787665306_5329,57.82,upi,"Insufficient funds in the user’s account. Please request the user to retry after adding sufficient funds.",TRANSACTION_DECLINED,"2026-08-26 00:41:46",No,None
+4131,"Ayon midya",7439733658,ayonmidya87@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1787661456_8187,57.82,--,--,--,"2026-08-25 23:37:37",Yes,Walking
+2367,Aniket,9096743963,aniketkedareaz@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1787656609_8613,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-25 22:16:49",No,None
+11518,"Atul Saraswat",8006444040,saraswat.svn@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787652831_7010,57.82,--,--,--,"2026-08-25 21:13:52",No,None
+11520,"Guneet Kaur",9910597192,guneetkaur6666@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787648734_8164,57.82,--,--,--,"2026-08-25 20:05:34",No,None
+11519,"Dipak Kumar",8006483310,dipakkumar330990@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787648160_6173,57.82,--,--,--,"2026-08-25 19:56:01",No,None
+11123,"Rahim khan",8879267816,rk663148@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1787646555_1241,57.82,--,--,--,"2026-08-25 19:29:16",No,None
+11508,"MANISH KUMAR",9258172707,mannkumar782@gmail.com,Grooming,Grooming_registration,1,Failed,CREATED,REG_1787617230_6696,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-25 11:20:31",No,None
+11495,"Yash patil",8669257785,yp4688817@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787578201_9615,57.82,--,--,--,"2026-08-25 00:30:01",No,None
+11496,"Akash gill",9608997285,agill4996@gmail.com,Walking,Walking_registration,2,Failed,FAILED,REG_1787577798_4568,57.82,upi,"Collect expired, the customer did not approve or complete the payment within the permitted time frame.",CUSTOMER_CANCELLED,"2026-08-25 00:23:19",No,None
+11480,Shree,7093343546,srikar.h51@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787566652_5944,57.82,--,--,--,"2026-08-24 21:17:33",No,None
+11479,Satish,6362496783,waynesatish@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1787546292_8529,57.82,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-08-24 15:38:12",No,None
+7030,"Chandan singh",7703914516,opboy851288@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1787491624_3072,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-24 00:27:05",No,None
+11453,9036609998,9036609998,sriguruinternetcafe108@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787464569_1055,57.82,--,--,--,"2026-08-23 16:56:09",No,None
+11449,"Kush kumar",8630584760,kushk3607@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787457246_7523,57.82,--,--,--,"2026-08-23 14:54:07",No,None
+11423,"Prithvi Raj Chandravanshi",9576456427,prithvirajofficial34780@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1787449299_3560,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-23 12:41:40",No,None
+11445,"Sanjeev Kumar",9773730957,sanjeevghotar1@gmail.com,Training,Training_registration,1,Failed,FAILED,REG_1787431666_2750,57.82,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-08-23 07:47:46",No,None
+11446,"Mudraboina Vasavi",7815889546,vasavimudraboina@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787427412_3748,57.82,--,--,--,"2026-08-23 06:36:53",No,None
+11444,Ilham,9113931751,ilhammariya7@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1787426661_3206,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-23 06:24:21",No,None
+11434,"Chandrakant ishwarkatti",7620348782,ishwarakattichandrakant@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1787412094_4534,57.82,--,--,--,"2026-08-23 02:21:35",No,None
+11433,"Kawaljeet Singh Bagga",7999790988,abhiibagga26@gmail.com,Grooming,Grooming_registration,1,Failed,FAILED,REG_1787407287_2423,57.82,net_banking,"There was a technical error at the issuing bank's end. New payment attempt can be made by the user.",TECHNICAL_FAILURE,"2026-08-23 01:01:27",No,None
+11430,Shivam,9773005905,shivammm1009@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1787398570_7636,57.82,--,--,--,"2026-08-22 22:36:10",No,None
+11422,"Amal Krishnan",7306643325,amalkrishnan23456@gmail.com,Training,Training_registration,1,Failed,CREATED,REG_1787380207_3242,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-22 17:30:07",No,None
+11419,Rajashekar,9100325525,rajashekarjekkarigari@gmail.com,Sitting,Sitting_registration,2,Pending,ACTIVE,REG_1787368723_1761,57.82,--,--,--,"2026-08-22 14:18:44",No,None
+2376,Anji,9959772733,kethavathanji247@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1787324768_4416,57.82,--,--,--,"2026-08-22 02:06:09",No,None
+11363,"Vijay kumar",9573341131,pasukathi.vijaykumar95@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1787319116_3281,57.82,--,--,--,"2026-08-22 00:31:56",No,None
+11402,"Asaraful khan",8368607505,ajay756567@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787312619_5571,57.82,--,--,--,"2026-08-21 22:43:39",No,None
+2339,"Tushar Anand",9887642337,tanujl690@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787227642_5960,57.82,--,--,--,"2026-08-20 23:07:23",No,None
+11370,Rupam,9767805236,misalrupam@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787223025_2959,57.82,--,--,--,"2026-08-20 21:50:25",No,None
+11361,Atharva,8180870132,atharvadhuma@gmail.com,Walking,Walking_registration,2,Failed,FAILED,REG_1787186588_7407,57.82,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-08-20 11:43:10",No,None
+11357,"Adarsh Vaidya",8073965418,adarshvaidya4@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1787158488_1881,57.82,--,--,--,"2026-08-20 03:54:48",No,None
+11203,"agni bannerjee",9538811011,itsagni125@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1787149679_9783,57.82,--,--,--,"2026-08-20 01:27:59",Yes,Walking
+11344,"Omshree konda",8788778716,omshreekonda57@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1787125062_5733,57.82,--,--,--,"2026-08-19 18:37:42",No,None
+11328,Lahari,7731935511,lahari13172009@gmail.com,Sitting,Sitting_registration,2,Failed,CREATED,REG_1787037812_1099,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-18 18:23:32",No,None
+11320,Vamshi,8897563914,chindamvamshi2004@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1786961358_2545,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-17 21:09:18",No,None
+11284,"Rahul kumar",9839790682,rahulkumar983979@gmail.com,Grooming,Grooming_registration,5,Failed,FAILED,REG_1786956630_8699,57.82,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-08-17 19:50:30",No,None
+11317,"Hardkesh D Ghadhavi",9316911408,hardikjeta1819@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1786953908_9017,57.82,--,--,--,"2026-08-17 19:05:08",No,None
+11314,"R. DEEPAK KUMAR",9597433395,amazondeepak0022@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1786953194_7406,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-17 18:53:14",No,None
+11224,SatPaul,9876772001,faridkennel@gmail.com,Training,Training_registration,1,Failed,USER_DROPPED,REG_1786934729_1689,57.82,upi,"User dropped and did not complete the two factor authentication",6257096074,"2026-08-17 13:45:29",Yes,Grooming
+11290,"Shravan Singh",9004045327,shravansingh00010@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1786821966_8234,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-16 06:26:06",No,None
+11219,"Manish ram",8793398669,manish200634@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1786805221_5180,57.82,--,--,--,"2026-08-16 01:47:01",No,None
+11276,vijayaragavan,7806959036,17dm52psgpolytech@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1786786469_4749,57.82,upi_credit_card,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-08-15 20:34:30",No,None
+7132,"ROBUL TERON",8638527647,robulteron273@gmail.com,Grooming,Grooming_registration,1,Failed,USER_DROPPED,REG_1786784816_7013,57.82,upi,"User dropped and did not complete the two factor authentication",6244777494,"2026-08-15 20:06:56",Yes,Walking
+11257,"Vikas M",6363918480,vikasvicky9164@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1786766156_7130,57.82,upi,"User dropped and did not complete the two factor authentication",6243211748,"2026-08-15 14:55:56",No,None
+11268,Omi,9321060194,omwagh199@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1786729064_7181,57.82,--,--,--,"2026-08-15 04:37:44",No,None
+11222,Madhan,8105011178,madhanmohanreddy2006@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1786711466_6365,57.82,--,--,--,"2026-08-14 23:44:26",No,None
+6634,"M Shravya",6360460700,mshravyarose2009@gmail.com,Sitting,Sitting_registration,2,Pending,ACTIVE,REG_1786705133_6535,57.82,--,--,--,"2026-08-14 21:58:53",Yes,Walking
+11248,"Arindam Mukherjee",9007218815,apnararindam@yahoo.in,Walking,Walking_registration,1,Pending,ACTIVE,REG_1786684370_8930,57.82,--,--,--,"2026-08-14 16:12:50",No,None
+4159,"Vijayanth Singha",7577920152,vijay.vijayant1@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1786657354_1033,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-14 08:42:34",No,None
+11249,N/A,9445394218,srikanthsanjana494@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1786633739_7444,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-14 02:08:59",No,None
+11233,"Jack Steven",9952964072,jasonjackumaran@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1786598577_5442,57.82,--,--,--,"2026-08-13 16:22:57",No,None
+11232,Navanneeth,9551838882,nava.lava.x@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1786598232_8574,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-13 16:17:12",No,None
+7348,Abhilashhhhhhhhhhhhhhhhh,8179550538,abhilash.infasta@gmail.com,Grooming,Grooming_registration,3,Pending,ACTIVE,REG_1786514957_2691,57.82,--,--,--,"2026-08-12 17:09:17",No,None
+11217,"Surya Teja",7013780463,tejanomula33@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1786510658_1470,57.82,--,--,--,"2026-08-12 15:57:38",No,None
+11216,Amit,8652839848,amiys8050@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1786502275_6511,57.82,--,--,--,"2026-08-12 13:37:55",No,None
+11196,Aryan,8433627640,jaiswararyan100@gmail.com,Walking,Walking_registration,2,Failed,USER_DROPPED,REG_1786364762_1553,57.82,upi,"User dropped and did not complete the two factor authentication",6208056860,"2026-08-10 23:26:02",No,None
+11194,Nikhil,9110394453,nikhil20262006@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1786362848_6878,57.82,--,--,--,"2026-08-10 22:54:09",No,None
+10205,Sagar,9082009639,sagarjani450@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1786355893_7508,57.82,--,--,--,"2026-08-10 20:58:14",No,None
+11187,Pamela,6290441663,pamelabhattacharjee1027@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1786351109_4205,57.82,--,--,--,"2026-08-10 19:38:29",Yes,Walking
+11164,"Vikas kumar",8570988060,vikaskhatak075@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1786290355_4354,57.82,--,--,--,"2026-08-10 02:45:55",Yes,Training
+11149,"Dimpu Baruah",8453297008,baruahdimpu01@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1786123541_3707,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-08 04:25:41",No,None
+11144,Abhilash,9391415100,abhilash.infasta@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1786115167_7781,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-08 02:06:08",No,None
+317,Anirudha,9850841819,anirudhkul4u@gmail.com,Training,Training_registration,2,Failed,USER_DROPPED,REG_1786112303_3235,57.82,upi,"User dropped and did not complete the two factor authentication",6185633558,"2026-08-08 01:18:23",Yes,Walking
+11142,Karthik,7569794094,luckykarthik5915@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1786109929_8234,57.82,--,--,--,"2026-08-08 00:38:49",No,None
+11117,"Inchara N",9945086816,narayaninchara@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1786084864_8245,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-07 17:41:04",No,None
+11132,"Sanjay Gowda",9538028310,gowdasanjay502@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1786084450_7883,57.82,--,--,--,"2026-08-07 17:34:10",No,None
+11126,"Kunal Singh Dangi",9993807745,kunalloq2502@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1786029411_2266,57.82,--,--,--,"2026-08-07 02:16:51",No,None
+11114,Palak,8766594194,rathi.palak6669@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785957076_1078,57.82,--,--,--,"2026-08-06 06:11:16",No,None
+7274,"Janardhana k",8309707098,janardhankothapalli342@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785915632_8803,57.82,--,--,--,"2026-08-05 18:40:32",No,None
+10211,"Dhananjay Gopal Thombre",9130013875,djdhanu1299@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1785865983_1182,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-05 04:53:04",No,None
+10221,Rohitnik,7043593604,wnik6382@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785865617_4778,57.82,--,--,--,"2026-08-05 04:46:57",No,None
+6137,RAJASHEKHAR,7207488987,rajashekarpothula@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1785850817_2382,57.82,--,--,--,"2026-08-05 00:40:17",Yes,Walking
+7421,Chiranth,7975989330,boomerop32@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1785849433_1823,57.82,--,--,--,"2026-08-05 00:17:13",No,None
+286,"Venkatesh k",9986262676,venkateshvenki41543@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1785844657_2407,57.82,--,--,--,"2026-08-04 22:57:37",Yes,Grooming
+10209,Anilkumar,8978213881,anilkumarmanupati123@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785842118_3319,57.82,--,--,--,"2026-08-04 22:15:18",No,None
+10206,Shweta,8591196875,aradhyashahu@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785834650_4295,57.82,--,--,--,"2026-08-04 20:10:50",No,None
+10203,Tabish,8108073665,tabishchikate04@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1785829324_5132,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-04 18:42:04",No,None
+6131,Lakshmi,9511990698,sandhya.jogalekar1998@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785788699_4411,57.82,--,--,--,"2026-08-04 07:24:59",No,None
+7509,"Ravi Chaurasiya",8655150068,chaurasiyar0vi@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785787366_6419,57.82,--,--,--,"2026-08-04 07:02:47",No,None
+3525,Prajwal,7259168034,praj2728vika@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1785766176_6768,57.82,--,--,--,"2026-08-04 01:09:36",Yes,Walking
+7550,"Saurab Ramchiary",8296065330,sourabramchiary@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785762224_9457,57.82,--,--,--,"2026-08-04 00:03:44",No,None
+7159,Vani,6305068990,saraswathivani009@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785759244_9535,57.82,--,--,--,"2026-08-03 23:14:05",No,None
+7540,"Harshvardhan singh",7300307052,hs588702@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1785745242_7706,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-03 19:20:42",No,None
+7537,"Athul Raj",9768122502,athulraj0201@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1785742461_1477,57.82,--,--,--,"2026-08-03 18:34:21",No,None
+7514,Pranay,9321774012,singhpranay144@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1785659647_8685,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-02 19:34:07",No,None
+1939,"Manoj Kumar Kothapalli",9553856888,manojkumarkothapalli282002@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1785653329_4200,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-02 17:48:49",No,None
+7506,"C NAVEEN",8466826493,naveenchinnapagula29@gmail.com,Walking,Walking_registration,3,Failed,CREATED,REG_1785652107_4724,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-02 17:28:27",No,None
+7507,Saksham,7304276806,Sakshamwaghmare@icloud.com,Walking,Walking_registration,1,Failed,CREATED,REG_1785596434_3643,57.82,--,"Payment abandoned / Incomplete",--,"2026-08-02 02:00:34",No,None
+6872,"Chandan kumar",9310208549,chandankumarjha9349@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785587928_2049,57.82,--,--,--,"2026-08-01 23:38:48",No,None
+7498,"B. Pramadhanath",9394784878,pramadh721@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785573666_4169,57.82,--,--,--,"2026-08-01 19:41:06",No,None
+7447,"Mahesh Prakash Sonawane",8104071051,maheshsonawane1010@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785560356_6838,57.82,--,--,--,"2026-08-01 15:59:16",No,None
+7478,"Kisari Ravindra Reddy",7032561279,ravikisari99@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785499721_3643,57.82,--,--,--,"2026-07-31 23:08:41",No,None
+7459,"Narendhar jp",8861911018,jpnarendhar14@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785466259_5107,57.82,--,--,--,"2026-07-31 13:50:59",No,None
+7441,"Shreekant gupta",9004660974,gupta.shiv794@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785456664_9314,57.82,--,--,--,"2026-07-31 11:11:04",No,None
+5813,"M V SAI CHARAN REDDY",9160588644,kingslayercharan@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1785412230_6796,57.82,--,--,--,"2026-07-30 22:50:31",No,None
+6305,"Aramati Sai Poshith Reddy",9618582680,aramatisaiposhithreddy@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1785411138_9954,57.82,pay_later,"payment has been declined",TRANSACTION_DECLINED,"2026-07-30 22:32:18",No,None
+7397,Shahid,8309819490,ms1811480@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785411100_1867,57.82,--,--,--,"2026-07-30 22:31:41",No,None
+4947,Suprova,8697682490,suprovamondal90@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785401994_3915,57.82,--,--,--,"2026-07-30 19:59:55",No,None
+2375,"Bharath Ragalla",9010880107,ragallabharath@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1785390404_2004,57.82,--,"Payment abandoned / Incomplete",--,"2026-07-30 16:46:44",No,None
+7432,"Dr.Anjali Shrimangale",8956957135,anjalishri94@gmail.com,Grooming,Grooming_registration,1,Failed,CREATED,REG_1785344722_3479,57.82,--,"Payment abandoned / Incomplete",--,"2026-07-30 04:05:22",No,None
+7223,"Sonu kamat",9871941798,sonuraaz9999@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1785338757_2538,57.82,--,--,--,"2026-07-30 02:25:57",Yes,Walking
+7366,"Deeraj k",6238628449,deejuk1997@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1785332720_5682,57.82,--,--,--,"2026-07-30 00:45:20",Yes,Walking
+7430,"N vijay kumar",8884399910,vijay2010.new@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1785332667_5066,57.82,upi,"User dropped and did not complete the two factor authentication",6115535559,"2026-07-30 00:44:27",No,None
+7426,"Amiya Pradhan",8178404570,ap3738652@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1785319088_2361,57.82,--,--,--,"2026-07-29 20:58:08",No,None
+7396,"Vangari Lahari",8688847993,laharilucky293@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785242501_6966,57.82,--,--,--,"2026-07-28 23:41:41",No,None
+7144,Sriharsha,6300260315,karnatisriharsha031@gmail.com,Walking,Walking_registration,15,Failed,USER_DROPPED,REG_1785238157_4906,57.82,upi,"User dropped and did not complete the two factor authentication",6107482504,"2026-07-28 22:29:17",No,None
+7393,"Anush singh",8074670392,rkanushsingh@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1785226136_7830,57.82,--,"Payment abandoned / Incomplete",--,"2026-07-28 19:08:56",No,None
+7359,"Prathipati Rakesh",7386904329,rakeshprathipati240@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1785200967_1348,57.82,--,"Payment abandoned / Incomplete",--,"2026-07-28 12:09:27",No,None
+4055,"Sudharsan s",6364592938,Ssudharsans037@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1785172238_3124,57.82,--,"Payment abandoned / Incomplete",--,"2026-07-28 04:10:38",No,None
+7372,Bhargav,8660582796,mbhargi12@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1785164666_1483,57.82,--,--,--,"2026-07-28 02:04:26",No,None
+7374,"Ravikant Biradar",8147125810,ravikanthbiradar35@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1785164254_5152,57.82,--,"Payment abandoned / Incomplete",--,"2026-07-28 01:57:34",No,None
+3397,"Ashish S S S",9848198833,ashishss147@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1785154265_5723,57.82,--,"Payment abandoned / Incomplete",--,"2026-07-27 23:11:05",Yes,Walking
+7348,Abhilash,8179550538,abhilash.infasta@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1785131060_7715,57.82,--,--,--,"2026-07-27 16:44:20",No,None
+7340,"Sushma Subba",7217694743,ikhimrai72@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1785056747_5541,57.82,net_banking,"Customer's bank declined the transaction. Request user to check with their bank before new attempt.",TRANSACTION_DECLINED,"2026-07-26 20:05:47",No,None
+7332,"Harsh kumar",9060621572,jhaharshkumar848@gmail.com,Walking,Walking_registration,2,Failed,FAILED,REG_1784957666_4657,57.82,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-07-25 16:34:27",No,None
+7126,"Uthkarsh K Y",7022240398,uthkarsha101@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1784952006_6580,57.82,--,"Payment abandoned / Incomplete",--,"2026-07-25 15:00:06",No,None
+6762,"Pallapu vijay",9703851577,vijay.infasta@gmail.com,Grooming,Grooming_registration,4,Failed,USER_DROPPED,REG_1784887568_6243,57.82,upi,U69::Expired,6077468552,"2026-07-24 21:06:08",No,None
+674,"Harini T",9108464165,harinipreethi19982018@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784864719_8951,49.00,--,--,--,"2026-07-24 14:45:20",No,None
+7319,Anusha,8096028186,ellurianusha.isttm@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1784811999_7794,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-24 00:06:40",No,None
+7312,Barath,6383551199,barathhiter@gmail.com,Training,Training_registration,2,Pending,ACTIVE,REG_1784801430_2715,49.00,--,--,--,"2026-07-23 21:10:30",No,None
+7315,Arjun,8431897170,arjunmallari179@gmail.com,Sitting,Sitting_registration,1,Failed,USER_DROPPED,REG_1784799817_3523,49.00,upi,"User dropped and did not complete the two factor authentication",6070152975,"2026-07-23 20:43:38",No,None
+179,Sahillllllllllllllllllllllllll,8758396038,Sahil.infasta@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1784788064_1963,49.00,--,--,--,"2026-07-23 17:27:44",No,None
+7305,Priyansh,6267043735,priyanshpotphode@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1784720635_5777,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-22 22:43:55",No,None
+7296,Nimrath,9100279267,nknishter@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1784661193_9550,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-22 06:13:13",No,None
+7292,Alex,8105173823,roziioromanus7@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1784650203_7081,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-22 03:10:04",No,None
+7291,Praharshini,6302262273,binky0527@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784634566_3696,49.00,--,--,--,"2026-07-21 22:49:27",No,None
+7283,"Neha Nawadi",7668705166,nehanawadi8518@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784617245_2451,49.00,--,--,--,"2026-07-21 18:00:45",No,None
+7281,"G Pavan Kumar",9113656916,gpavankumar046@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784610991_5605,49.00,--,--,--,"2026-07-21 16:16:31",No,None
+7279,"Partha Ghosh",9007763312,parthaghosh1223334444@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784577030_6271,49.00,--,--,--,"2026-07-21 06:50:30",No,None
+7263,Lekhana,8618570692,l47076674@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784523651_3819,49.00,--,--,--,"2026-07-20 16:00:52",No,None
+7258,Rakesh,6363856089,rakeshu367@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784489953_1489,49.00,--,--,--,"2026-07-20 06:39:13",No,None
+7256,Yuvraj,9311294530,yuvrajramtel7217@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784468049_8245,49.00,--,--,--,"2026-07-20 00:34:09",No,None
+7254,"Ashish kumar",9129490547,ashishmaurya64192@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1784456227_8258,49.00,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-07-19 21:17:08",No,None
+7248,Basavaraj,9620128551,basavaraj0600h@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784432926_4613,49.00,--,--,--,"2026-07-19 14:48:46",No,None
+7238,"Nitin singh",7991617345,nitin.singh.799161@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784299806_6175,49.00,--,--,--,"2026-07-18 01:50:06",No,None
+7237,"Aman singh",9325806380,amansingh95574@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784299502_9320,49.00,--,--,--,"2026-07-18 01:45:02",No,None
+7224,"Yash gholap",8208702418,yashgholap6457@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1784293434_1034,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-18 00:03:54",No,None
+7214,Abhi,8179550538,abhilash.infasta@gmail.com,Training,Training_registration,4,Pending,ACTIVE,REG_1784273617_7929,49.00,--,--,--,"2026-07-17 18:33:37",No,None
+7007,Soosan,9962909634,soosangeorge6@gmail.com,Walking,Walking_registration,4,Failed,FAILED,REG_1784205846_2843,49.00,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-07-16 23:44:06",No,None
+3680,"Nandadeep Yadav",9606422040,nandadeepy@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1784193555_3021,49.00,--,--,--,"2026-07-16 20:19:15",Yes,Walking
+7210,"Subhasish Debnath",8420407438,subhasishdebnath990@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784180606_8978,49.00,--,--,--,"2026-07-16 16:43:26",No,None
+7201,Kavita,9819202056,Kavita.pp13@gmail.com,Sitting,Sitting_registration,1,Failed,FAILED,REG_1784172324_5657,49.00,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-07-16 14:25:24",No,None
+7198,Harsha,7561891670,harshavs2000@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1784151652_6141,49.00,--,--,--,"2026-07-16 08:40:52",No,None
+7178,Vineeth,8919551795,vineethvinny41@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1784039908_9916,49.00,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-07-15 01:38:28",No,None
+3124,"Athouba / Alexx",7032728779,athoubakhumancha@gmail.com,Walking,Walking_registration,2,Failed,USER_DROPPED,REG_1784028892_1599,49.00,upi,"User dropped and did not complete the two factor authentication",6008474346,"2026-07-14 22:34:53",No,None
+7170,Viji,6369942148,angelraj7708@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1784026305_1638,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-14 21:51:45",No,None
+7003,Ayush,8287009830,secondtesting121@gmail.com,Walking,Walking_registration,4,Pending,ACTIVE,REG_1784023553_6375,49.00,--,--,--,"2026-07-14 21:05:53",No,None
+4775,Surya,9848319696,surya.yadati@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1784016504_6318,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-14 19:08:24",No,None
+7072,Venkatesh,7619319618,venkateshbisnalli@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1784015037_4644,49.00,--,--,--,"2026-07-14 18:43:57",No,None
+7157,Sannu,7406069955,sannugodson@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1783973911_8610,49.00,--,--,--,"2026-07-14 07:18:31",No,None
+7150,"Manoj Kumar",8217777614,manojkumarkv956@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783950113_3945,49.00,--,--,--,"2026-07-14 00:41:54",No,None
+7147,"Ghulam mustafa",8509771070,kasamsanamteri627@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783948118_2000,49.00,--,--,--,"2026-07-14 00:08:39",No,None
+3901,Guru,7893905118,Guruchandankumar@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1783924747_5790,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-13 17:39:07",No,None
+7133,Kerrthana,9032612149,pondurudurga564@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783870556_4845,49.00,--,--,--,"2026-07-13 02:35:56",No,None
+7125,Sarabjeet,8196080559,kaursarabjeet63@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1783852674_5153,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-12 21:37:54",No,None
+6381,"Sushant kota",9137577952,Sushantkota55@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1783770773_8218,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-11 22:52:53",No,None
+7118,"Raj ratnesh upadhyay",7860040582,uraj81650@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1783766659_5907,49.00,--,--,--,"2026-07-11 21:44:19",No,None
+7117,Abijith,9207488330,abijith.tvazm@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783764122_7986,49.00,--,--,--,"2026-07-11 21:02:02",No,None
+7114,"Gundlapudi Ram Charan",9963257316,surya0033401@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1783753385_5213,49.00,--,--,--,"2026-07-11 18:03:05",No,None
+7112,Bhanu,9505681582,kathibhanu9@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1783749426_9998,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-11 16:57:06",No,None
+7089,Rajesh,9611363198,rajeswar329@gmail.com,Walking,Walking_registration,18,Pending,ACTIVE,REG_1783704278_2160,49.00,--,--,--,"2026-07-11 04:24:38",No,None
+7103,Rohab,7303021882,liquiii24@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1783693587_4786,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-11 01:26:27",No,None
+7100,Abdul,9746253562,abdulswalih007@gmail.com,Sitting,Sitting_registration,2,Pending,ACTIVE,REG_1783684650_1762,49.00,--,--,--,"2026-07-10 22:57:30",No,None
+6645,Pankajkumar,9818627597,pankajkrpankaj7503@gmail.com,Grooming,Grooming_registration,4,Pending,ACTIVE,REG_1783669463_4749,49.00,--,--,--,"2026-07-10 18:44:23",No,None
+2148,"Sainath siddeshwar",7981417498,saisizzle3343@gmail.com,Grooming,Grooming_registration,1,Failed,CREATED,REG_1783601422_4426,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-09 23:50:22",No,None
+6907,"S Vishal dutt",9620457583,vishaldutt67@gmail.com,Walking,Walking_registration,2,Failed,USER_DROPPED,REG_1783598921_8915,49.00,upi,"User dropped and did not complete the two factor authentication",5973990052,"2026-07-09 23:08:41",No,None
+3874,Abhishek,9553476287,Pullaabhishekreddy@gmail.con,Walking,Walking_registration,1,Failed,CREATED,REG_1783592933_1738,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-09 21:28:54",No,None
+7070,Saikumar,8179772114,saikumarsai0532@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783522013_6820,49.00,--,--,--,"2026-07-09 01:46:53",No,None
+7051,"Shivam aary",7839524814,aryashivam73916@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783433623_9648,49.00,--,--,--,"2026-07-08 01:13:44",No,None
+923,"Pettiketi UmaShankar",8143444236,umashankarav@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1783432913_4529,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-08 01:01:53",No,None
+7036,kavya,9391275774,kavyareddy491@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783366521_8902,49.00,--,--,--,"2026-07-07 06:35:21",No,None
+7031,Viahal,7348119044,vishalzx570@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1783357402_4386,49.00,--,--,--,"2026-07-07 04:03:22",No,None
+6988,Anchal,9050954379,jaatbeniwal429@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783346434_4066,49.00,--,--,--,"2026-07-07 01:00:34",No,None
+6258,"Sachin Kumar Verma",6265068744,kssachinverma@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783338590_9816,49.00,--,--,--,"2026-07-06 22:49:50",No,None
+6841,Rahul,8585904558,rahulsaxena5048@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783329279_7521,49.00,--,--,--,"2026-07-06 20:14:39",No,None
+7006,"diya jain",8295190001,dj.12.12.1999@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1783300331_7112,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-06 12:12:11",No,None
+7000,Vishesh,9266613377,beingvisheshbakshi@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783283401_3140,49.00,--,--,--,"2026-07-06 07:30:01",No,None
+6999,"Shashank tripathi",8755487973,shashankok5678@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783278396_9536,49.00,--,--,--,"2026-07-06 06:06:37",No,None
+6993,"Virengiri gosai",9998533567,virengoswami09@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783263542_1987,49.00,--,--,--,"2026-07-06 01:59:02",No,None
+6990,Usama,7550071785,7550071785usama@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783259675_7202,49.00,--,--,--,"2026-07-06 00:54:35",No,None
+6887,"Sumit kumar sharma",6207118536,sumitsharma30271@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1783174916_5911,49.00,--,--,--,"2026-07-05 01:21:57",No,None
+6964,"Meek karki",7586932026,meek.uchia@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783168611_2770,49.00,--,--,--,"2026-07-04 23:36:52",No,None
+6963,"CH VENKATESWARULU NAIDU",9110795734,choudarivenkatesh95@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783167243_5974,49.00,--,--,--,"2026-07-04 23:14:04",No,None
+6961,"Sanjay Rahul S",6364184763,sanjayrahul550@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1783162295_1278,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-04 21:51:35",No,None
+6959,Vasanth,6281836717,vasanthvoddepalli@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783156431_4448,49.00,--,--,--,"2026-07-04 20:13:51",No,None
+5760,"Abhishek Boruah",8296418977,lifeinwilderness7@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1783150823_6956,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-04 18:40:23",No,None
+6950,Jyoti,8861076342,clumsy.jyoti1202@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1783148234_5090,49.00,--,--,--,"2026-07-04 17:57:16",No,None
+6893,"Purab yam bist",9004555741,bistpurab11@gmail.com,Grooming,Grooming_registration,4,Failed,USER_DROPPED,REG_1783133365_1930,49.00,net_banking,"User dropped and did not complete the two factor authentication",5933582321,"2026-07-04 13:49:25",No,None
+2060,"Shubham sharma",9306281197,shubhamsharma10121999@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1783080511_6939,49.00,--,--,--,"2026-07-03 23:08:31",No,None
+6388,"Yogshree Chauhan",8139945448,yogshreechauhan@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1783073193_3422,49.00,upi,"User dropped and did not complete the two factor authentication",5928517299,"2026-07-03 21:06:33",No,None
+6920,Jatin,8383826113,jatinsingh180708@gmail.com,Walking,Walking_registration,2,Failed,USER_DROPPED,REG_1783066510_3508,49.00,upi,U69::Expired,5927726314,"2026-07-03 19:15:10",No,None
+6914,"Aditya Singh",9651446897,adityasingh31446@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1783035227_5255,49.00,--,--,--,"2026-07-03 10:33:47",No,None
+6825,Shivasaipatil,9666492759,shivasaibiradar2003@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1783004820_8445,49.00,--,--,--,"2026-07-03 02:07:00",Yes,Walking
+1699,Saiteja,7288909906,saitejanetha10@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1782985170_3956,49.00,upi,"User dropped and did not complete the two factor authentication",5920377787,"2026-07-02 20:39:30",No,None
+6548,"D. Raghava",9100484877,raghavaecommerce@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782966857_9404,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-02 15:34:17",No,None
+6888,Vikash,8310635273,vikashrawal40@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782956771_3305,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-02 12:46:11",No,None
+6881,Mili,9870439549,nitikapal070@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1782909422_8246,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-01 23:37:02",No,None
+6877,Lilly,9380268924,estherlilly552@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1782906500_3708,49.00,--,--,--,"2026-07-01 22:48:20",No,None
+6876,Harsh,8126487280,hg38599@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782905634_1996,49.00,--,--,--,"2026-07-01 22:33:55",No,None
+3041,"Thomas reddy",6300877709,reddyreanth@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782897693_4210,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-01 20:21:33",No,None
+6865,"Lingala Hemanth kumar",9014424465,hemanthlingala89@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782888579_5735,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-01 17:49:39",No,None
+6863,"Abhi test",9063632752,abhilash.infasta@gmail.com,Walking,Walking_registration,3,Failed,USER_DROPPED,REG_1782887014_1959,49.00,upi,"User dropped and did not complete the two factor authentication",5911605259,"2026-07-01 17:23:34",No,None
+6696,"Abhi test",9063632752,abhilash.infasta@gmail.com,Walking,Walking_registration,2,Failed,USER_DROPPED,REG_1782886580_5698,49.00,upi,"User dropped and did not complete the two factor authentication",5911568392,"2026-07-01 17:16:20",No,None
+6861,"Abhi test",8179550538,abhilash.infasta@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1782885267_5581,49.00,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-07-01 16:54:27",No,None
+6853,Joy,9392629620,vaddejoy@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1782877691_9895,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-01 14:48:11",No,None
+6851,"Amit Kadam",8657851991,amitkadam7592@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782855461_5959,49.00,--,--,--,"2026-07-01 08:37:41",No,None
+6840,"Ayush kaushal",9654980461,ayushking426@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782840342_3974,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-01 04:25:43",No,None
+6836,Pre,9625376367,06617002024@tecnia.in,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1782836844_4512,49.00,--,--,--,"2026-07-01 03:27:25",No,None
+6835,"Hari charan",9505859426,haricharancaran271@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782836494_7871,49.00,--,"Payment abandoned / Incomplete",--,"2026-07-01 03:21:34",No,None
+6813,Niraj,8674850205,nirajsaini9871@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782810933_3254,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-30 20:15:33",No,None
+6807,"Sheethal Rathi",8008005668,sheethalrathi20@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782807909_6030,49.00,--,--,--,"2026-06-30 19:25:10",No,None
+6801,"Prasad Sachithanadam",8779846687,prasadmani2002@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782803262_3505,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-30 18:07:42",No,None
+5734,Anand,8851642251,aksharma1866@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1782799237_3691,49.00,--,--,--,"2026-06-30 17:00:37",No,None
+1030,Umesh,9740705026,sbsrockstar12@gmail.com,Training,Training_registration,3,Failed,CREATED,REG_1782799026_4386,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-30 16:57:07",No,None
+5770,Kevin,9573751267,zerot4770@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782798464_7504,49.00,--,--,--,"2026-06-30 16:47:44",No,None
+5738,"Adarsh Bhaskar Jadhav",9049056416,adarshjadhav1222@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782798371_2798,49.00,--,--,--,"2026-06-30 16:46:11",No,None
+6780,"Manish Sharma",9005538685,manishavanv@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782746530_9164,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-30 02:22:10",No,None
+6769,"Jayesh Jagtap",9930904932,jayesh.vcf@gmail.com,Walking,Walking_registration,2,Failed,USER_DROPPED,REG_1782731552_5165,49.00,upi,"User dropped and did not complete the two factor authentication",5898484287,"2026-06-29 22:12:34",No,None
+6766,"Aakash Singh",9321684899,aakashsingh0304@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782726199_8521,49.00,--,--,--,"2026-06-29 20:43:19",No,None
+6765,"Abhidnyan Dinesh kasale",7039231432,7loveking16@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1782722097_9149,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-29 19:34:57",No,None
+6764,Raj,9160130102,govindrajnaidu83@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782721788_7264,49.00,--,--,--,"2026-06-29 19:29:48",No,None
+6761,Preesha,9685965125,alayakhann405@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782716162_4935,49.00,--,--,--,"2026-06-29 17:56:02",No,None
+6758,"Vivek Madan Yadav",7666935994,vsauravyadav7666@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782708587_3620,49.00,--,--,--,"2026-06-29 15:49:47",No,None
+6756,"Mohammed Khaled Ahmed",9347422672,beingkhalid500@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1782696334_7816,49.00,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-06-29 12:25:34",No,None
+6751,"Sawan kumar",7543869880,mailmeonthisanytime@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782673108_8107,49.00,--,--,--,"2026-06-29 05:58:28",No,None
+6746,Rachana,9892974424,rachnadethe222@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782647466_8737,49.00,--,--,--,"2026-06-28 22:51:06",No,None
+6744,Satyam,8149494809,satyamkawale13@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782643359_7352,49.00,--,--,--,"2026-06-28 21:42:39",No,None
+6668,"Michelle Elizabeth",9380831371,michelleelizabeth251@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1782628946_1267,49.00,--,--,--,"2026-06-28 17:42:27",No,None
+6731,"Meet l bamaniya",9313584610,thakormeet901@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782621403_3385,49.00,--,--,--,"2026-06-28 15:36:43",No,None
+6722,Srinivas,8074617141,srinusrinivas947@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782584422_1393,49.00,--,--,--,"2026-06-28 05:20:22",No,None
+5921,"Rahul Kumar meena",7597102564,rahulmeena45318@gmail.com,Walking,Walking_registration,3,Failed,CREATED,REG_1782568358_1764,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-28 00:52:38",No,None
+6702,"Anandhu Viju",9745974709,anandhuviju7@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1782563715_7364,49.00,--,--,--,"2026-06-27 23:35:16",Yes,Walking
+6711,"Vinod Rabhadiya",9998450819,vjrabhadiya@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782549820_9854,49.00,--,--,--,"2026-06-27 19:43:41",No,None
+6707,Shreya,9699311589,kadamshreya1507@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782536134_6985,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-27 15:55:35",No,None
+6697,Leggie,7011073477,intoxicationindestructible@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782483963_2294,49.00,--,--,--,"2026-06-27 01:26:03",No,None
+6506,Banni,9177966401,bannigowthami1510@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1782478412_6052,49.00,--,--,--,"2026-06-26 23:53:32",No,None
+4842,Kartik,7975173934,biradarkartik15@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782411843_7672,49.00,--,--,--,"2026-06-26 05:24:03",No,None
+537,"Pravin hetkar",7039597909,hetkarpravin@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1782395230_6576,49.00,--,--,--,"2026-06-26 00:47:27",No,None
+41,Kunar,8367678910,shivamway@gmail.com,Walking,Walking_registration,2,Failed,USER_DROPPED,REG_1782393722_3254,49.00,upi,"User dropped and did not complete the two factor authentication",5870645190,"2026-06-26 00:22:02",No,None
+6652,Madhuri,9347279716,ravulamadhurinaidu@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782365390_6571,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-25 16:29:50",No,None
+6674,Pradeep,6363707962,prxdiii18@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782220007_2081,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-24 00:06:47",No,None
+6647,Mausam,8271783319,mausam.infasta@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782211171_1520,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-23 21:39:31",No,None
+6673,"A. Premchand naik",9390810172,premchandnaik1997@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782148930_6176,49.00,--,--,--,"2026-06-23 04:22:10",No,None
+6671,"Krishna Negi",9702909957,krishnanegi4u@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782134309_1694,49.00,--,--,--,"2026-06-23 00:18:29",No,None
+6670,Dibya,8104849906,dibyaswain7777@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1782126468_4918,49.00,--,--,--,"2026-06-22 22:07:49",No,None
+6667,Sumit,8618121959,rimalsumit88@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1782079345_4113,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-22 09:02:25",No,None
+6666,Pratham,8217738185,prathamkoppalu2005@gmail.com,Training,Training_registration,1,Failed,CREATED,REG_1782071547_9021,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-22 06:52:27",No,None
+5280,"Mritunjay Kumar",8102431265,krmritunjay157@gmail.com,Training,Training_registration,3,Failed,USER_DROPPED,REG_1781926475_7383,49.00,upi,"User dropped and did not complete the two factor authentication",5834206373,"2026-06-20 14:34:35",No,None
+6656,Brajesh,6395876471,brajeshsagar123456@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781874959_8596,49.00,--,--,--,"2026-06-20 00:15:59",No,None
+6655,"Richa Raj",6299586110,richarajctl@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781862695_8697,49.00,--,--,--,"2026-06-19 20:51:35",No,None
+6318,Mahesh,9390967334,mahi22113113@gmail.com,Walking,Walking_registration,2,Failed,FAILED,REG_1781699676_3021,49.00,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-06-17 23:34:36",No,None
+2646,"Sai Kumar",7842447946,saikumarkummari917@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1781675507_8905,49.00,--,--,--,"2026-06-17 16:51:47",Yes,Walking
+6624,Pranay,7207898141,pranayramgiri2@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781661573_5832,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-17 12:59:33",No,None
+6623,Pawan,9953006555,pawan.yadav552233@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781649343_8700,49.00,--,--,--,"2026-06-17 09:35:44",No,None
+6621,"Angadjot singh nagra",9501656547,angadjot03@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1781639192_3380,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-17 06:46:32",No,None
+6619,Harshita,7996637268,harshitarathod1997@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781627579_4848,49.00,--,--,--,"2026-06-17 03:33:00",No,None
+6604,"Aryan Singh",6307760779,naajplayzhere@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781610351_1534,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-16 22:45:51",No,None
+4238,Kruthi,6366296989,sanilkrithi@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781595843_5681,49.00,--,--,--,"2026-06-16 18:44:03",No,None
+3116,Santhoshi,9398996171,Santhoshiadabala1433@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781595808_1769,49.00,--,--,--,"2026-06-16 18:43:28",No,None
+2041,Riwik,8074506337,rrsritwik@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781595791_5620,49.00,--,--,--,"2026-06-16 18:43:12",No,None
+187,"TANISH JADHAV",9326636911,tanishjadhav50@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781595766_5464,49.00,--,--,--,"2026-06-16 18:42:46",No,None
+4830,Sadhik,6300114500,saisadhik440@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781595663_9492,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-16 18:41:04",No,None
+6591,Ayush,9430309031,farmeru31@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781548255_5636,49.00,--,--,--,"2026-06-16 05:30:55",No,None
+6589,"Kota bhargav",9700444592,kotabhargav7313@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781538853_2801,49.00,--,--,--,"2026-06-16 02:54:13",No,None
+6188,Rupanjali,9731911363,rupanjalilegal@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1781511030_5025,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-15 19:10:30",No,None
+6572,Akash,7892359259,l12479983@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781496418_3221,49.00,--,--,--,"2026-06-15 15:06:59",No,None
+6568,Ajanmya,7485966096,ajeebajanmya@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781461152_6442,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-15 05:19:12",No,None
+6566,Sarath,9629593028,sarath.m03@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781431830_7248,49.00,--,--,--,"2026-06-14 21:10:31",No,None
+6417,Savitha,8939621085,mathivanansavitha@yahoo.co.in,Walking,Walking_registration,4,Pending,ACTIVE,REG_1781412135_4387,49.00,--,--,--,"2026-06-14 15:42:16",No,None
+6312,"Siddarth Reddy",8247858175,siddartharockstar3251@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781378086_8435,49.00,--,--,--,"2026-06-14 06:14:46",No,None
+6553,Golu,9711685300,golugautam121004@gmail.com,Training,Training_registration,2,Pending,ACTIVE,REG_1781352941_1177,49.00,--,--,--,"2026-06-13 23:15:41",No,None
+6549,"Laxmi rani",8523090211,laxmi.zoro0294@gmail.com,Walking,Walking_registration,1,Failed,FAILED,REG_1781336204_8279,49.00,upi,"The remitter (customer’s) bank declined the transaction. Please request the user to try again or check with their bank.",TRANSACTION_DECLINED,"2026-06-13 18:36:44",No,None
+6540,"Shiny S",7338082966,crazysoul0915@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781274691_2267,49.00,--,--,--,"2026-06-13 01:31:31",No,None
+6531,Yhesyeswini,9597759102,yeshupaapu.27@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781252957_1917,49.00,--,--,--,"2026-06-12 19:29:17",No,None
+6370,Priya,9986186905,gunapriyarao2000@gmail.com,Sitting,Sitting_registration,1,Failed,CREATED,REG_1781251719_3980,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-12 19:08:39",No,None
+5000,"Sharmistha Ganguli",8624949539,spganguli07@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781251514_5724,49.00,--,--,--,"2026-06-12 19:05:14",No,None
+6529,Pracheth,7330684137,prachethebenezer@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781249462_1545,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-12 18:31:02",No,None
+6526,Chandrashekar,8088474277,chandruvy150@gmail.com,Walking,Walking_registration,1,Failed,USER_DROPPED,REG_1781242420_2536,49.00,upi,"User dropped and did not complete the two factor authentication",5780831668,"2026-06-12 16:33:40",No,None
+6517,"Shashank pathak",8800786471,shashankpathak1900@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1781210940_3287,49.00,--,--,--,"2026-06-12 07:49:00",No,None
+6505,gowtham,8197951450,gowthamgowtham63662@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781184607_9955,49.00,--,--,--,"2026-06-12 00:30:07",No,None
+6497,Praveen,6300808147,mrpraveen2004@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781177632_4631,49.00,--,--,--,"2026-06-11 22:33:52",No,None
+6490,"Rishitha Grandhala",6301693931,rishitha.grandhala@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781169426_5750,49.00,--,--,--,"2026-06-11 20:17:06",No,None
+6479,snj,8142498765,n5376557sana@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781157882_9122,49.00,--,--,--,"2026-06-11 17:04:42",No,None
+6468,"Smriti V",9535269537,smritiaug14@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781148165_6930,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-11 14:22:47",No,None
+6465,Muzammil,8618815807,pokemite7888@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781126677_6416,49.00,--,--,--,"2026-06-11 08:24:37",No,None
+6065,Trishul,9986739696,trishulshivram7@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781113336_4616,49.00,--,--,--,"2026-06-11 04:42:17",No,None
+6458,Purna,9390841172,purnaganesh.00@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781109848_3011,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-11 03:44:09",No,None
+6443,"Kommineni Vasudha",8074841524,vasudhachowdary24@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781101471_8323,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-11 01:24:31",No,None
+6441,Antony,7338142130,antonydeepu87@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781100959_7190,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-11 01:16:00",No,None
+6439,"Lava Kumar A",9449267374,lavak522@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1781100798_6982,49.00,--,--,--,"2026-06-11 01:13:18",Yes,Walking
+6434,Roshal,8310225686,roshal212305@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781099167_2687,49.00,--,--,--,"2026-06-11 00:46:07",No,None
+5751,"Swati Chaturvedi",8955048323,sanjeevnisc21@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781084875_3865,49.00,--,--,--,"2026-06-10 20:47:55",No,None
+6418,Vengalarao,9701461044,vengalchowdary2004@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781083736_4758,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-10 20:28:56",No,None
+6408,Bhaskar,7841010223,onlybr143@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781081198_8997,49.00,--,--,--,"2026-06-10 19:46:38",No,None
+6403,Havish,9108211955,havishlaw2009@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781080473_1302,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-10 19:34:33",No,None
+6390,Ananya,9849215129,vishnujahnavi566@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781080056_2300,49.00,--,--,--,"2026-06-10 19:27:37",No,None
+6389,"Amrutha B",7676255493,dimplebshankar@gmail.com,Grooming,Grooming_registration,1,Failed,CREATED,REG_1781079890_8668,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-10 19:24:50",No,None
+6385,Ganav,9108230214,ganavgowda32@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781079434_8423,49.00,--,--,--,"2026-06-10 19:17:16",No,None
+6360,Pankaj,8269342335,pprithvi03@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781062315_1089,49.00,--,--,--,"2026-06-10 14:31:57",No,None
+6352,Saravanapraveen,7339494439,marleysaravana@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781032085_3408,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-10 06:08:05",No,None
+6213,Karthik,6305961892,jangukarthik1@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781028448_4761,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-10 05:07:28",No,None
+5751,"Swati Chaturvedi",8955048323,sanjeevnisc21@gmail.com,Training,Training_registration,1,Failed,USER_DROPPED,REG_1781027041_9382,49.00,upi,"User dropped and did not complete the two factor authentication",5763758417,"2026-06-10 04:44:01",No,None
+6345,"Soham Phatak",9004009968,sohamphatak50@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781026502_4600,49.00,--,--,--,"2026-06-10 04:35:03",No,None
+6344,"Vaibhav verma",9557060165,vaibhavchauhan955@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781026460_4493,49.00,--,--,--,"2026-06-10 04:34:20",No,None
+6335,Tanuram,8618766883,tanuram2205@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781018688_3094,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-10 02:24:48",No,None
+6323,"G.jai swamy",8897647160,swamyjai755@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781017666_8073,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-10 02:07:46",No,None
+6328,Sudin,9606485361,sudin.sudi.8@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781015255_2821,49.00,--,--,--,"2026-06-10 01:27:36",No,None
+6314,"Rama Krishna",9030351088,ramjinna9550@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1781011163_8425,49.00,--,--,--,"2026-06-10 00:19:23",No,None
+6309,Manisha,7760353165,manisha.singhbangalore@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781010868_3688,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-10 00:14:28",No,None
+6302,"Yashish B",9535812117,yashish.work@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1781007075_4474,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-09 23:11:17",No,None
+6290,"Prasad M",6360064624,prasadm6216@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780980757_3115,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-09 15:52:37",No,None
+6288,"Ananth Narayanan",9188393407,ananthnarayananvthayyil@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780932585_3324,49.00,--,--,--,"2026-06-09 02:29:45",No,None
+5474,vishwa,6303132973,nikhitha.infasta@gmail.com,Sitting,Sitting_registration,1,Pending,ACTIVE,REG_1780924313_2472,49.00,--,--,--,"2026-06-09 00:11:53",No,None
+6276,Yashavini,9344599397,yashavini1555@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780904688_6967,49.00,--,--,--,"2026-06-08 18:44:48",No,None
+6265,"G Lohith",9573353235,lohith.g2181@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780842914_1457,49.00,--,--,--,"2026-06-08 01:35:14",No,None
+6264,"Ram shahi",8157959223,ramshahi076555@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780840821_1356,49.00,--,--,--,"2026-06-08 01:00:21",No,None
+6261,Tesa,9538831973,tesakjose95@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780838296_2249,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-08 00:18:17",No,None
+6245,"Sourav yadav",9908009514,sourabyadav96@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780759225_6791,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-07 02:20:26",No,None
+6242,Hannah,9963035229,htiparap@gitam.in,Walking,Walking_registration,1,Failed,CREATED,REG_1780750036_4918,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-06 23:47:17",No,None
+6225,"Rony sengupta",6290005669,radhagovind670@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780742777_3750,49.00,--,--,--,"2026-06-06 21:46:17",No,None
+6236,"Abhi test",8179550538,abhilash.infasta@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780739069_9371,49.00,--,--,--,"2026-06-06 20:44:29",No,None
+6232,"Abhi Test",8179550538,abhilash.infasta@gmail.com,Service,Service_registration,2,Pending,ACTIVE,REG_1780731513_4135,49.00,--,--,--,"2026-06-06 18:38:34",No,None
+6229,"Abhi test",8179550538,abhilash.infasta@gmail.com,Grooming,Grooming_registration,2,Pending,ACTIVE,REG_1780727362_5235,49.00,--,--,--,"2026-06-06 17:29:22",No,None
+6212,"Kartavya Sakunde",8450810219,sakundekartavya823@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1780671027_1852,49.00,--,--,--,"2026-06-06 01:50:28",No,None
+6209,Sanjana,9790962654,sanjana.prasanna22@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780660260_4679,49.00,--,--,--,"2026-06-05 22:51:00",No,None
+6206,"Aaron Varghese Samuel",9072943908,aaronakku215@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1780653998_5038,49.00,--,--,--,"2026-06-05 21:06:38",Yes,Walking
+5821,Rakshith,8310870789,rupapraveen15@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780598785_3542,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-05 05:46:25",No,None
+6093,Syed,7095948886,varunboga9@gmail.com,Service,Service_registration,2,Pending,ACTIVE,REG_1780598017_7555,49.00,--,--,--,"2026-06-05 05:33:37",Yes,"Walking, Sitting"
+6018,"Sai Kumar",9603025770,saisandy123786@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1780582784_9429,49.00,--,--,--,"2026-06-05 01:19:44",No,None
+6178,"Denzil Rhodes",8618817804,denzilrhodesofficial@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780568670_1274,49.00,--,--,--,"2026-06-04 21:24:31",No,None
+6177,"Ponnam kondapa naidu",9000030218,ponnamkondapanaidu@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780568279_8889,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-04 21:17:59",No,None
+2208,"Chethan B S",8310588381,Cheetahchethan007@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1780560559_9159,49.00,--,--,--,"2026-06-04 19:09:20",No,None
+6139,"Mayuri banode",7498412440,mayuri198729@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1780509249_7256,49.00,--,--,--,"2026-06-04 04:54:09",Yes,Walking
+5888,Navadeep,7207402677,navadeepjerry@yahoo.com,Service,Service_registration,4,Pending,ACTIVE,REG_1780507025_6262,49.00,--,--,--,"2026-06-04 04:17:06",No,None
+6156,Honal,6362309587,honalponnappaa18@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780503759_9374,49.00,--,--,--,"2026-06-04 03:22:40",No,None
+6153,"K Gangadhar",9014016433,kalgigangadhar99@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780496059_8448,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-04 01:14:19",No,None
+6145,"Masna Nandini",9100101904,nandinimasna04@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1780481112_7694,49.00,--,--,--,"2026-06-03 21:05:12",No,None
+6136,"Prakash Singh",8948009083,kamalrajput05417@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780453937_2155,49.00,--,--,--,"2026-06-03 13:32:17",No,None
+6133,Nidhi,7559335982,wadhwan83@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1780438011_9342,49.00,--,--,--,"2026-06-03 09:06:51",No,None
+6114,"Abhi test",8179550538,abhilash.infasta@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780397542_1556,49.00,--,--,--,"2026-06-02 21:52:22",No,None
+6113,"Vishal Chaudhari",7041843467,vvjc2018@icloud.cim,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780396894_6471,49.00,--,--,--,"2026-06-02 21:41:34",No,None
+6112,"Mecwan alen shaileshkumar",8780756886,alenmecwan@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780395308_7246,49.00,--,--,--,"2026-06-02 21:15:08",No,None
+6095,Aayush,9029609293,aayushs2810@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1780394337_6907,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-02 20:58:57",No,None
+6100,"Pujith varma",9980052205,varma.21p@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780323615_2136,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-02 01:20:16",No,None
+6099,"Abhi test",8179550538,abhilash.infasta@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780317158_5063,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-01 23:32:39",No,None
+6096,Sahil,9898989898,jafk@ridc.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780306372_8642,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-01 20:32:52",No,None
+6089,"Jilla Anwesh",6302663932,nanianwesh917@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780291481_7595,49.00,--,"Payment abandoned / Incomplete",--,"2026-06-01 16:24:41",No,None
+6083,Anu,9342278039,anushriangel2210@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1780246551_5482,49.00,--,--,--,"2026-06-01 03:55:51",No,None
+6080,Udhay,8121673253,udayasurya900@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780240279_2334,49.00,--,--,--,"2026-06-01 02:11:19",No,None
+6074,"Arahan vansh",7518013744,kumarvishu6921@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780218935_9506,49.00,--,--,--,"2026-05-31 20:15:35",No,None
+5141,"Kummari Ajay",9100727054,kajay70692@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780214343_8638,49.00,--,--,--,"2026-05-31 18:59:04",No,None
+3029,"Vallamkonda Vijay Kumar",9573104508,vijayteja04@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780156679_4111,49.00,--,--,--,"2026-05-31 02:57:59",No,None
+5943,"Shaik sharuk",8985573756,shaiksharuksa143@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1780152838_2619,49.00,--,--,--,"2026-05-31 01:53:58",No,None
+6050,"Bharath j",7090241506,Bharathtony16@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780149080_1813,49.00,--,--,--,"2026-05-31 00:51:20",No,None
+5782,"Niharika ch",7619322833,niharikach87@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1780144442_2102,49.00,--,--,--,"2026-05-30 23:34:02",Yes,Walking
+6042,"Yenkula Vinay Kumar",7013869160,yenkulavinaykumar@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780130952_5482,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-30 19:49:12",No,None
+6035,Aashish,6304709297,aashishadimulam1@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780072186_6454,49.00,--,--,--,"2026-05-30 03:29:46",No,None
+6031,Harish,7032807035,paripellyharish12345@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780049991_8785,49.00,--,--,--,"2026-05-29 21:19:51",No,None
+6029,Rohith,8978163278,Vakulabharanamraghav@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780047865_1871,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-29 20:44:25",No,None
+6028,Mohit,8810586277,mohitnayak7575@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1780046769_3100,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-29 20:26:09",No,None
+6025,Lokesh,6301117514,lokeshmanikanta30@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780038575_3497,49.00,--,--,--,"2026-05-29 18:09:35",No,None
+6015,Rahul,8745803175,gk241761@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1780001456_9199,49.00,--,--,--,"2026-05-29 07:50:56",No,None
+6013,Reena,9347236766,nashamreena1014@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779984504_3183,49.00,--,--,--,"2026-05-29 03:08:24",No,None
+6007,Sai,7979797979,nikhitha.infasta@gmail.com,Walking,Walking_registration,3,Failed,CREATED,REG_1779972046_2897,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-28 23:40:47",No,None
+5999,Usman,9542071707,althamash707@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1779962875_5996,49.00,--,--,--,"2026-05-28 21:07:56",No,None
+5995,"Sudheer bayana",9491085097,sudheerbayana97@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1779955479_6144,49.00,--,--,--,"2026-05-28 19:04:39",No,None
+5727,Divena,9154126880,divenachugani@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779952588_6437,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-28 18:16:28",No,None
+4527,"Harshananda Gowda N",7019824521,nandagowdaharsha@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779952429_7683,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-28 18:13:49",No,None
+4206,"Bharath r",9880401414,twitchyb02560@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779952382_2528,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-28 18:13:02",No,None
+5973,Lucky,6281808794,natrulaxman@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779872059_4298,49.00,--,--,--,"2026-05-27 19:54:19",No,None
+5970,"Arpit chand",8840956369,rajautds@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779865144_4420,49.00,--,--,--,"2026-05-27 17:59:04",No,None
+5966,Vignesh,8296256994,vigneshshady2000@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779832761_6914,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-27 08:59:21",No,None
+5961,"Resham satyaprakash",8919141478,satyaprakashresham2@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779813095_6419,49.00,--,--,--,"2026-05-27 03:31:35",No,None
+5867,"Sai Sravanthi",9550121279,saisravanthipallapu@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1779809137_4445,49.00,--,--,--,"2026-05-27 02:25:37",Yes,Walking
+5947,"Ankita Gon",8263808780,agon913920@gmail.com,Training,Training_registration,1,Failed,CREATED,REG_1779793893_1692,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-26 22:11:33",No,None
+5945,Keerthi,9908859891,keerthithanakam32@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779791886_7372,49.00,--,--,--,"2026-05-26 21:38:06",No,None
+5946,Test,8989898989,gIvii@tigi.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779791868_3260,49.00,--,--,--,"2026-05-26 21:37:48",No,None
+2123,Harsha,6305062655,ch.harsha147@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779779906_8827,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-26 18:18:26",No,None
+5887,"N.Shiva Kumar",7661022707,nshiva.sk87@gmail.com,Service,Service_registration,1,Failed,CREATED,REG_1779779011_1020,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-26 18:03:32",No,None
+5937,Shiriesh,9985627123,shiriesh9007@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779770756_9769,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-26 15:45:56",No,None
+5935,"Syed Fahad Ali",7396056239,syedfahadali092@gmail.com,Service,Service_registration,2,Failed,CREATED,REG_1779738209_1606,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-26 06:43:29",Yes,Walking
+5918,"Soham Jadhav",7400409118,sohamjadhav301@gmail.com,Service,Service_registration,2,Pending,ACTIVE,REG_1779735148_2204,49.00,--,--,--,"2026-05-26 05:52:28",No,None
+5933,Shahid,9187426601,mohammedshahid3581@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779723529_8776,49.00,--,--,--,"2026-05-26 02:38:49",No,None
+5919,Sushanth,9059204539,3sushanthv@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779650535_2930,49.00,--,--,--,"2026-05-25 06:22:15",No,None
+5914,"Rupendra singh yadav",7828508438,ry4617604@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779626664_7500,49.00,--,--,--,"2026-05-24 23:44:25",No,None
+2646,"Sai Kumar",7842447946,saikumarkummari917@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1779575718_4785,49.00,--,--,--,"2026-05-24 09:35:18",Yes,Walking
+5903,"Dinrag K K",9562001330,dinragkkads@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779559752_1009,49.00,--,--,--,"2026-05-24 05:09:12",No,None
+5901,"Abdul Rahman",7036200595,abdulrafay7036@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779553781_7332,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-24 03:29:42",No,None
+5892,Harissh,8147237329,harissh.srinivasan@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779532329_6967,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-23 21:32:09",No,None
+5848,Rakesh,7799417087,rakeshonapakala1@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1779524898_8295,49.00,--,--,--,"2026-05-23 19:28:18",Yes,Walking
+5888,Navadeep,7207402677,navadeepjerry@yahoo.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779519981_3457,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-23 18:06:23",No,None
+2376,Anji,9959772733,kethavathanji247@gmail.com,Grooming,Grooming_registration,1,Pending,ACTIVE,REG_1779519455_6352,49.00,--,--,--,"2026-05-23 17:57:35",No,None
+5887,"N.Shiva Kumar",7661022707,nshiva.sk87@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779519319_6197,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-23 17:55:20",No,None
+5885,"MOHAMMAD KHAJA MOINUDDIN",7893216138,moin00143@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779516123_4813,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-23 17:02:03",No,None
+5882,Sathish,9701449101,sathishroyyal@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1779478666_5775,49.00,--,--,--,"2026-05-23 06:37:46",No,None
+5878,nishanth,9505754821,reddynishanth752@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779460244_5302,49.00,--,--,--,"2026-05-23 01:30:44",No,None
+5874,Akshay,8466906885,infastaakshayintern@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779456373_8448,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-23 00:26:13",No,None
+5871,"Arvind Kumar",9866537579,arvindvak0305@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779450382_5002,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-22 22:46:22",No,None
+2186,Sai,9398094835,812591sa@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779450123_6049,49.00,--,--,--,"2026-05-22 22:42:03",No,None
+5775,"Roshan Kumar",9363095553,rk9041937@gmail.com,Service,Service_registration,2,Pending,ACTIVE,REG_1779450023_2794,49.00,--,--,--,"2026-05-22 22:40:24",Yes,Walking
+5851,"Jeevan meesala",9182834445,meesalajeevan783@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1779448365_4185,49.00,--,--,--,"2026-05-22 22:12:45",No,None
+5385,"Kevin Leslie S",6381683377,kleslie515@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779448284_6576,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-22 22:11:25",No,None
+5868,Sandeep,8105306697,mardesandeep@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779448212_9011,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-22 22:10:12",No,None
+2251,"Bharath reddy",8247553845,bharathchandrakarnati@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1779442851_1790,49.00,--,--,--,"2026-05-22 20:40:51",No,None
+5846,Benson,9110603886,sonben0369@gmail.com,Service,Service_registration,2,Pending,ACTIVE,REG_1779410475_4267,49.00,--,--,--,"2026-05-22 11:41:15",No,None
+5854,Ram,9515933878,saggurthirgv@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779367902_7286,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-21 23:51:42",No,None
+5846,Benson,9110603886,sonben0369@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1779365673_3297,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-21 23:14:33",No,None
+5317,"Pradeep singh",9458362498,dhamipradeep13@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779358971_6327,49.00,--,--,--,"2026-05-21 21:22:51",Yes,Grooming
+5847,"Chandrashekhar pujari",8123572684,chandrupujari12354@gmail.com,Grooming,Grooming_registration,1,Failed,CREATED,REG_1779345086_3378,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-21 17:31:26",No,None
+5842,Ajith,9035161876,ajith.k907111@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779311187_2943,49.00,--,--,--,"2026-05-21 08:06:27",No,None
+5839,"Krishnendu jana",8902472526,krishnendujana7106@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779288928_7489,49.00,--,--,--,"2026-05-21 01:55:28",No,None
+5838,Surya,7601077250,surya207f@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779285170_2939,49.00,--,--,--,"2026-05-21 00:52:51",No,None
+5832,amulya,6362935671,amulyaammu23.16@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779284173_4493,49.00,--,--,--,"2026-05-21 00:36:13",No,None
+5826,"Vidya Sagar",6300924544,tammineedividyasagar@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779274057_5907,49.00,--,--,--,"2026-05-20 21:47:37",No,None
+5797,"Sanjib mondal",8617066597,sanjibsanjib3949@gmail.com,Service,Service_registration,3,Pending,ACTIVE,REG_1779193684_2645,49.00,--,--,--,"2026-05-19 23:28:04",Yes,Walking
+633,"Horeb Steve Winword",9380323087,stevewinword95@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1779188283_6865,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-19 21:58:03",No,None
+5818,Amitesh,6265019052,bathamamitesh5@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779175753_6542,49.00,--,--,--,"2026-05-19 18:29:13",No,None
+5474,Saitejjhh,6303132973,revanth.acewebacademy@gmail.com,Training,Training_registration,1,Pending,ACTIVE,REG_1779173131_3740,49.00,--,--,--,"2026-05-19 17:45:31",No,None
+5811,Saji,8590323606,sajisajussg@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779165215_4008,49.00,--,--,--,"2026-05-19 15:33:35",No,None
+5319,"Bayya shiva",6304963683,arunab300@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779164299_4125,49.00,--,--,--,"2026-05-19 15:18:19",No,None
+5401,Nandhana,9400412548,nn8210005@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779125990_9207,49.00,--,--,--,"2026-05-19 04:39:50",No,None
+5789,"B manmohan",9391628216,bmanmohan1804@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1779097539_5273,49.00,--,--,--,"2026-05-18 20:45:40",No,None
+5765,Vikram,8920717675,prashant5kumar998@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1778998725_5426,49.00,--,--,--,"2026-05-17 17:18:46",No,None
+5474,Saitejjhh,6303132973,revanth.acewebacademy@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1778938374_4423,49.00,--,--,--,"2026-05-17 00:32:54",No,None
+5438,"Adithya krishna m",8075518383,adithyakrishnam7@gmail.com,Service,Service_registration,3,Pending,ACTIVE,REG_1778678119_8270,49.00,--,--,--,"2026-05-14 00:15:19",No,None
+5437,Shreya,9071323218,701shreya@gmail.com,Service,Service_registration,2,Pending,ACTIVE,REG_1778568749_6916,49.00,--,--,--,"2026-05-12 17:52:29",No,None
+179,Sahillllllllllllllllllllllll,8758396038,Sahil.infasta@gmail.com,Grooming,Grooming_registration,2,Pending,ACTIVE,REG_1778154780_9716,49.00,--,--,--,"2026-05-07 22:53:01",No,None
+5463,"Sunil kumar s",7204639745,sunilnick0@gmail.com,Service,Service_registration,1,Failed,CREATED,REG_1778049935_3606,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-06 17:45:35",No,None
+5512,"Gurmeet singh",8976065409,gurmeetlaw2017@gmail.com,Service,Service_registration,10,Pending,ACTIVE,REG_1777996773_2894,49.00,--,--,--,"2026-05-06 02:59:33",Yes,Walking
+5482,Devaraja,9880636463,devrajgowdru@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1777993161_9711,49.00,--,--,--,"2026-05-06 01:59:21",No,None
+5529,"Deepu R",7829015223,dgonemad93@gmail.com,Service,Service_registration,8,Failed,CREATED,REG_1777992737_3529,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-06 01:52:17",No,None
+5450,AJAY,8618988970,ajaypatil2000@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1777885285_4679,49.00,--,--,--,"2026-05-04 20:01:25",No,None
+5525,"Ranjitha R",7204256250,ranju.ranjithark8@gmail.com,Service,Service_registration,3,Failed,CREATED,REG_1777884115_9341,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-04 19:41:56",Yes,Walking
+5495,Srujankumar,8341264593,srujan797@gmail.com,Service,Service_registration,13,Pending,ACTIVE,REG_1777877368_4450,49.00,--,--,--,"2026-05-04 17:49:28",No,None
+5524,Ameen,9502570437,ameenahsanali@gmail.com,Service,Service_registration,1,Failed,CREATED,REG_1777864716_6989,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-04 14:18:36",No,None
+5515,Joshua,9391637845,anugrahjoshua1610@gmail.com,Service,Service_registration,3,Failed,CREATED,REG_1777829493_1679,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-04 04:31:33",No,None
+5519,"Mohammed Junaid Ali",8639902279,mohammedjunaidali121@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1777826685_5283,49.00,--,--,--,"2026-05-04 03:44:45",No,None
+5442,"Anish NC",6366143030,anishnallanic@gmail.com,Service,Service_registration,5,Pending,ACTIVE,REG_1777818317_9393,49.00,--,--,--,"2026-05-04 01:25:17",No,None
+5513,"Bilal Ahmad",9906884017,bilalahmad08899@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1777796214_7649,49.00,--,--,--,"2026-05-03 19:16:54",No,None
+5489,"Archana  Jadhav",9603272021,archanajadhav5593@gmail.com,Service,Service_registration,3,Pending,ACTIVE,REG_1777792518_4843,49.00,--,--,--,"2026-05-03 18:15:18",No,None
+5506,"Vampolu Yogiswar",9154882894,vampoluy@gmail.com,Service,Service_registration,7,Failed,CREATED,REG_1777789874_2653,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-03 17:31:15",No,None
+5507,Yashas,6364793303,yashasbc10@gmail.com,Service,Service_registration,3,Pending,ACTIVE,REG_1777776648_2215,49.00,--,--,--,"2026-05-03 13:50:48",No,None
+5504,Reena,9886100479,johnreena2012@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1777751671_6907,49.00,--,--,--,"2026-05-03 06:54:31",No,None
+5501,"Frederick cyril",9019385937,frederickcyril98@gmail.com,Service,Service_registration,4,Pending,ACTIVE,REG_1777748244_3423,49.00,--,--,--,"2026-05-03 05:57:24",No,None
+5500,Rajesh,7829001333,rajeshraosuryavamshi@gmail.com,Service,Service_registration,6,Failed,CREATED,REG_1777736959_4205,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-03 02:49:19",No,None
+5483,Bharath,8296455684,tsbharathhh@gmail.com,Service,Service_registration,6,Pending,ACTIVE,REG_1777719056_8721,49.00,--,--,--,"2026-05-02 21:50:56",No,None
+5492,"Walter minz",9090252396,walterofficial9@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1777717315_2305,49.00,--,--,--,"2026-05-02 21:21:55",No,None
+5494,Naser,8125341458,mohdnasernaser723@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1777716742_9119,49.00,--,--,--,"2026-05-02 21:12:23",No,None
+5477,"Bipul Golori",6371663193,bipulgolori7668@gmail.com,Service,Service_registration,5,Pending,ACTIVE,REG_1777711319_2994,49.00,--,--,--,"2026-05-02 19:41:59",No,None
+5466,"Yakkaluri sri saranya",9493283771,yakkalurisaranya@gmail.com,Service,Service_registration,6,Failed,CREATED,REG_1777699303_2862,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-02 16:21:43",No,None
+5478,"Ponnam Karthik",8142867167,ponnamkarthikgoud598@gmail.com,Service,Service_registration,2,Pending,ACTIVE,REG_1777692926_7647,49.00,--,--,--,"2026-05-02 14:35:26",No,None
+5440,REETHASH,9025512679,reethashp@gmail.com,Service,Service_registration,16,Pending,ACTIVE,REG_1777667533_1748,49.00,--,--,--,"2026-05-02 07:32:13",No,None
+5481,"Manu t s",9845252544,manumnaugowda93@gmail.com,Service,Service_registration,1,Failed,CREATED,REG_1777649298_5877,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-02 02:28:19",No,None
+5481,"Manu t s",9845252544,manumnaugowda93@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1777649029_1016,49.00,--,--,--,"2026-05-02 02:23:49",No,None
+5458,Jaspreet,7750045108,kaurjaspreet2101@gmail.com,Service,Service_registration,6,Pending,ACTIVE,REG_1777645217_3877,49.00,--,--,--,"2026-05-02 01:20:17",No,None
+5478,"Ponnam Karthik",8142867167,ponnamkarthikgoud598@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1777639899_5603,49.00,--,--,--,"2026-05-01 23:51:39",No,None
+5471,Namithvardhan,9989191577,namithpandula@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1777631641_2306,49.00,--,--,--,"2026-05-01 21:34:01",No,None
+5466,"Yakkaluri sri saranya",9493283771,yakkalurisaranya@gmail.com,Walking,Walking_registration,7,Pending,ACTIVE,REG_1777626295_1892,49.00,--,--,--,"2026-05-01 20:04:55",No,None
+5458,Jaspreet,7750045108,kaurjaspreet2101@gmail.com,Walking,Walking_registration,4,Pending,ACTIVE,REG_1777623847_6037,49.00,--,--,--,"2026-05-01 19:24:07",No,None
+5465,Ashwa,9847916912,sanaashwa@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1777623601_5062,49.00,--,--,--,"2026-05-01 19:20:01",No,None
+5462,"Gowri Sankari. S",8714827412,gowrisankarigowri007@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1777623496_7487,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-01 19:18:16",No,None
+5464,Shaheed,7353069690,shaheedx69@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1777623084_5542,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-01 19:11:24",No,None
+5463,"Sunil kumar s",7204639745,sunilnick0@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1777621655_4815,49.00,--,--,--,"2026-05-01 18:47:35",No,None
+5447,"Arka sett",8310631514,toxiccubing@gmail.com,Service,Service_registration,5,Pending,ACTIVE,REG_1777621079_5106,49.00,--,--,--,"2026-05-01 18:38:00",No,None
+5460,Keerthana,8712116219,workkeerthana4@gmail.com,Walking,Walking_registration,4,Pending,ACTIVE,REG_1777620570_6630,49.00,--,--,--,"2026-05-01 18:29:30",No,None
+5459,"Judith Cheriyan",8078066257,judithcheriyan732@gmail.com,Service,Service_registration,4,Pending,ACTIVE,REG_1777619824_2991,49.00,--,--,--,"2026-05-01 18:17:04",No,None
+5459,"Judith Cheriyan",8078066257,judithcheriyan732@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1777619452_7562,49.00,--,--,--,"2026-05-01 18:10:52",No,None
+5456,"NAVEEN CHANDRA V S",6366145323,NAVEENC951@GMAIL.COM,Service,Service_registration,2,Pending,ACTIVE,REG_1777613252_3587,49.00,--,--,--,"2026-05-01 16:27:32",No,None
+5456,"NAVEEN CHANDRA V S",6366145323,NAVEENC951@GMAIL.COM,Walking,Walking_registration,4,Failed,CREATED,REG_1777610550_9897,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-01 15:42:30",No,None
+2913,"Maddi kowshik",6300033411,maddikowshik6264@gmail.com,Service,Service_registration,3,Pending,ACTIVE,REG_1777601563_1491,49.00,--,--,--,"2026-05-01 13:12:43",Yes,Walking
+5443,Neeraj,8247639955,saiseshaneeraj@gmail.com,Service,Service_registration,5,Pending,ACTIVE,REG_1777581245_9185,49.00,--,--,--,"2026-05-01 07:34:05",No,None
+5449,"Pavan K N",9481748679,pavanknnagesh@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1777572060_5302,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-01 05:01:00",No,None
+5448,Chhime,8105424528,chhime.7057@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1777572039_4685,49.00,--,--,--,"2026-05-01 05:00:39",No,None
+5445,Gagana,9380851492,gaganamanjunath19956@gmail.com,Service,Service_registration,3,Failed,CREATED,REG_1777571458_6549,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-01 04:50:58",No,None
+5447,"Arka sett",8310631514,toxiccubing@gmail.com,Walking,Walking_registration,6,Pending,ACTIVE,REG_1777571293_8819,49.00,--,--,--,"2026-05-01 04:48:13",No,None
+5446,Priya,8884265110,1998priya.n@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1777569445_5255,49.00,--,--,--,"2026-05-01 04:17:26",No,None
+5446,Priya,8884265110,1998priya.n@gmail.com,Walking,Walking_registration,3,Pending,ACTIVE,REG_1777569432_4474,49.00,--,--,--,"2026-05-01 04:17:12",No,None
+5445,Gagana,9380851492,gaganamanjunath19956@gmail.com,Walking,Walking_registration,3,Failed,CREATED,REG_1777568060_5176,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-01 03:54:20",No,None
+5444,Abrar,7892013453,abrar543u@gmail.com,Walking,Walking_registration,1,Pending,ACTIVE,REG_1777566574_5805,49.00,--,--,--,"2026-05-01 03:29:34",No,None
+5442,"Anish NC",6366143030,anishnallanic@gmail.com,Walking,Walking_registration,1,Failed,CREATED,REG_1777565114_6826,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-01 03:05:14",No,None
+5440,REETHASH,9025512679,reethashp@gmail.com,Walking,Walking_registration,5,Pending,ACTIVE,REG_1777564249_9059,49.00,--,--,--,"2026-05-01 02:50:49",No,None
+5439,"Anushka Basu",9330488445,anushkabasu01@gmail.com,Walking,Walking_registration,5,Pending,ACTIVE,REG_1777563828_3955,49.00,--,--,--,"2026-05-01 02:43:48",No,None
+5438,"Adithya krishna m",8075518383,adithyakrishnam7@gmail.com,Walking,Walking_registration,2,Pending,ACTIVE,REG_1777563702_5640,49.00,--,--,--,"2026-05-01 02:41:42",No,None
+5435,"Hima Gupta",6366505276,himagupta55@gmail.com,Walking,Walking_registration,2,Failed,CREATED,REG_1777562606_6307,49.00,--,"Payment abandoned / Incomplete",--,"2026-05-01 02:23:26",No,None
+822,Nikhitha,7671857496,sahil.infasta@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1777559643_8115,49.00,--,--,--,"2026-05-01 01:34:03",No,None
+4916,Bubblu,7382623383,shanmukh.bubblu357@gmail.com,Service,Service_registration,3,Pending,ACTIVE,REG_1777559391_4942,49.00,--,--,--,"2026-05-01 01:29:51",Yes,Walking
+5168,"Pavan thokala",7989629831,pavanthokala7@gmail.com,Service,Service_registration,1,Pending,ACTIVE,REG_1777558324_7443,49.00,--,--,--,"2026-05-01 01:12:05",No,None

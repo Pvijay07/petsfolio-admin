@@ -32,6 +32,17 @@ class MetricPlanner
         $intentId = $resolution['intent_id'];
         $entities = $resolution['entities'] ?? [];
 
+        // Handle clarification requests (ambiguous or vague queries)
+        if (!empty($resolution['is_clarification'])) {
+            return [
+                'type'     => 'clarification',
+                'reason'   => $resolution['reason'] ?? 'ambiguity',
+                'options'  => $resolution['options'] ?? [],
+                'entities' => $entities,
+                'metrics'  => [],
+            ];
+        }
+
         // Handle follow-up intents (dynamic metrics from IntentResolver)
         if (!empty($resolution['followup_metrics'])) {
             return [

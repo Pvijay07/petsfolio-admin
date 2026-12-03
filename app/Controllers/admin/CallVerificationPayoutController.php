@@ -460,7 +460,7 @@ class CallVerificationPayoutController extends BaseController
         return $this->loadView('admin/call_verification_payouts', $data);
     }
 
-    
+
     /**
      * Calculate an executive's current payout cycle:
      * Supports both Registration Executives (₹15 / ₹20 rate) and Verification Executives (₹10 / ₹15 rate).
@@ -625,7 +625,7 @@ class CallVerificationPayoutController extends BaseController
             if (!empty($linkedRecords)) {
                 $linkedCalls = array_sum(array_column($linkedRecords, 'daily_count'));
                 $linkedAmt   = round(array_sum(array_column($linkedRecords, 'subtotal')), 2);
-                $finalCalls  = $linkedCalls;
+                $finalCalls  = $reqCalls;
                 $finalAmount = ($reqAmount > 0) ? $reqAmount : $linkedAmt;
                 $finalBreakdown = [];
                 foreach ($linkedRecords as $lr) {
@@ -642,23 +642,23 @@ class CallVerificationPayoutController extends BaseController
                 }
             } else {
                 $cycle = $this->calculateExecutiveCycle($execId, $reqAmount, $execType);
-                $finalCalls     = ($reqCalls > 0) ? $reqCalls : $cycle['total_pending_calls'];
+                $finalCalls     = ($reqCalls > 0) ? $reqCalls : 0;
                 $finalAmount    = ($reqAmount > 0) ? $reqAmount : $cycle['total_pending_amount'];
                 $finalBreakdown = !empty($reqBreakdown) ? $reqBreakdown : $cycle['daily_breakdown'];
             }
 
             // Ensure executive_payouts preserves the accurate requested amount, type, and breakdown
-            $this->db->table('executive_payouts')
-                ->where('id', $payoutId)
-                ->update([
-                    'executive_type'  => $execType,
-                    'unit_type'       => ($execType === 'register') ? 'paid_provider' : 'call',
-                    'total_calls'     => $finalCalls,
-                    'amount'          => $finalAmount,
-                    'total_amount'    => $finalAmount,
-                    'daily_breakdown' => json_encode($finalBreakdown),
-                    'updated_at'      => date('Y-m-d H:i:s'),
-                ]);
+            // $this->db->table('executive_payouts')
+            //     ->where('id', $payoutId)
+            //     ->update([
+            //         'executive_type'  => $execType,
+            //         'unit_type'       => ($execType === 'register') ? 'paid_provider' : 'call',
+            //         'total_calls'     => $finalCalls,
+            //         'amount'          => $finalAmount,
+            //         'total_amount'    => $finalAmount,
+            //         'daily_breakdown' => json_encode($finalBreakdown),
+            //         'updated_at'      => date('Y-m-d H:i:s'),
+            //     ]);
 
             $bank = $this->db->table('executive_bank_details')
                 ->where('executive_id', $execId)
@@ -929,7 +929,8 @@ class CallVerificationPayoutController extends BaseController
 
         try {
             \Config\Services::cache()->delete('admin_sidebar_counts');
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+        }
 
         return $response->setStatusCode(200)->setJSON([
             'status'          => true,
@@ -1353,7 +1354,8 @@ class CallVerificationPayoutController extends BaseController
 
         try {
             \Config\Services::cache()->delete('admin_sidebar_counts');
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+        }
 
         $msg = "Payout of ₹" . number_format($totalAmount, 2) . " transferred successfully via Cashfree to " . $execName . "'s bank account! UTR: " . $refNo;
 

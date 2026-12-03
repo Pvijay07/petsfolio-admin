@@ -78,15 +78,11 @@ class CampaignService
             $tokenUserMap = [];
             $logEntries = [];
 
+            $missingTokenCount = 0;
+
             foreach ($audience as $member) {
                 $token = $member->device_token ?? null;
-
-                if (empty($token) || $token === 'default_token') {
-                    continue;
-                }
-
-                $tokens[] = $token;
-                $tokenUserMap[$token] = $member;
+                $hasValidToken = (!empty($token) && $token !== 'default_token');
 
                 // Personalize message for each user
                 $personalizedTitle = $this->parser->parse($title, [
@@ -97,6 +93,27 @@ class CampaignService
                     'user_name' => $member->name ?? 'Pet Parent',
                     'app_name'  => 'Petsfolio',
                 ]);
+
+                if (!$hasValidToken) {
+                    $missingTokenCount++;
+                    $logEntries[] = [
+                        'user_id'       => $member->user_type === 'user' ? $member->id : null,
+                        'provider_id'   => $member->user_type === 'provider' ? $member->id : null,
+                        'user_type'     => $member->user_type ?? 'user',
+                        'campaign_id'   => $campaign->id,
+                        'channel'       => $campaign->channel === 'all' ? 'push' : $campaign->channel,
+                        'title'         => $personalizedTitle,
+                        'body'          => $personalizedBody,
+                        'status'        => 'failed',
+                        'error_message' => 'Missing or inactive device push token',
+                        'device_token'  => null,
+                        'created_at'    => date('Y-m-d H:i:s'),
+                    ];
+                    continue;
+                }
+
+                $tokens[] = $token;
+                $tokenUserMap[$token] = $member;
 
                 $logEntries[] = [
                     'user_id'      => $member->user_type === 'user' ? $member->id : null,
@@ -119,7 +136,7 @@ class CampaignService
 
             // Send via push (batch)
             $sentCount   = 0;
-            $failedCount = 0;
+            $failedCount = $missingTokenCount;
 
             if (!empty($tokens) && ($campaign->channel === 'push' || $campaign->channel === 'all')) {
                 $sentCount = $this->sendBatchPush(

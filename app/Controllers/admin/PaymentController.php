@@ -73,19 +73,13 @@ class PaymentController extends Controller
       if ($result['success']) {
         $this->db->transComplete();
 
-        // Send push & in-app notification to provider
-        $withdrawal = $this->db->table('wallet_withdrawals')->where('id', $withdrawalId)->get()->getRowArray();
-        if ($withdrawal) {
-          $this->payoutService->sendProviderPayoutNotification(
-            $withdrawal['user_id'],
-            $withdrawal['amount'],
-            $result['utr'] ?? ($result['transfer_id'] ?? ('PAYOUT-' . $withdrawalId))
-          );
-        }
+        // Note: CashfreePayoutService::processWithdrawalPayout sends sendProviderPayoutNotification
+        // only when Cashfree status is confirmed 'SUCCESS'. Webhook/sync also sends it upon 'SUCCESS'.
+        // Notification is deliberately not sent when transfer status is still 'PENDING' or 'in_progress'.
 
         return $this->response->setJSON([
           'status'      => 'success',
-          'message'     => 'Payout initiated successfully',
+          'message'     => ($result['status'] ?? '') === 'SUCCESS' ? 'Payout completed successfully' : 'Payout initiated successfully',
           'transfer_id' => $result['transfer_id'] ?? null,
           'utr'         => $result['utr'] ?? null
         ]);

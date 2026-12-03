@@ -219,26 +219,74 @@
     <!-- Search and Filter Card -->
     <div class="card border-0 shadow-sm mb-4 rounded-3">
       <div class="card-body p-3">
-        <div class="row g-3 align-items-center">
-          <div class="col-md-8">
+        <div class="row g-2 align-items-center">
+          <div class="col-lg-5 col-md-6">
             <div class="input-group">
               <span class="input-group-text bg-black border-end-0 text-white">
                 <i class="bi bi-search"></i>
               </span>
-              <input type="text" class="form-control border-start-0" placeholder="Search payments..."
+              <input type="text" class="form-control border-start-0" placeholder="Search payments by name, phone, txn..."
                 id="searchPayments">
             </div>
           </div>
-          <div class="col-md-2">
+          <div class="col-lg-3 col-md-6">
+            <select id="datePresetFilter" class="form-select" onchange="handleDatePresetChange(this.value)">
+              <option value="all" <?= ($date_preset ?? '') === 'all' || empty($date_preset) ? 'selected' : '' ?>>All Time</option>
+              <option value="today" <?= ($date_preset ?? '') === 'today' ? 'selected' : '' ?>>Today</option>
+              <option value="yesterday" <?= ($date_preset ?? '') === 'yesterday' ? 'selected' : '' ?>>Yesterday</option>
+              <option value="last_7_days" <?= ($date_preset ?? '') === 'last_7_days' ? 'selected' : '' ?>>Last 7 Days</option>
+              <option value="last_15_days" <?= ($date_preset ?? '') === 'last_15_days' ? 'selected' : '' ?>>Last 15 Days</option>
+              <option value="last_30_days" <?= ($date_preset ?? '') === 'last_30_days' ? 'selected' : '' ?>>Last 30 Days</option>
+              <option value="this_month" <?= ($date_preset ?? '') === 'this_month' ? 'selected' : '' ?>>This Month</option>
+              <option value="last_month" <?= ($date_preset ?? '') === 'last_month' ? 'selected' : '' ?>>Last Month</option>
+              <option value="custom" <?= (!empty($from_date) || !empty($to_date) || ($date_preset ?? '') === 'custom') ? 'selected' : '' ?>>Custom Range</option>
+            </select>
+          </div>
+          <div class="col-lg-2 col-md-6">
             <button class="btn btn-black bg-black p-2 text-white w-100" onclick="applyPaymentFilters()">
               <i class="bi bi-funnel me-1"></i>Filter
             </button>
           </div>
-          <div class="col-md-2">
-            <button class="btn btn-black bg-black p-2 text-white w-100" onclick="clearPaymentFilters()">
-              <i class="bi bi-x-circle me-1"></i>Clear
+          <div class="col-lg-2 col-md-6">
+            <button class="btn btn-light border p-2 text-muted w-100 fw-semibold" onclick="clearPaymentFilters()">
+              <i class="bi bi-x-circle me-1"></i>Reset
             </button>
           </div>
+        </div>
+
+        <!-- Custom Date Inputs (collapsible when Custom Range is selected) -->
+        <div id="customDateRow" class="row g-2 align-items-center pt-2.5 mt-2 border-top <?= (!empty($from_date) || !empty($to_date) || ($date_preset ?? '') === 'custom') ? '' : 'd-none' ?>">
+          <div class="col-auto">
+            <span class="text-muted small fw-semibold"><i class="far fa-calendar-alt me-1 text-primary"></i>Custom Date:</span>
+          </div>
+          <div class="col-auto">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-light text-muted small">From</span>
+              <input type="date" class="form-control form-control-sm" id="fromDateFilter" value="<?= esc($from_date ?? '') ?>">
+            </div>
+          </div>
+          <div class="col-auto">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-light text-muted small">To</span>
+              <input type="date" class="form-control form-control-sm" id="toDateFilter" value="<?= esc($to_date ?? '') ?>">
+            </div>
+          </div>
+          <div class="col-auto">
+            <button type="button" class="btn btn-sm btn-outline-primary fw-semibold px-3" onclick="applyPaymentFilters()">Filter Date</button>
+          </div>
+        </div>
+
+        <!-- Quick Date Preset Pills -->
+        <div class="d-flex flex-wrap align-items-center gap-1.5 pt-2.5 mt-2 border-top" style="border-color: #f1f5f9 !important;">
+          <span class="text-muted small fw-semibold me-2"><i class="fas fa-clock text-primary me-1"></i>Quick Date:</span>
+          <button type="button" class="btn btn-sm <?= empty($date_preset) || $date_preset === 'all' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('all')">All Time</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'today' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('today')">Today</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'yesterday' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('yesterday')">Yesterday</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_7_days' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_7_days')">Last 7 Days</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_15_days' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_15_days')">Last 15 Days</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_30_days' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_30_days')">Last 30 Days</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'this_month' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('this_month')">This Month</button>
+          <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_month' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_month')">Last Month</button>
         </div>
       </div>
     </div>
@@ -1419,6 +1467,50 @@
 
     // Filter functions
     window.applyPaymentFilters = function() {
+      const datePresetSelect = document.getElementById('datePresetFilter');
+      const fromDateInput = document.getElementById('fromDateFilter');
+      const toDateInput = document.getElementById('toDateFilter');
+
+      const datePresetVal = datePresetSelect ? datePresetSelect.value : '';
+      const fromDateVal = fromDateInput ? fromDateInput.value.trim() : '';
+      const toDateVal = toDateInput ? toDateInput.value.trim() : '';
+
+      let url = new URL(window.location.href);
+      let dateChanged = false;
+
+      if (datePresetVal && datePresetVal !== 'all') {
+        if (url.searchParams.get('date_preset') !== datePresetVal) dateChanged = true;
+        url.searchParams.set('date_preset', datePresetVal);
+      } else {
+        if (url.searchParams.has('date_preset')) dateChanged = true;
+        url.searchParams.delete('date_preset');
+      }
+
+      if (datePresetVal === 'custom' || (!datePresetVal && (fromDateVal || toDateVal))) {
+        if (fromDateVal) {
+          if (url.searchParams.get('from_date') !== fromDateVal) dateChanged = true;
+          url.searchParams.set('from_date', fromDateVal);
+        } else {
+          url.searchParams.delete('from_date');
+        }
+        if (toDateVal) {
+          if (url.searchParams.get('to_date') !== toDateVal) dateChanged = true;
+          url.searchParams.set('to_date', toDateVal);
+        } else {
+          url.searchParams.delete('to_date');
+        }
+        url.searchParams.set('date_preset', 'custom');
+      } else {
+        if (url.searchParams.has('from_date') || url.searchParams.has('to_date')) dateChanged = true;
+        url.searchParams.delete('from_date');
+        url.searchParams.delete('to_date');
+      }
+
+      if (dateChanged) {
+        window.location.href = url.toString();
+        return;
+      }
+
       const searchTerm = $('#searchPayments').val().toLowerCase();
       const activeTab = $('.nav-tabs .nav-link.active').attr('id');
 
@@ -1435,12 +1527,46 @@
 
     window.clearPaymentFilters = function() {
       $('#searchPayments').val('');
+      let url = new URL(window.location.href);
+      if (url.searchParams.has('date_preset') || url.searchParams.has('from_date') || url.searchParams.has('to_date')) {
+        url.searchParams.delete('date_preset');
+        url.searchParams.delete('from_date');
+        url.searchParams.delete('to_date');
+        window.location.href = url.toString();
+        return;
+      }
 
       // Clear search in all tables
       requestsTable.search('').draw();
       progressTable.search('').draw();
       completedTable.search('').draw();
       rejectedTable.search('').draw();
+    };
+
+    window.handleDatePresetChange = function(val) {
+      const customRow = document.getElementById('customDateRow');
+      if (val === 'custom') {
+        if (customRow) customRow.classList.remove('d-none');
+      } else {
+        if (customRow) customRow.classList.add('d-none');
+        applyPaymentFilters();
+      }
+    };
+
+    window.setQuickDate = function(preset) {
+      const presetSelect = document.getElementById('datePresetFilter');
+      if (presetSelect) presetSelect.value = preset;
+      let url = new URL(window.location.href);
+      if (preset === 'all') {
+        url.searchParams.delete('date_preset');
+        url.searchParams.delete('from_date');
+        url.searchParams.delete('to_date');
+      } else {
+        url.searchParams.set('date_preset', preset);
+        url.searchParams.delete('from_date');
+        url.searchParams.delete('to_date');
+      }
+      window.location.href = url.toString();
     };
   });
 

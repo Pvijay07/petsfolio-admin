@@ -546,17 +546,20 @@ if (!empty($bookings)) {
       </div>
     </div>
 
-    <!-- Modern Search and Filter Toolbar -->
+    <!-- Modern Search and Filter Toolbar with Date Presets -->
     <div class="nl-filter-card">
-      <div class="row g-3 align-items-center">
-        <div class="col-lg-6 col-md-5">
+      <div class="row g-2 align-items-center">
+        <!-- Search Input -->
+        <div class="col-xl-3 col-lg-3 col-md-6">
           <div class="nl-search-wrap">
             <i class="bi bi-search search-icon"></i>
             <input type="text" class="nl-search-input" id="searchBookings"
-              placeholder="Search bookings by customer, phone, location, pet...">
+              placeholder="Search by customer, phone, location, pet...">
           </div>
         </div>
-        <div class="col-lg-3 col-md-4">
+
+        <!-- Service Filter -->
+        <div class="col-xl-2 col-lg-2 col-md-6">
           <select class="nl-select w-100" id="serviceFilter">
             <option value="all">All Services</option>
             <option value="walking">Dog Walking</option>
@@ -566,19 +569,82 @@ if (!empty($bookings)) {
             <option value="boarding">Pet Boarding</option>
           </select>
         </div>
-        <div class="col-lg-3 col-md-3">
+
+        <!-- Date Preset Filter -->
+        <div class="col-xl-2 col-lg-2 col-md-4">
+          <select class="nl-select w-100" id="datePresetFilter" onchange="handleDatePresetChange(this.value)">
+            <option value="all" selected>All Time</option>
+            <option value="today">Today</option>
+            <option value="yesterday">Yesterday</option>
+            <option value="last_7_days">Last 7 Days</option>
+            <option value="last_15_days">Last 15 Days</option>
+            <option value="last_30_days">Last 30 Days</option>
+            <option value="this_month">This Month</option>
+            <option value="last_month">Last Month</option>
+            <option value="custom">Custom Range</option>
+          </select>
+        </div>
+
+        <!-- Date Type Filter -->
+        <div class="col-xl-2 col-lg-2 col-md-4">
+          <select class="nl-select w-100" id="dateTypeFilter" onchange="if(window.bookingPagination) window.bookingPagination.applyCombinedFilters()">
+            <option value="created_at" selected>Created Date</option>
+            <option value="service_start_date">Service Date</option>
+            <option value="booking_date">Booking Date</option>
+          </select>
+        </div>
+
+        <!-- Entries & Clear -->
+        <div class="col-xl-3 col-lg-3 col-md-4">
           <div class="d-flex align-items-center justify-content-md-end gap-2">
             <label class="text-muted small mb-0 fw-semibold">Show</label>
-            <select class="nl-select" style="width: 80px;" id="entriesPerPage">
+            <select class="nl-select" style="width: 75px;" id="entriesPerPage">
               <option value="10">10</option>
-              <option value="25">25</option>
+              <option value="25" selected>25</option>
               <option value="50">50</option>
               <option value="100">100</option>
               <option value="all">All</option>
             </select>
-            <label class="text-muted small mb-0 fw-semibold">entries</label>
+            <button type="button" class="btn btn-light border px-2.5 py-1.5 rounded-3 fw-bold small text-muted" onclick="resetBookingFilters()" title="Reset Filters">
+              <i class="fas fa-undo"></i>
+            </button>
           </div>
         </div>
+      </div>
+
+      <!-- Custom Date Inputs (collapsible when Custom Range is selected) -->
+      <div id="customDateRow" class="row g-2 align-items-center pt-2.5 mt-2 border-top d-none">
+        <div class="col-auto">
+          <span class="text-muted small fw-semibold"><i class="far fa-calendar-alt me-1 text-primary"></i>Custom Date:</span>
+        </div>
+        <div class="col-auto">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-light text-muted small">From</span>
+            <input type="date" class="form-control form-control-sm" id="fromDateFilter">
+          </div>
+        </div>
+        <div class="col-auto">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-light text-muted small">To</span>
+            <input type="date" class="form-control form-control-sm" id="toDateFilter">
+          </div>
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-sm btn-outline-primary fw-semibold px-3" onclick="if(window.bookingPagination) window.bookingPagination.applyCombinedFilters()">Filter Date</button>
+        </div>
+      </div>
+
+      <!-- Quick Date Preset Pills -->
+      <div class="d-flex flex-wrap align-items-center gap-1.5 pt-2.5 mt-2 border-top" style="border-color: #f1f5f9 !important;">
+        <span class="text-muted small fw-semibold me-2"><i class="fas fa-clock text-primary me-1"></i>Quick Date:</span>
+        <button type="button" class="btn btn-sm btn-primary rounded-pill py-0.5 px-2.5 tiny nl-quick-pill" data-preset="all" onclick="setQuickDate('all')">All Time</button>
+        <button type="button" class="btn btn-sm btn-light border rounded-pill py-0.5 px-2.5 tiny nl-quick-pill" data-preset="today" onclick="setQuickDate('today')">Today</button>
+        <button type="button" class="btn btn-sm btn-light border rounded-pill py-0.5 px-2.5 tiny nl-quick-pill" data-preset="yesterday" onclick="setQuickDate('yesterday')">Yesterday</button>
+        <button type="button" class="btn btn-sm btn-light border rounded-pill py-0.5 px-2.5 tiny nl-quick-pill" data-preset="last_7_days" onclick="setQuickDate('last_7_days')">Last 7 Days</button>
+        <button type="button" class="btn btn-sm btn-light border rounded-pill py-0.5 px-2.5 tiny nl-quick-pill" data-preset="last_15_days" onclick="setQuickDate('last_15_days')">Last 15 Days</button>
+        <button type="button" class="btn btn-sm btn-light border rounded-pill py-0.5 px-2.5 tiny nl-quick-pill" data-preset="last_30_days" onclick="setQuickDate('last_30_days')">Last 30 Days</button>
+        <button type="button" class="btn btn-sm btn-light border rounded-pill py-0.5 px-2.5 tiny nl-quick-pill" data-preset="this_month" onclick="setQuickDate('this_month')">This Month</button>
+        <button type="button" class="btn btn-sm btn-light border rounded-pill py-0.5 px-2.5 tiny nl-quick-pill" data-preset="last_month" onclick="setQuickDate('last_month')">Last Month</button>
       </div>
     </div>
 
@@ -624,8 +690,18 @@ if (!empty($bookings)) {
                 $daysLeft = (int) $interval->format('%r%a');
 
                 $urgencyClass = $daysLeft <= 0 ? ($daysLeft == 0 ? 'today' : 'expired') : 'upcoming';
+
+                $isReposted = !empty($booking->repost) && (int)$booking->repost === 1;
+                $createdDateYmd = '';
+                $rawCreated = ($isReposted && !empty($booking->updated_at) && $booking->updated_at !== '0000-00-00 00:00:00')
+                    ? $booking->updated_at
+                    : (!empty($booking->created_at) && $booking->created_at !== '0000-00-00 00:00:00' ? $booking->created_at : (!empty($booking->updated_at) ? $booking->updated_at : null));
+                if (!empty($rawCreated)) {
+                    $createdDateYmd = date('Y-m-d', strtotime($rawCreated));
+                }
+                $serviceDateYmd = !empty($booking->service_start_date) && $booking->service_start_date !== '0000-00-00' ? substr($booking->service_start_date, 0, 10) : '';
               ?>
-                <tr class="booking-row" data-status="<?= $status ?>" data-service="<?= $serviceClass ?>">
+                <tr class="booking-row" data-status="<?= $status ?>" data-service="<?= $serviceClass ?>" data-created-date="<?= $createdDateYmd ?>" data-service-date="<?= $serviceDateYmd ?>">
                   <!-- S.No. -->
                   <td class="text-center align-middle">
                     <span class="fw-bold" style="color: #64748b; font-size: 13px;"><?= sprintf('%02d', $i) ?></span>
@@ -714,16 +790,17 @@ if (!empty($bookings)) {
                   <!-- Created Date Column -->
                   <td class="align-middle text-center">
                     <?php
-                    $createdDateVal = (!empty($booking->created_at) && $booking->created_at !== '0000-00-00 00:00:00')
-                        ? $booking->created_at
-                        : (!empty($booking->updated_at) ? $booking->updated_at : null);
-                    $isAlreadyIst = isset($booking->created_at_utc);
+                    $isReposted = !empty($booking->repost) && (int)$booking->repost === 1;
+                    $createdDateVal = ($isReposted && !empty($booking->updated_at) && $booking->updated_at !== '0000-00-00 00:00:00')
+                        ? $booking->updated_at
+                        : ((!empty($booking->created_at) && $booking->created_at !== '0000-00-00 00:00:00') ? $booking->created_at : (!empty($booking->updated_at) ? $booking->updated_at : null));
+                    $isAlreadyIst = isset($booking->created_at_utc) && !$isReposted;
                     $displayDate = $isAlreadyIst
                         ? (!empty($createdDateVal) ? date('M d, Y', strtotime($createdDateVal)) : '--')
-                        : utcToIst($createdDateVal, 'M d, Y');
+                        : (!empty($createdDateVal) ? date('M d, Y', strtotime($createdDateVal)) : '--');
                     $displayTime = $isAlreadyIst
                         ? (!empty($createdDateVal) ? date('h:i A', strtotime($createdDateVal)) : '')
-                        : utcToIst($createdDateVal, 'h:i A');
+                        : (!empty($createdDateVal) ? date('h:i A', strtotime($createdDateVal)) : '');
                     ?>
                     <div class="fw-medium text-dark" style="font-size: 12.5px;">
                       <?= $displayDate ?>
@@ -731,6 +808,11 @@ if (!empty($bookings)) {
                     <div class="text-muted" style="font-size: 11px;">
                       <?= $displayTime ?>
                     </div>
+                    <?php if ($isReposted): ?>
+                      <span class="badge bg-warning text-dark border border-warning rounded-pill px-2 py-0.5 mt-1" style="font-size: 10px; font-weight: 600;">
+                        <i class="bi bi-arrow-repeat me-0.5"></i>Reposted
+                      </span>
+                    <?php endif; ?>
                   </td>
 
                   <!-- No of Quotes Column -->
@@ -1352,11 +1434,20 @@ if (!empty($bookings)) {
 
         const startDate = formatDate(booking.service_start_date);
         let endDate = formatDate(booking.service_end_date);
-        if (Number(booking.service_id) === 6 && booking.service_start_date && booking.days) {
+
+        const sNameLower = (booking.service_name || '').toLowerCase();
+        const sTypeLower = (booking.service_type || '').toLowerCase();
+        const isSitting = Number(booking.service_id) === 6 || 
+                          sNameLower.includes('sit') || 
+                          sTypeLower.includes('sit') || 
+                          sNameLower.includes('board') || 
+                          sTypeLower.includes('board');
+
+        const sittingDays = parseInt(booking.days || booking.total_days || 1);
+        if (isSitting && booking.service_start_date && booking.service_start_date !== '0000-00-00' && (endDate === '--' || !booking.service_end_date || booking.service_end_date === '0000-00-00')) {
             const start = new Date(booking.service_start_date);
-            const days = parseInt(booking.days);
-            if (!isNaN(days)) {
-                start.setDate(start.getDate() + days);
+            if (!isNaN(start.getTime()) && !isNaN(sittingDays)) {
+                start.setDate(start.getDate() + (sittingDays > 1 ? (sittingDays - 1) : 0));
                 const year = start.getFullYear();
                 const month = String(start.getMonth() + 1).padStart(2, '0');
                 const day = String(start.getDate()).padStart(2, '0');
@@ -1386,12 +1477,17 @@ if (!empty($bookings)) {
                 }
             }
         }
-        if (!modalTotalDays && booking.days && !isNaN(parseInt(booking.days)) && parseInt(booking.days) > 0) {
-            modalTotalDays = parseInt(booking.days);
+        if (!modalTotalDays && (booking.days || booking.total_days)) {
+            const parsedDays = parseInt(booking.days || booking.total_days);
+            if (!isNaN(parsedDays) && parsedDays > 0) {
+                modalTotalDays = parsedDays;
+            }
+        }
+        if (!modalTotalDays && isSitting) {
+            modalTotalDays = !isNaN(sittingDays) && sittingDays > 0 ? sittingDays : 1;
         }
 
         // Service Theme & Icon Configuration
-        const sNameLower = (booking.service_name || '').toLowerCase();
         let svcConfig = {
             name: booking.service_name || 'Pet Service',
             icon: 'bi-star-fill',
@@ -1620,10 +1716,14 @@ if (!empty($bookings)) {
                 let pkgPrice = pkg.package_price || pkg.price || '0';
                 let pkgHtml = `
                     <div class="p-3 rounded-3 bg-light border mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span class="text-dark fw-bold d-flex align-items-center gap-2">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <span class="text-dark fw-bold d-flex align-items-center flex-wrap gap-2">
                                 <i class="bi bi-star-fill text-warning"></i>
                                 ${pkg.package_name || 'Standard Package'}
+                                ${(isSitting && (pkg.duration_days || booking.duration_days)) ? `
+                                <span class="badge bg-info bg-opacity-15 text-info border border-info border-opacity-25 rounded-pill tiny fw-bold px-2 py-0.5">
+                                    <i class="bi bi-hourglass-split me-1"></i>${pkg.duration_days || booking.duration_days} Hours
+                                </span>` : ''}
                             </span>
                             <span class="fw-bold text-primary fs-6">₹${formatPrice(pkgPrice)}</span>
                         </div>
@@ -1651,11 +1751,11 @@ if (!empty($bookings)) {
             extrasHtml += `
                 <div class="p-3 rounded-3 bg-light border mb-3">
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                        <span class="text-dark fw-bold d-flex align-items-center gap-2">
+                        <span class="text-dark fw-bold d-flex align-items-center flex-wrap gap-2">
                             <i class="bi bi-star-fill text-warning"></i>
                             ${booking.package_name}
-                            ${(booking.duration_days && (sNameLower.includes('sit') || sNameLower.includes('board') || sTypeLower.includes('sit'))) ? `
-                            <span class="badge bg-info bg-opacity-10 text-white border border-info border-opacity-25 rounded-pill tiny fw-bold px-2 py-0.5">
+                            ${(isSitting && booking.duration_days) ? `
+                            <span class="badge bg-info bg-opacity-15 text-info border border-info border-opacity-25 rounded-pill tiny fw-bold px-2 py-0.5">
                                 <i class="bi bi-hourglass-split me-1"></i>${booking.duration_days} Hours
                             </span>` : ''}
                         </span>
@@ -1927,15 +2027,15 @@ if (!empty($bookings)) {
                                         <!-- Date Range Pill Boxes -->
                                         <div class="row g-2 mb-3">
                                             <div class="col-6">
-                                                <div class="p-2.5 rounded-3 text-center bg-primary bg-opacity-10 border border-primary border-opacity-25">
-                                                    <span class="schedule-date-label text-white">START DATE</span>
-                                                    <div class="schedule-date-value text-white">${startDate}</div>
+                                                <div class="p-2.5 rounded-3 text-center" style="background: #3b5bfd !important; border: 1px solid #2563eb !important; box-shadow: 0 2px 6px rgba(59, 91, 253, 0.25);">
+                                                    <span class="schedule-date-label fw-bold" style="color: rgba(255, 255, 255, 0.9) !important; font-size: 0.65rem; letter-spacing: 0.05em; display: block; margin-bottom: 2px;">START DATE</span>
+                                                    <div class="schedule-date-value fw-bold" style="color: #ffffff !important; font-size: 0.88rem; line-height: 1.2;">${startDate || '--'}</div>
                                                 </div>
                                             </div>
                                             <div class="col-6">
-                                                <div class="p-2.5 rounded-3 text-center bg-light border">
-                                                    <span class="schedule-date-label text-muted">END DATE</span>
-                                                    <div class="schedule-date-value text-white">${endDate || '--'}</div>
+                                                <div class="p-2.5 rounded-3 text-center" style="background: #f1f5f9 !important; border: 1px solid #cbd5e1 !important;">
+                                                    <span class="schedule-date-label fw-bold" style="color: #475569 !important; font-size: 0.65rem; letter-spacing: 0.05em; display: block; margin-bottom: 2px;">END DATE</span>
+                                                    <div class="schedule-date-value fw-bold" style="color: #0f172a !important; font-size: 0.88rem; line-height: 1.2;">${endDate || '--'}</div>
                                                 </div>
                                             </div>
                                         </div>
@@ -1946,7 +2046,7 @@ if (!empty($bookings)) {
                                                 <span class="spec-label"><i class="bi bi-clock me-2 text-secondary"></i>Preferred Time</span>
                                                 <span class="spec-val fw-bold text-primary">${booking.preferable_time || '--'}</span>
                                             </div>
-                                            ${(booking.duration_days && (sNameLower.includes('sit') || sNameLower.includes('board') || sTypeLower.includes('sit'))) ? `
+                                            ${(isSitting && booking.duration_days) ? `
                                             <div class="spec-row">
                                                 <span class="spec-label"><i class="bi bi-hourglass-split me-2 text-secondary"></i>Duration</span>
                                                 <span class="spec-val fw-bold text-dark">${booking.duration_days} Hours</span>
@@ -1954,7 +2054,7 @@ if (!empty($bookings)) {
                                             ${modalTotalDays ? `
                                             <div class="spec-row">
                                                 <span class="spec-label"><i class="bi bi-calendar-range me-2 text-secondary"></i>Total Days</span>
-                                                <span class="spec-val fw-bold text-dark">${modalTotalDays} Days</span>
+                                                <span class="spec-val fw-bold text-dark">${modalTotalDays} Day${modalTotalDays > 1 ? 's' : ''}</span>
                                             </div>` : ''}
                                             ${booking.service_frequency ? `
                                             <div class="spec-row">
@@ -2457,12 +2557,14 @@ if (!empty($bookings)) {
             }
 
             const price = formatPriceNumber(booking.total_price || booking.final_payable || '0');
-            const paymentDays = days || (booking.days ? parseInt(booking.days) : 10);
+            const paymentDays = days || (booking.days ? parseInt(booking.days) : (booking.total_days ? parseInt(booking.total_days) : 1));
 
             output = `Pet breeds : ${breedsText}\n` +
                      `Service name : Pet sitting \n` +
                      `No of Dogs :${petCount}\n` +
                      `Booking date : ${dateRangeText}\n` +
+                     `Total Days : ${paymentDays} days\n` +
+                     (booking.duration_days ? `Duration : ${booking.duration_days} Hours\n` : '') +
                      `Service frequency : ${sittingFrequency}\n` +
                      packageAddonsLine +
                      `Preferred Time : ${prefTime}\n` +
@@ -3199,16 +3301,84 @@ if (!empty($bookings)) {
             return `<button class="nl-page-btn ${activeClass} page-btn" data-page="${pageNum}">${pageNum}</button>`;
         }
 
+        getDateRange(preset) {
+            const today = new Date();
+            const formatDate = (d) => {
+                const year = d.getFullYear();
+                const month = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            };
+            const todayStr = formatDate(today);
+
+            switch (preset) {
+                case 'today':
+                    return { from: todayStr, to: todayStr };
+                case 'yesterday': {
+                    const y = new Date(today);
+                    y.setDate(y.getDate() - 1);
+                    const yStr = formatDate(y);
+                    return { from: yStr, to: yStr };
+                }
+                case 'last_7_days': {
+                    const d = new Date(today);
+                    d.setDate(d.getDate() - 7);
+                    return { from: formatDate(d), to: todayStr };
+                }
+                case 'last_15_days': {
+                    const d = new Date(today);
+                    d.setDate(d.getDate() - 15);
+                    return { from: formatDate(d), to: todayStr };
+                }
+                case 'last_30_days': {
+                    const d = new Date(today);
+                    d.setDate(d.getDate() - 30);
+                    return { from: formatDate(d), to: todayStr };
+                }
+                case 'this_month': {
+                    const d = new Date(today.getFullYear(), today.getMonth(), 1);
+                    return { from: formatDate(d), to: todayStr };
+                }
+                case 'last_month': {
+                    const firstDay = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+                    const lastDay = new Date(today.getFullYear(), today.getMonth(), 0);
+                    return { from: formatDate(firstDay), to: formatDate(lastDay) };
+                }
+                case 'custom': {
+                    const from = document.getElementById('fromDateFilter')?.value || '';
+                    const to = document.getElementById('toDateFilter')?.value || '';
+                    return { from, to };
+                }
+                default:
+                    return { from: '', to: '' };
+            }
+        }
+
         applyCombinedFilters() {
             const query = (document.getElementById('searchBookings')?.value || '').toLowerCase().trim();
             const service = (document.getElementById('serviceFilter')?.value || 'all').toLowerCase().trim();
+            const preset = document.getElementById('datePresetFilter')?.value || 'all';
+            const dateType = document.getElementById('dateTypeFilter')?.value || 'created_at';
+            const dateRange = this.getDateRange(preset);
 
             this.filteredRows = this.allRows.filter(row => {
                 const text = row.textContent.toLowerCase();
                 const matchesQuery = !query || text.includes(query);
                 const rowService = (row.dataset.service || '').toLowerCase();
                 const matchesService = service === 'all' || rowService === service || rowService.includes(service);
-                return matchesQuery && matchesService;
+
+                let matchesDate = true;
+                if (dateRange.from || dateRange.to) {
+                    const rowDate = (dateType === 'service_start_date' ? row.dataset.serviceDate : row.dataset.createdDate) || '';
+                    if (rowDate) {
+                        if (dateRange.from && rowDate < dateRange.from) matchesDate = false;
+                        if (dateRange.to && rowDate > dateRange.to) matchesDate = false;
+                    } else {
+                        matchesDate = false;
+                    }
+                }
+
+                return matchesQuery && matchesService && matchesDate;
             });
             this.currentPage = 1;
             this.updateDisplay();
@@ -3366,6 +3536,49 @@ if (!empty($bookings)) {
             closeProvidersModal();
         }
     });
+
+    function handleDatePresetChange(val) {
+        const customRow = document.getElementById('customDateRow');
+        if (val === 'custom') {
+            if (customRow) customRow.classList.remove('d-none');
+        } else {
+            if (customRow) customRow.classList.add('d-none');
+        }
+        document.querySelectorAll('.nl-quick-pill').forEach(btn => {
+            if (btn.dataset.preset === val) {
+                btn.classList.add('btn-primary');
+                btn.classList.remove('btn-light', 'border');
+            } else {
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-light', 'border');
+            }
+        });
+        if (window.paginationManager) {
+            window.paginationManager.applyCombinedFilters();
+        }
+    }
+
+    function setQuickDate(preset) {
+        const presetSelect = document.getElementById('datePresetFilter');
+        if (presetSelect) presetSelect.value = preset;
+        handleDatePresetChange(preset);
+    }
+
+    function resetBookingFilters() {
+        const searchInput = document.getElementById('searchBookings');
+        if (searchInput) searchInput.value = '';
+        const serviceFilter = document.getElementById('serviceFilter');
+        if (serviceFilter) serviceFilter.value = 'all';
+        const presetSelect = document.getElementById('datePresetFilter');
+        if (presetSelect) presetSelect.value = 'all';
+        const dateTypeSelect = document.getElementById('dateTypeFilter');
+        if (dateTypeSelect) dateTypeSelect.value = 'created_at';
+        const fromDate = document.getElementById('fromDateFilter');
+        if (fromDate) fromDate.value = '';
+        const toDate = document.getElementById('toDateFilter');
+        if (toDate) toDate.value = '';
+        handleDatePresetChange('all');
+    }
 
     document.addEventListener('DOMContentLoaded', function () {
         // Initialize pagination manager

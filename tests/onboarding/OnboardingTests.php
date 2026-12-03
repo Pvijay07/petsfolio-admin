@@ -123,7 +123,7 @@ class OnboardingTests
                 'style' => 'operational',
                 'persona' => 'operations',
                 'question' => 'How many new service providers registered this month?',
-                'expected_intent' => ['provider.headcount', 'provider.stats'],
+                'expected_intent' => ['provider.headcount', 'provider.stats', 'provider.registrations'],
                 'expected_entities' => ['date_range' => 'this_month'],
                 'expected_metric' => 'provider_stats',
                 'ground_truth' => function($mysqli) {

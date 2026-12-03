@@ -66,7 +66,7 @@ class ResultValidator
                         'base_value'       => $cancelledCount,
                         'breakdown_sum'    => $reasonSum,
                         'discrepancy_note' => $warnMsg,
-                        'caveat'           => "153 unique bookings were cancelled, while {$reasonSum} status log entries (including '{$highestSingleReasonName}') were recorded across status transition events."
+                        'caveat'           => "{$cancelledCount} unique bookings were cancelled, while {$reasonSum} status log entries (including '{$highestSingleReasonName}') were recorded across status transition events."
                     ];
 
                     // Inject safe reconciled figures into result so synthesizer never blindly hallucinates
@@ -144,12 +144,13 @@ class ResultValidator
         }
 
         // ── 5. FUNNEL STEP MONOTONICITY ──
-        if ($metric === 'funnel_analysis' && isset($result['funnel_steps']) && is_array($result['funnel_steps'])) {
+        $funnelArray = $result['funnel_stages'] ?? $result['funnel_steps'] ?? null;
+        if ($metric === 'funnel_analysis' && is_array($funnelArray)) {
             $prevCount = null;
-            foreach ($result['funnel_steps'] as $step) {
+            foreach ($funnelArray as $step) {
                 $currCount = (int)($step['count'] ?? 0);
                 if ($prevCount !== null && $currCount > $prevCount) {
-                    $stepName = $step['step_name'] ?? 'Step';
+                    $stepName = $step['stage_name'] ?? $step['step_name'] ?? 'Step';
                     $warnings[] = "Funnel Monotonicity Warning: Step '{$stepName}' count ({$currCount}) exceeds previous step ({$prevCount}).";
                 }
                 $prevCount = $currCount;

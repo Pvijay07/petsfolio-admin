@@ -71,6 +71,12 @@ class EntityExtractor
             $entities['date_ranges'] = $drs;
         }
 
+        // 4b. Date Type (created_at vs service_start_date)
+        $dateType = self::detectDateType($normalized);
+        if ($dateType !== null) {
+            $entities['date_type'] = $dateType;
+        }
+
         // 5. Provider status
         $status = self::detectProviderStatus($normalized);
         if ($status !== null) {
@@ -116,7 +122,10 @@ class EntityExtractor
         if (preg_match('/\b(?:boarding|board|boarders?)\b/i', $text)) $matches[] = 'boarding';
 
         if (count($matches) > 1) {
-            return 'all';
+            if (count($matches) >= 4) {
+                return 'all';
+            }
+            return implode(',', array_unique($matches));
         }
         return $matches[0] ?? null;
     }
@@ -141,8 +150,24 @@ class EntityExtractor
      */
     public static function detectDateRange(string $text): ?string
     {
-        // Specific named month (e.g., "january", "jan 2026")
-        if (preg_match('/\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\b(?:[_\s]+month)?[_\s]*(\d{4})?/i', $text, $m)) {
+        // 0a. Check for URL query params e.g. from_date=YYYY-MM-DD&to_date=YYYY-MM-DD or date_preset=X
+        if (preg_match('/from_date=(\d{4}-\d{2}-\d{2})&to_date=(\d{4}-\d{2}-\d{2})/i', $text, $urlM)) {
+            return "custom:{$urlM[1]}:{$urlM[2]}";
+        }
+        if (preg_match('/date_preset=([a-z0-9_]+)/i', $text, $pM) && $pM[1] !== 'custom') {
+            return $pM[1];
+        }
+
+        // 0. Check custom ranges first (e.g. "sep 25 till date", "june, july, august", "sep 25 to oct 27")
+        $custom = \App\Libraries\AIAnalyst\DateRangeHelper::resolveCustomRange($text);
+        if ($custom !== null) {
+            $sDate = substr($custom[0], 0, 10);
+            $eDate = substr($custom[1], 0, 10);
+            return "custom:{$sDate}:{$eDate}";
+        }
+
+        // Specific named single month (e.g., "january", "jan 2026")
+        if (preg_match('/^(?:for\s+|in\s+)?(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\b(?:[_\s]+month)?[_\s]*(\d{4})?/i', $text, $m)) {
             $mName = $m[1];
             $year  = !empty($m[2]) ? $m[2] : date('Y');
             return "{$mName}_{$year}";
@@ -154,8 +179,11 @@ class EntityExtractor
         }
 
         // Relative ranges
+        if (preg_match('/\b(?:last|past)\s*(\d+)\s*days?\b/i', $text, $mDays)) return "{$mDays[1]}_days";
         if (preg_match('/\b(?:last\s*30\s*days|30\s*days|past\s*month|last\s*1\s*month|past\s*1\s*month)\b/i', $text)) return '30_days';
+        if (preg_match('/\b(?:last\s*15\s*days|15\s*days|past\s*15\s*days)\b/i', $text))                               return '15_days';
         if (preg_match('/\b(?:last\s*7\s*days|7\s*days|past\s*7\s*days|last\s*week|past\s*week)\b/i', $text))          return '7_days';
+        if (preg_match('/\b(\d+)\s*days?\b/i', $text, $mDays))                                                         return "{$mDays[1]}_days";
         if (preg_match('/\b(?:today|today\'s)\b/i', $text))                                                             return 'today';
         if (preg_match('/\byesterday\b/i', $text))                                                                      return 'yesterday';
         if (preg_match('/\bthis\s*week\b/i', $text))                                                                    return 'this_week';
@@ -188,8 +216,14 @@ class EntityExtractor
         if (preg_match('/\b(?:last\s*(?:1\s*)?month|previous\s*month)\b/i', $text)) {
             $ranges[] = 'last_month';
         }
+        if (preg_match('/\b(?:last|past)\s*(\d+)\s*days?\b/i', $text, $mDays)) {
+            $ranges[] = "{$mDays[1]}_days";
+        }
         if (preg_match('/\b(?:last\s*30\s*days|30\s*days|past\s*month|last\s*1\s*month|past\s*1\s*month)\b/i', $text)) {
             $ranges[] = '30_days';
+        }
+        if (preg_match('/\b(?:last\s*15\s*days|15\s*days|past\s*15\s*days)\b/i', $text)) {
+            $ranges[] = '15_days';
         }
         if (preg_match('/\b(?:last\s*7\s*days|7\s*days|past\s*7\s*days|last\s*week|past\s*week)\b/i', $text)) {
             $ranges[] = '7_days';
@@ -207,10 +241,28 @@ class EntityExtractor
     }
 
     /**
+     * Detect date type: created_at vs service_start_date.
+     */
+    public static function detectDateType(string $text): ?string
+    {
+        if (preg_match('/\b(?:created\s*date|booked\s*(?:date|on)?|booking\s*created|when\s*booked|registered\s*date|creation\s*date)\b/i', $text)) {
+            return 'created_at';
+        }
+        if (preg_match('/\b(?:service\s*(?:start\s*)?date|walk\s*date|session\s*date|scheduled\s*date)\b/i', $text)) {
+            return 'service_start_date';
+        }
+        return null;
+    }
+
+    /**
      * Detect provider status from normalized text.
      */
     public static function detectProviderStatus(string $text): ?string
     {
+        if (preg_match('/\b(?:fee\s*pending|pending\s*registration|unpaid\s*registration|just\s*registered)\b/i', $text)) return 'pending_registration';
+        if (preg_match('/\b(?:waiting\s*for\s*call\s*(?:>|more\s*than\s*)?24\s*h(?:ou)?rs?|overdue\s*call)\b/i', $text)) return 'waiting_for_call_overdue';
+        if (preg_match('/\b(?:waiting\s*for\s*call|pending\s*verification|call\s*pending)\b/i', $text)) return 'pending_verification';
+        if (preg_match('/\b(?:manager\s*approval|pending\s*approval|awaiting\s*approval)\b/i', $text)) return 'manager_approval';
         if (preg_match('/\b(?:non\s*verified|unverified|old\s*sp|old\s*non\s*verified)\b/i', $text)) return 'non_verified';
         if (preg_match('/\b(?:verified|fully\s*verified|active\s*verified)\b/i', $text))              return 'verified';
         if (preg_match('/\b(?:active|approved)\b/i', $text))                                          return 'active';
@@ -224,13 +276,41 @@ class EntityExtractor
      */
     public static function detectBookingStatus(string $text): ?string
     {
-        if (preg_match('/\b(?:new|unassigned|pending|open)\b/i', $text))            return 'new';
-        if (preg_match('/\b(?:on[-_\s]*hold|onhold|paused)\b/i', $text))                    return 'onhold';
-        if (preg_match('/\b(?:halted|halt)\b/i', $text))                                    return 'halted';
-        if (preg_match('/\b(?:deleted|removed|trash)\b/i', $text))                           return 'deleted';
-        if (preg_match('/\b(?:completed|finished|delivered)\b/i', $text))                    return 'completed';
-        if (preg_match('/\b(?:cancelled|canceled|cancellation|cancellations)\b/i', $text))   return 'cancelled';
-        if (preg_match('/\b(?:active|ongoing|confirmed|accepted|in\s*progress)\b/i', $text)) return 'active';
+        $statusMatches = [];
+
+        // If "new" is used in the context of monthly trends / incoming request volume (e.g. "highest new booking requests month", "monthly new requests", "new bookings by month")
+        $isVolumeContext = (bool) preg_match('/\b(?:highest|lowest|peak|busiest|most|trend|monthly|by\s+month|per\s+month)\b/i', $text)
+            && (bool) preg_match('/\b(?:months?|years?)\b/i', $text);
+
+        // If "new" is used for provider/customer registrations (e.g. "new providers", "new clients", "new users")
+        $isRegistrationContext = (bool) preg_match('/\bnew\s+(?:service\s*)?(?:providers?|sps?|walkers?|trainers?|groomers?|sitters?|boarders?|partners?|clients?|customers?|users?|members?|pets?|registrations?|accounts?)\b/i', $text);
+
+        if (!$isVolumeContext && !$isRegistrationContext && preg_match('/\b(?:new\s*requests?|new|unassigned|open|unpaid\s*(?:bookings?|requests?))\b/i', $text)) {
+            $statusMatches['new'] = true;
+        }
+        if (preg_match('/\b(?:on[-_\s]*hold|onhold|paused)\b/i', $text))                             $statusMatches['onhold'] = true;
+        if (preg_match('/\b(?:halted|halt)\b/i', $text))                                             $statusMatches['halted'] = true;
+        if (preg_match('/\b(?:deleted|removed|trash)\b/i', $text))                                   $statusMatches['deleted'] = true;
+        if (preg_match('/\b(?:completed|finished|delivered)\b/i', $text))                             $statusMatches['completed'] = true;
+        if (preg_match('/\b(?:cancelled|canceled|cancellation|cancellations)\b/i', $text))            $statusMatches['cancelled'] = true;
+        if (preg_match('/\b(?:active|ongoing|confirmed|accepted|in\s*progress)\b/i', $text))          $statusMatches['active'] = true;
+        if (preg_match('/\b(?:no[-_\s]*show|noshow|missed)\b/i', $text))                             $statusMatches['missed'] = true;
+
+        if (count($statusMatches) > 1) {
+            // Multiple statuses requested (e.g. "new, active, deleted, cancelled, halted")
+            // Do NOT restrict to a single status; return null so the full report across all statuses is produced!
+            return null;
+        }
+
+        if (isset($statusMatches['new'])) return 'new';
+        if (isset($statusMatches['onhold'])) return 'onhold';
+        if (isset($statusMatches['halted'])) return 'halted';
+        if (isset($statusMatches['deleted'])) return 'deleted';
+        if (isset($statusMatches['completed'])) return 'completed';
+        if (isset($statusMatches['cancelled'])) return 'cancelled';
+        if (isset($statusMatches['active'])) return 'active';
+        if (isset($statusMatches['missed'])) return 'missed';
+
         return null;
     }
 
@@ -257,17 +337,20 @@ class EntityExtractor
         // Work from original to preserve casing of names
         $cleaned = $original;
 
+        // Strip URLs to avoid polluting entity extraction
+        $cleanForName = preg_replace('#https?://\S+#i', ' ', $original);
+
         // Remove conversational prefixes
-        $cleaned = preg_replace('/\b(?:i\s*want\s*to\s*know(?:\s*about)?|can\s*you\s*(?:tell|show|give)\s*me(?:\s*about)?|please\s*(?:check|tell|show|give|find|get)(?:\s*about)?|let\s*me\s*know(?:\s*about)?|tell\s*me\s*about|show\s*me|what\s*is\s*the|details\s*(?:of|for|about)|profile\s*(?:of|for|about))\b/i', ' ', $cleaned);
+        $cleaned = preg_replace('/\b(?:i\s*want\s*to\s*know(?:\s*about)?|can\s*you\s*(?:tell|show|give)\s*me(?:\s*about)?|please\s*(?:check|tell|show|give|find|get)(?:\s*about)?|let\s*me\s*know(?:\s*about)?|tell\s*me\s*about|show\s*me|what\s*is\s*the|details\s*(?:of|for|about)|profile\s*(?:of|for|about))\b/i', ' ', $cleanForName);
 
         // Remove role/entity tokens
-        $cleaned = preg_replace('/\b(?:service\s*providers?|providers?|sp|sps|partners?|clients?|customers?|pet\s*parents?|pet\s*owners?|users?|members?)\b/i', ' ', $cleaned);
+        $cleaned = preg_replace('/\b(?:service\s*providers?|providers?|sp|sps|partners?|clients?|customers?|pet\s*parents?|pet\s*owners?|users?|members?|pets?|dogs?|cats?|breeds?)\b/i', ' ', $cleaned);
 
         // Remove business domain terms
-        $cleaned = preg_replace('/\b(?:reconcil\w*|recoinciliation|wallet|calculation|calculating|audit|ledger|platform|api|logic|system|petsfolio|earnings?|revenue|payout|payouts|withdraw\w*|commission|overview|summary|status|account|record|records|details|profile|info|information|cancellation|cancelled|canceled|halted|funnel|dropoff|dropoffs|dropoff_reasons|reasons?|tracking|untracked|verification|calls?|interview|interviews|telephonic|executive|notifications?|bidding|bids?|community|channels?|posts?|loyalty|points?|rewards?|bookings?|jobs?|requests?|approval|pending|queue|fees?|registration|events?|activity|stream|quality|flagged|sentiment|off_platform|contact\s*sharing|amount|collected|collections?|total|sum|average|avg|rate|rates|percentage|only|paid)\b/i', ' ', $cleaned);
+        $cleaned = preg_replace('/\b(?:reconcil\w*|recoinciliation|wallet|calculation|calculating|audit|ledger|platform|api|logic|system|petsfolio|earnings?|revenue|payout|payouts|withdraw\w*|commission|overview|summary|status|account|record|records|details|profile|info|information|cancellation|cancelled|canceled|halted|funnel|dropoff|dropoffs|dropoff_reasons|reasons?|tracking|untracked|verification|calls?|interview|interviews|telephonic|executive|notifications?|bidding|bids?|community|channels?|posts?|loyalty|points?|rewards?|bookings?|jobs?|requests?|approval|pending|queue|fees?|registration|registrations?|events?|activity|stream|quality|flagged|sentiment|off_platform|contact\s*sharing|amount|collected|collections?|total|sum|average|avg|rate|rates|percentage|only|paid|payments?|rec(?:ei|ie)ved|receiving|stats?|statistics?|growth|count|headcount|app|joined|join|joining|signed|signup|signups|onboarded|onboard|onboarding|successful|success|failed|dropped|created|lists?|list|today|yesterday|tomorrow|services?|packages?|questions?|tutorials?)\b/i', ' ', $cleaned);
 
-        // Remove common stopwords
-        $cleaned = preg_replace('/\b(?:he|she|they|is|are|was|were|a|an|the|there|in|at|on|to|of|for|about|or|not|and|but|so|if|check|find|search|know|want|tell|me|who|this|any|registered|active|inactive|how|much|many|wrong|check|clearly|said|has|have|had)\b/i', ' ', $cleaned);
+        // Remove common stopwords, month names, ranking superlatives, and standalone numbers
+        $cleaned = preg_replace('/\b(?:he|she|they|is|are|was|were|a|an|the|there|in|at|on|to|of|for|about|or|not|and|but|so|if|check|find|search|know|want|tell|me|who|this|any|registered|newly|new|active|inactive|how|much|many|wrong|check|clearly|said|has|have|had|give|show|last|past|days?|months?|years?|number|numbers|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|highest|lowest|peak|busiest|most|least|best|worst|top|bottom|\d+)\b/i', ' ', $cleaned);
 
         // Remove SQL-like terms
         $cleaned = preg_replace('/\b(?:select|from|where|like|order|by|asc|desc|table|database)\b/i', ' ', $cleaned);

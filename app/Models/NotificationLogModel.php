@@ -21,12 +21,17 @@ class NotificationLogModel extends Model
     public function ensureIndexes()
     {
         $cache = \Config\Services::cache();
-        $cacheKey = 'nl_indexes_verified_flag_v1';
+        $cacheKey = 'nl_indexes_verified_flag_v2';
         if ($cache->get($cacheKey)) {
             return;
         }
 
         try {
+            // Ensure booking_id column exists
+            if (!$this->db->fieldExists('booking_id', 'notification_logs')) {
+                $this->db->query("ALTER TABLE `notification_logs` ADD COLUMN `booking_id` INT NULL DEFAULT NULL AFTER `user_type`, ADD INDEX `idx_nl_booking_id` (`booking_id`)");
+            }
+
             $existing = [];
             $res = $this->db->query("SHOW INDEX FROM `notification_logs`");
             if ($res) {
@@ -70,19 +75,45 @@ class NotificationLogModel extends Model
     }
 
     /**
-     * Batch insert logs
+     * Batch insert logs with safe key normalization and chunking
      */
-    public function createBatchLogs($logs)
+    public function createBatchLogs($logs, $batchSize = 200)
     {
         if (!empty($logs)) {
             $now = date('Y-m-d H:i:s');
-            foreach ($logs as &$log) {
-                if (empty($log['created_at'])) {
-                    $log['created_at'] = $now;
+
+            // 1. Collect all unique keys across all records
+            $allKeys = [];
+            foreach ($logs as $item) {
+                if (is_array($item)) {
+                    foreach (array_keys($item) as $k) {
+                        $allKeys[$k] = null;
+                    }
                 }
             }
-            unset($log);
-            $this->db->table('notification_logs')->insertBatch($logs);
+
+            if (!isset($allKeys['created_at'])) {
+                $allKeys['created_at'] = null;
+            }
+
+            // 2. Normalize each row so every item in the batch has identical keys and order
+            $normalized = [];
+            foreach ($logs as $log) {
+                if (!is_array($log)) {
+                    continue;
+                }
+                $row = array_merge($allKeys, $log);
+                if (empty($row['created_at'])) {
+                    $row['created_at'] = $now;
+                }
+                $normalized[] = $row;
+            }
+
+            if (!empty($normalized)) {
+                foreach (array_chunk($normalized, $batchSize) as $chunk) {
+                    $this->db->table('notification_logs')->insertBatch($chunk);
+                }
+            }
         }
     }
 

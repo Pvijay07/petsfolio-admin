@@ -44,6 +44,84 @@ class InsuranceManagement extends BaseController
     $data['tabCounts'] = $this->model->getTabCounts();
     return $this->loadView('admin/insurance/claims', $data);
   }
+  public function renewals()
+  {
+    $data['renewals'] = $this->model->getRenewalHistory();
+    $data['tabCounts'] = $this->model->getTabCounts();
+    return $this->loadView('admin/insurance/renewals', $data);
+  }
+
+  public function renewPolicy()
+  {
+    if (!$this->request->isAJAX()) {
+      return $this->response->setStatusCode(405)->setJSON([
+        'status'  => false,
+        'message' => 'Method not allowed'
+      ]);
+    }
+
+    $json          = $this->request->getJSON(true) ?: $this->request->getPost();
+    $policyId      = (int)($json['policy_id'] ?? 0);
+    $newStartDate  = trim((string)($json['new_start_date'] ?? ''));
+    $newEndDate    = trim((string)($json['new_end_date'] ?? ''));
+    $durationYears = (int)($json['duration_years'] ?? 1);
+    $renewalMethod = trim((string)($json['renewal_method'] ?? 'manual'));
+    $remarks       = trim((string)($json['remarks'] ?? ''));
+    $newAmount     = $json['premium_amount'] ?? null;
+
+    if ($policyId <= 0 || empty($newStartDate) || empty($newEndDate) || $durationYears <= 0) {
+      return $this->response->setJSON([
+        'status'  => false,
+        'message' => 'Please provide valid policy, start date, end date, and duration.'
+      ]);
+    }
+
+    $existing = $this->model->find($policyId);
+    if (!$existing) {
+      return $this->response->setJSON([
+        'status'  => false,
+        'message' => 'Insurance policy not found.'
+      ]);
+    }
+
+    $sessionUser = session()->get('user');
+    $renewedBy   = is_object($sessionUser) ? ($sessionUser->id ?? null) : (is_array($sessionUser) ? ($sessionUser['id'] ?? null) : (session()->get('user_id') ?: null));
+
+    $renewed = $this->model->renewPolicy(
+      $policyId,
+      $newStartDate,
+      $newEndDate,
+      $durationYears,
+      $renewalMethod,
+      $renewedBy,
+      $remarks,
+      $newAmount
+    );
+
+    if ($renewed) {
+      if (class_exists('\App\Libraries\ActivityLogger')) {
+        \App\Libraries\ActivityLogger::log(
+          'update',
+          "Renewed Insurance Policy #{$existing->policy_number} ({$existing->end_date} -> {$newEndDate})",
+          'insurance_policy',
+          $policyId,
+          ['start_date' => $existing->start_date, 'end_date' => $existing->end_date, 'status' => $existing->status],
+          ['start_date' => $newStartDate, 'end_date' => $newEndDate, 'status' => 'Active'],
+          ['renewal_method' => $renewalMethod, 'duration_years' => $durationYears, 'remarks' => $remarks]
+        );
+      }
+
+      return $this->response->setJSON([
+        'status'  => true,
+        'message' => "Policy #{$existing->policy_number} renewed successfully!"
+      ]);
+    }
+
+    return $this->response->setJSON([
+      'status'  => false,
+      'message' => 'Failed to renew policy. Please try again.'
+    ]);
+  }
 
   public function sendQuotation()
   {

@@ -75,13 +75,64 @@
                   </select>
                 </div>
 
-                <!-- Refresh Button -->
+                <!-- Date Preset Filter -->
+                <div class="d-flex align-items-center gap-2">
+                  <label class="form-label text-muted mb-0 small">Date:</label>
+                  <select class="form-select form-select-sm border-0 bg-light" id="datePresetFilter" style="width: 140px;" onchange="handleDatePresetChange(this.value)">
+                    <option value="all" <?= ($date_preset ?? '') === 'all' || empty($date_preset) ? 'selected' : '' ?>>All Time</option>
+                    <option value="today" <?= ($date_preset ?? '') === 'today' ? 'selected' : '' ?>>Today</option>
+                    <option value="yesterday" <?= ($date_preset ?? '') === 'yesterday' ? 'selected' : '' ?>>Yesterday</option>
+                    <option value="last_7_days" <?= ($date_preset ?? '') === 'last_7_days' ? 'selected' : '' ?>>Last 7 Days</option>
+                    <option value="last_15_days" <?= ($date_preset ?? '') === 'last_15_days' ? 'selected' : '' ?>>Last 15 Days</option>
+                    <option value="last_30_days" <?= ($date_preset ?? '') === 'last_30_days' ? 'selected' : '' ?>>Last 30 Days</option>
+                    <option value="this_month" <?= ($date_preset ?? '') === 'this_month' ? 'selected' : '' ?>>This Month</option>
+                    <option value="last_month" <?= ($date_preset ?? '') === 'last_month' ? 'selected' : '' ?>>Last Month</option>
+                    <option value="custom" <?= (!empty($from_date) || !empty($to_date) || ($date_preset ?? '') === 'custom') ? 'selected' : '' ?>>Custom</option>
+                  </select>
+                </div>
+
+                <!-- Refresh / Reset Button -->
                 <button type="button" onclick="refreshData()"
                   class="btn bg-primary text-white d-flex align-items-center justify-content-center gap-1">
                   <i class="bi bi-arrow-clockwise"></i>
-                  <span class="d-none d-md-inline">Refresh</span>
+                  <span class="d-none d-md-inline">Reset</span>
                 </button>
               </div>
+            </div>
+
+            <!-- Custom Date Row -->
+            <div id="customDateRow" class="row g-2 align-items-center pt-2.5 mt-2 border-top <?= (!empty($from_date) || !empty($to_date) || ($date_preset ?? '') === 'custom') ? '' : 'd-none' ?>">
+              <div class="col-auto">
+                <span class="text-muted small fw-semibold"><i class="far fa-calendar-alt me-1 text-primary"></i>Custom Date:</span>
+              </div>
+              <div class="col-auto">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-light text-muted small">From</span>
+                  <input type="date" class="form-control form-control-sm" id="fromDateFilter" value="<?= esc($from_date ?? '') ?>">
+                </div>
+              </div>
+              <div class="col-auto">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-light text-muted small">To</span>
+                  <input type="date" class="form-control form-control-sm" id="toDateFilter" value="<?= esc($to_date ?? '') ?>">
+                </div>
+              </div>
+              <div class="col-auto">
+                <button type="button" class="btn btn-sm btn-outline-primary fw-semibold px-3" onclick="applySpPaymentFilters()">Filter Date</button>
+              </div>
+            </div>
+
+            <!-- Quick Date Preset Pills -->
+            <div class="d-flex flex-wrap align-items-center gap-1.5 pt-2.5 mt-2 border-top" style="border-color: #f1f5f9 !important;">
+              <span class="text-muted small fw-semibold me-2"><i class="fas fa-clock text-primary me-1"></i>Quick Date:</span>
+              <button type="button" class="btn btn-sm <?= empty($date_preset) || $date_preset === 'all' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('all')">All Time</button>
+              <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'today' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('today')">Today</button>
+              <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'yesterday' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('yesterday')">Yesterday</button>
+              <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_7_days' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_7_days')">Last 7 Days</button>
+              <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_15_days' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_15_days')">Last 15 Days</button>
+              <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_30_days' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_30_days')">Last 30 Days</button>
+              <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'this_month' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('this_month')">This Month</button>
+              <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_month' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_month')">Last Month</button>
             </div>
           </div>
         </div>
@@ -758,9 +809,74 @@
     });
   }
 
+  function handleDatePresetChange(val) {
+    const customRow = document.getElementById('customDateRow');
+    if (val === 'custom') {
+      if (customRow) customRow.classList.remove('d-none');
+    } else {
+      if (customRow) customRow.classList.add('d-none');
+      applySpPaymentFilters();
+    }
+  }
+
+  function setQuickDate(preset) {
+    const presetSelect = document.getElementById('datePresetFilter');
+    if (presetSelect) presetSelect.value = preset;
+    let url = new URL(window.location.href);
+    if (preset === 'all') {
+      url.searchParams.delete('date_preset');
+      url.searchParams.delete('from_date');
+      url.searchParams.delete('to_date');
+    } else {
+      url.searchParams.set('date_preset', preset);
+      url.searchParams.delete('from_date');
+      url.searchParams.delete('to_date');
+    }
+    window.location.href = url.toString();
+  }
+
+  function applySpPaymentFilters() {
+    const datePresetSelect = document.getElementById('datePresetFilter');
+    const fromDateInput = document.getElementById('fromDateFilter');
+    const toDateInput = document.getElementById('toDateFilter');
+
+    let url = new URL(window.location.href);
+    const datePresetVal = datePresetSelect ? datePresetSelect.value : '';
+
+    if (datePresetVal && datePresetVal !== 'all') {
+      url.searchParams.set('date_preset', datePresetVal);
+    } else {
+      url.searchParams.delete('date_preset');
+    }
+
+    const fromDateVal = fromDateInput ? fromDateInput.value.trim() : '';
+    const toDateVal = toDateInput ? toDateInput.value.trim() : '';
+
+    if (datePresetVal === 'custom' || (!datePresetVal && (fromDateVal || toDateVal))) {
+      if (fromDateVal) url.searchParams.set('from_date', fromDateVal);
+      else url.searchParams.delete('from_date');
+      if (toDateVal) url.searchParams.set('to_date', toDateVal);
+      else url.searchParams.delete('to_date');
+      url.searchParams.set('date_preset', 'custom');
+    } else {
+      url.searchParams.delete('from_date');
+      url.searchParams.delete('to_date');
+    }
+
+    window.location.href = url.toString();
+  }
+
   // Refresh Data
   function refreshData() {
-    console.log('Refreshing payment data...');
+    let url = new URL(window.location.href);
+    if (url.searchParams.has('date_preset') || url.searchParams.has('from_date') || url.searchParams.has('to_date')) {
+      url.searchParams.delete('date_preset');
+      url.searchParams.delete('from_date');
+      url.searchParams.delete('to_date');
+      window.location.href = url.toString();
+      return;
+    }
+
     // Reset filters and pagination
     document.getElementById('searchInput').value = '';
     document.getElementById('paymentModeFilter').value = '';

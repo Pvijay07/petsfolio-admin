@@ -790,6 +790,14 @@
         ?>
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
             <div class="nl-segmented-tabs">
+                <?php if (hasPermission('providers.view')) : ?>
+                    <a href="<?= base_url('providers?status=all') ?>"
+                       class="nl-tab-pill <?= ($currStatus === 'all') ? 'active' : '' ?>">
+                        <i class="fas fa-users"></i>
+                        <span>All Providers</span>
+                    </a>
+                <?php endif; ?>
+
                 <?php if (hasPermission('providers.view') || hasPermission('fee_pending.view')) : ?>
                     <a href="<?= base_url('providers?status=pending_registration') ?>"
                        class="nl-tab-pill <?= ($currStatus === 'pending_registration') ? 'active' : '' ?>">
@@ -868,6 +876,10 @@
                     <i class="fa-solid fa-download text-primary"></i>
                     <span>Download</span>
                 </button>
+                <a href="<?= base_url('notification-manager/logs?user_type=provider') ?>" target="_blank" class="nl-btn-action text-decoration-none" title="View Provider Notification Delivery Logs & Recipient Status">
+                    <i class="fa-solid fa-clock-rotate-left text-primary"></i>
+                    <span>Delivery Logs</span>
+                </a>
                 <button type="button" class="nl-btn-action" id="send-bulk-notification"
                         data-bs-toggle="offcanvas" data-bs-target="#send_push_notification" disabled>
                     <i class="fa-regular fa-paper-plane text-indigo"></i>
@@ -912,14 +924,28 @@
                         <?php endforeach; ?>
                     </select>
                 </div>
+                <!-- Date Preset Filter -->
+                <div class="col-lg-2 col-md-6">
+                    <select id="datePresetFilter" class="form-select nl-select w-100" onchange="handleDatePresetChange(this.value)">
+                        <option value="all" <?= ($date_preset ?? '') === 'all' || empty($date_preset) ? 'selected' : '' ?>>All Time</option>
+                        <option value="today" <?= ($date_preset ?? '') === 'today' ? 'selected' : '' ?>>Today</option>
+                        <option value="yesterday" <?= ($date_preset ?? '') === 'yesterday' ? 'selected' : '' ?>>Yesterday</option>
+                        <option value="last_7_days" <?= ($date_preset ?? '') === 'last_7_days' ? 'selected' : '' ?>>Last 7 Days</option>
+                        <option value="last_15_days" <?= ($date_preset ?? '') === 'last_15_days' ? 'selected' : '' ?>>Last 15 Days</option>
+                        <option value="last_30_days" <?= ($date_preset ?? '') === 'last_30_days' ? 'selected' : '' ?>>Last 30 Days</option>
+                        <option value="this_month" <?= ($date_preset ?? '') === 'this_month' ? 'selected' : '' ?>>This Month</option>
+                        <option value="last_month" <?= ($date_preset ?? '') === 'last_month' ? 'selected' : '' ?>>Last Month</option>
+                        <option value="custom" <?= (!empty($from_date) || !empty($to_date) || ($date_preset ?? '') === 'custom') ? 'selected' : '' ?>>Custom Range</option>
+                    </select>
+                </div>
                 <?php if ($currStatus === 'active'): ?>
-                    <div class="col-lg-2 col-md-6">
+                    <div class="col-lg-1 col-md-6">
                         <select id="experienceFilter" class="form-select nl-select w-100" onchange="applyExperienceFilter(this.value)">
-                            <option value="">All Experience</option>
-                            <option value="0-1" <?= ($experience ?? '') === '0-1' ? 'selected' : '' ?>>0-1 Year</option>
-                            <option value="1-3" <?= ($experience ?? '') === '1-3' ? 'selected' : '' ?>>1-3 Years</option>
-                            <option value="3-5" <?= ($experience ?? '') === '3-5' ? 'selected' : '' ?>>3-5 Years</option>
-                            <option value="5+" <?= ($experience ?? '') === '5+' ? 'selected' : '' ?>>5+ Years</option>
+                            <option value="">All Exp</option>
+                            <option value="0-1" <?= ($experience ?? '') === '0-1' ? 'selected' : '' ?>>0-1 Y</option>
+                            <option value="1-3" <?= ($experience ?? '') === '1-3' ? 'selected' : '' ?>>1-3 Y</option>
+                            <option value="3-5" <?= ($experience ?? '') === '3-5' ? 'selected' : '' ?>>3-5 Y</option>
+                            <option value="5+" <?= ($experience ?? '') === '5+' ? 'selected' : '' ?>>5+ Y</option>
                         </select>
                     </div>
                 <?php endif; ?>
@@ -932,12 +958,173 @@
                     </button>
                 </div>
             </div>
+
+            <!-- Custom Date Inputs (collapsible when Custom Range is selected) -->
+            <div id="customDateRow" class="row g-2 align-items-center pt-2.5 mt-2 border-top <?= (!empty($from_date) || !empty($to_date) || ($date_preset ?? '') === 'custom') ? '' : 'd-none' ?>">
+                <div class="col-auto">
+                    <span class="text-muted small fw-semibold"><i class="far fa-calendar-alt me-1 text-primary"></i>Custom Date:</span>
+                </div>
+                <div class="col-auto">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-light text-muted small">From</span>
+                        <input type="date" class="form-control form-control-sm" id="fromDateFilter" value="<?= esc($from_date ?? '') ?>">
+                    </div>
+                </div>
+                <div class="col-auto">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-light text-muted small">To</span>
+                        <input type="date" class="form-control form-control-sm" id="toDateFilter" value="<?= esc($to_date ?? '') ?>">
+                    </div>
+                </div>
+                <div class="col-auto">
+                    <button type="button" class="btn btn-sm btn-outline-primary fw-semibold px-3" onclick="applyFilters()">Filter Date</button>
+                </div>
+            </div>
+
+            <!-- Quick Date Preset Pills -->
+            <div class="d-flex flex-wrap align-items-center gap-1.5 pt-2.5 mt-2 border-top" style="border-color: #f1f5f9 !important;">
+                <span class="text-muted small fw-semibold me-2"><i class="fas fa-clock text-primary me-1"></i>Quick Date:</span>
+                <button type="button" class="btn btn-sm <?= empty($date_preset) || $date_preset === 'all' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('all')">All Time</button>
+                <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'today' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('today')">Today</button>
+                <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'yesterday' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('yesterday')">Yesterday</button>
+                <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_7_days' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_7_days')">Last 7 Days</button>
+                <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_15_days' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_15_days')">Last 15 Days</button>
+                <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_30_days' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_30_days')">Last 30 Days</button>
+                <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'this_month' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('this_month')">This Month</button>
+                <button type="button" class="btn btn-sm <?= ($date_preset ?? '') === 'last_month' ? 'btn-primary' : 'btn-light border' ?> rounded-pill py-0.5 px-2.5 tiny" onclick="setQuickDate('last_month')">Last Month</button>
+            </div>
         </div>
 
         <div class="nl-table-card">
             <div class="card-body p-0">
                 <div id="singleProviderView">
                     <!-- Dynamic Table Content Based on Type -->
+                    <?php if ($type === 'all') : ?>
+                        <!-- All Providers Table -->
+                        <div id="all-providers">
+                            <div class="table-responsive">
+                                <table class="table table-hover table-premium nl-table" id="allProvidersTable">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 50px;">
+                                                <input type="checkbox" class="form-check-input" name="select_all_table"
+                                                    id="select-all-providers" onclick="selectAllTable(this)">
+                                            </th>
+                                            <th class="text-center" style="width: 60px;">Details</th>
+                                            <th>Provider</th>
+                                            <th class="text-center">Service</th>
+                                            <th class="text-center">Joined / Registered Date</th>
+                                            <th class="text-center">City / Area</th>
+                                            <th class="text-center">Device & App</th>
+                                            <th class="text-center">Status</th>
+                                            <th class="text-center">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php if (!empty($providers)) : ?>
+                                            <?php foreach ($providers as $provider) : ?>
+                                                <tr data-details='<?= htmlspecialchars(json_encode($provider, JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>'>
+                                                    <td>
+                                                        <input type="checkbox" class="form-check-input select-table-row"
+                                                            value="<?= $provider->id; ?>">
+                                                    </td>
+                                                    <td class="details-control text-center">
+                                                        <i class="fa fa-plus-circle text-primary view-details"
+                                                            data-details='<?= htmlspecialchars(json_encode($provider, JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8') ?>'
+                                                            style="cursor: pointer;"></i>
+                                                    </td>
+                                                    <td>
+                                                        <div class="provider-info-card">
+                                                            <?php
+                                                            $name    = $provider->name ?? '';
+                                                            $initial = $name ? strtoupper(substr(trim($name), 0, 1)) : '?';
+                                                            ?>
+                                                            <div class="provider-initial">
+                                                                <?= $initial ?>
+                                                            </div>
+                                                            <div>
+                                                                <div class="fw-bold text-dark">
+                                                                    <a href="<?= base_url() ?>reviews/<?= $provider->id; ?>"
+                                                                        target="_blank"
+                                                                        class="text-decoration-none text-primary"><?= $provider->name ?? '--'; ?></a>
+                                                                </div>
+                                                                <div class="d-flex align-items-center small text-muted mt-1">
+                                                                    <i class="bi bi-telephone me-1"></i><?= $provider->phone; ?>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <span class="badge bg-light text-dark border"><?= $provider->service_name ?? 'General' ?></span>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <div class="fw-semibold text-dark small">
+                                                            <?= !empty($provider->created_at) ? date('d M Y', strtotime($provider->created_at)) : '--' ?>
+                                                        </div>
+                                                        <small class="text-muted tiny">
+                                                            <?= !empty($provider->created_at) ? date('h:i A', strtotime($provider->created_at)) : '' ?>
+                                                        </small>
+                                                    </td>
+                                                    <td class="text-center small text-muted">
+                                                        <?= esc($provider->city ?? '--') ?><?= !empty($provider->area) ? ' / ' . esc($provider->area) : '' ?>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <?php $device = $allDevices[$provider->id] ?? null; ?>
+                                                        <?php if ($device && !empty($device->device_type)): ?>
+                                                            <span class="badge bg-light text-dark border tiny">
+                                                                <i class="bi bi-phone me-1"></i><?= esc($device->device_type) ?>
+                                                            </span>
+                                                        <?php else: ?>
+                                                            <span class="text-muted tiny">--</span>
+                                                        <?php endif; ?>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <?php
+                                                        $st = strtolower($provider->status ?? '');
+                                                        $isV = !empty($provider->verified) || !empty($provider->is_verified);
+                                                        if ($st === 'active' && $isV) {
+                                                            echo '<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1">Verified</span>';
+                                                        } elseif ($st === 'active') {
+                                                            echo '<span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-1">Active</span>';
+                                                        } elseif ($st === 'pending_verification') {
+                                                            echo '<span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-2.5 py-1">Waiting for Call</span>';
+                                                        } elseif ($st === 'pending_kyc') {
+                                                            echo '<span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2.5 py-1">KYC Pending</span>';
+                                                        } elseif ($st === 'inactive') {
+                                                            echo '<span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1">Suspended</span>';
+                                                        } elseif ($st === 'rejected') {
+                                                            echo '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2.5 py-1">Rejected</span>';
+                                                        } else {
+                                                            echo '<span class="badge bg-light text-dark border rounded-pill px-2.5 py-1">' . esc(ucfirst($st ?: 'Fee Pending')) . '</span>';
+                                                        }
+                                                        ?>
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <div class="d-flex align-items-center justify-content-center gap-1">
+                                                            <a href="<?= base_url() ?>getUserDetails/<?= $provider->id ?>"
+                                                                target="_blank" class="btn btn-sm btn-outline-primary rounded-circle p-1" title="View Profile" style="width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;">
+                                                                <i class="bi bi-eye"></i>
+                                                            </a>
+                                                            <a href="tel:<?= $provider->phone ?>" class="btn btn-sm btn-outline-success rounded-circle p-1" title="Call Provider" style="width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;">
+                                                                <i class="bi bi-telephone"></i>
+                                                            </a>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        <?php else : ?>
+                                            <tr>
+                                                <td colspan="9" class="text-center py-4 text-muted">
+                                                    <i class="bi bi-inbox fs-2 d-block mb-1 text-muted"></i>
+                                                    No service providers found matching the selected filters.
+                                                </td>
+                                            </tr>
+                                        <?php endif; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                     <?php if ($type === 'active' || empty($type)) : ?>
                         <!-- Verified Providers Table -->
                         <div id="verified">
@@ -2065,9 +2252,14 @@
             <div class="offcanvas-body p-4">
                 <div class="row">
                     <div class="col-12">
-                        <div id="notificationRecipientInfo" class="alert alert-primary d-flex align-items-center gap-2 mb-3 py-2 px-3 small border-0" style="background: rgba(99, 102, 241, 0.1); color: #4338ca; border-radius: 8px;">
-                            <i class="fas fa-users"></i>
-                            <span id="recipientCountText">Recipient: <strong>Selected Providers</strong></span>
+                        <div id="notificationRecipientInfo" class="alert alert-primary d-flex align-items-center justify-content-between mb-3 py-2 px-3 small border-0" style="background: rgba(99, 102, 241, 0.1); color: #4338ca; border-radius: 8px;">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="fas fa-users"></i>
+                                <span id="recipientCountText">Recipient: <strong>Selected Providers</strong></span>
+                            </div>
+                            <a href="<?= base_url('notification-manager/logs?user_type=provider') ?>" target="_blank" class="badge bg-primary text-white text-decoration-none py-1 px-2 fw-medium" title="View past provider notification delivery logs">
+                                <i class="fas fa-clock-rotate-left me-1"></i> Delivery Logs
+                            </a>
                         </div>
                         <div class="card border-0 mb-4 shadow-none">
                             <div class="card-body p-0">
@@ -2579,6 +2771,7 @@
     document.addEventListener("DOMContentLoaded", function() {
         const csrfToken = '<?= csrf_hash() ?>';
         const baseUrl = '<?= base_url() ?>';
+        const apiBaseUrl = '<?= rtrim(env('apiUrl') ?: (strpos(base_url(), 'staging-admin') !== false ? 'https://staging-api.petsfolio.in/' : 'https://api.petsfolio.in/'), '/') . '/' ?>';
 
         // Tab management is handled server-side via URL parameters
 
@@ -3086,31 +3279,31 @@
             const verificationFields = [{
                     label: 'Identity Proof',
                     field: 'identity_proof_verified',
-                    imageUrl: `https://api.petsfolio.in/public/uploads/aadhaar_photos/`,
+                    imageUrl: `${apiBaseUrl}public/uploads/aadhaar_photos/`,
                     type: 'identity_proof'
                 },
                 {
                     label: 'Police Verification',
                     field: 'police_verification_verified',
-                    imageUrl: `https://api.petsfolio.in/public/uploads/providers/verifications/`,
+                    imageUrl: `${apiBaseUrl}public/uploads/providers/verifications/`,
                     type: 'police_verification'
                 },
                 {
                     label: 'Walking Certificate',
                     field: 'walking_verified',
-                    imageUrl: `https://api.petsfolio.in/public/uploads/providers/verifications/`,
+                    imageUrl: `${apiBaseUrl}public/uploads/providers/verifications/`,
                     type: 'walking'
                 },
                 {
                     label: 'Grooming Certificate',
                     field: 'grooming_verified',
-                    imageUrl: `https://api.petsfolio.in/public/uploads/providers/verifications/`,
+                    imageUrl: `${apiBaseUrl}public/uploads/providers/verifications/`,
                     type: 'grooming'
                 },
                 {
                     label: 'Training Certificate',
                     field: 'training_verified',
-                    imageUrl: `https://api.petsfolio.in/public/uploads/providers/verifications/`,
+                    imageUrl: `${apiBaseUrl}public/uploads/providers/verifications/`,
                     type: 'training'
                 }
             ];
@@ -3861,14 +4054,43 @@
                 traditional: true,
                 success: function(response) {
                     submitBtn.prop('disabled', false).html(originalBtnHtml);
+                    const logsUrl = response.logs_url || '<?= base_url('notification-manager/logs?user_type=provider') ?>';
+
                     if (response.status) {
                         const offcanvasEl = document.getElementById('send_push_notification');
                         if (offcanvasEl) {
                             const inst = bootstrap.Offcanvas.getInstance(offcanvasEl);
                             if (inst) inst.hide();
                         }
-                        const successMsg = response.message || (response.is_queue ? 'Notification queued successfully.' : 'Notification sent successfully.');
-                        Swal.fire('Success!', successMsg, 'success');
+                        const successMsg = response.message || 'Notification processed successfully.';
+                        const isQueue = Boolean(response.is_queue);
+                        const sentCount = (isQueue && response.queued_count !== undefined) ? response.queued_count : (response.sent_count || 0);
+                        const successLabel = isQueue ? 'Queued / Dispatched:' : 'Delivered:';
+                        const failedCount = response.failed_count || 0;
+
+                        Swal.fire({
+                            title: 'Notification Dispatched!',
+                            html: `
+                                <div class="text-start">
+                                    <p class="mb-2 text-secondary">${successMsg}</p>
+                                    <div class="p-3 bg-light rounded-3 border mb-3">
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="text-muted"><i class="fas fa-check-circle text-success me-1"></i> ${successLabel}</span>
+                                            <span class="fw-bold text-success">${sentCount}</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between">
+                                            <span class="text-muted"><i class="fas fa-times-circle text-danger me-1"></i> Failed / No Token:</span>
+                                            <span class="fw-bold text-danger">${failedCount}</span>
+                                        </div>
+                                    </div>
+                                    <a href="${logsUrl}" target="_blank" class="btn btn-sm btn-outline-primary w-100 fw-semibold py-2">
+                                        <i class="fas fa-list-check me-1"></i> Check Who Received (Delivery Logs)
+                                    </a>
+                                </div>
+                            `,
+                            icon: 'success',
+                            confirmButtonText: 'Done'
+                        });
 
                         // Reset selection & inputs
                         $('#Title').val('');
@@ -3885,7 +4107,20 @@
                             updateApplyButtonState();
                         }
                     } else {
-                        Swal.fire('Error!', response.message || 'Failed to send notification.', 'error');
+                        const errMsg = response.message || 'Failed to dispatch notification.';
+                        Swal.fire({
+                            title: 'Notification Notice',
+                            html: `
+                                <div class="text-start">
+                                    <p class="mb-2 text-danger">${errMsg}</p>
+                                    <a href="${logsUrl}" target="_blank" class="btn btn-sm btn-outline-secondary w-100 mt-2">
+                                        <i class="fas fa-clock-rotate-left me-1"></i> View Notification Logs
+                                    </a>
+                                </div>
+                            `,
+                            icon: 'warning',
+                            confirmButtonText: 'Close'
+                        });
                     }
                 },
                 error: function(xhr, status, error) {
@@ -3933,12 +4168,42 @@
         });
     });
 
+    function handleDatePresetChange(val) {
+        const customRow = document.getElementById('customDateRow');
+        if (val === 'custom') {
+            if (customRow) customRow.classList.remove('d-none');
+        } else {
+            if (customRow) customRow.classList.add('d-none');
+            applyFilters();
+        }
+    }
+
+    function setQuickDate(preset) {
+        const presetSelect = document.getElementById('datePresetFilter');
+        if (presetSelect) presetSelect.value = preset;
+        let url = new URL(window.location.href);
+        if (preset === 'all') {
+            url.searchParams.delete('date_preset');
+            url.searchParams.delete('from_date');
+            url.searchParams.delete('to_date');
+        } else {
+            url.searchParams.set('date_preset', preset);
+            url.searchParams.delete('from_date');
+            url.searchParams.delete('to_date');
+        }
+        url.searchParams.delete('page');
+        window.location.href = url.toString();
+    }
+
     function applyFilters() {
         const searchInput = document.getElementById('searchProviders');
         const serviceSelect = document.getElementById('serviceFilter');
         const citySelect = document.getElementById('cityFilter');
         const areaSelect = document.getElementById('areaFilter');
         const experienceSelect = document.getElementById('experienceFilter');
+        const datePresetSelect = document.getElementById('datePresetFilter');
+        const fromDateInput = document.getElementById('fromDateFilter');
+        const toDateInput = document.getElementById('toDateFilter');
 
         let url = new URL(window.location.href);
 
@@ -3964,6 +4229,27 @@
             else url.searchParams.delete('experience');
         }
 
+        const datePresetVal = datePresetSelect ? datePresetSelect.value : '';
+        if (datePresetVal && datePresetVal !== 'all') {
+            url.searchParams.set('date_preset', datePresetVal);
+        } else {
+            url.searchParams.delete('date_preset');
+        }
+
+        const fromDateVal = fromDateInput ? fromDateInput.value.trim() : '';
+        const toDateVal = toDateInput ? toDateInput.value.trim() : '';
+
+        if (datePresetVal === 'custom' || (!datePresetVal && (fromDateVal || toDateVal))) {
+            if (fromDateVal) url.searchParams.set('from_date', fromDateVal);
+            else url.searchParams.delete('from_date');
+            if (toDateVal) url.searchParams.set('to_date', toDateVal);
+            else url.searchParams.delete('to_date');
+            url.searchParams.set('date_preset', 'custom');
+        } else {
+            url.searchParams.delete('from_date');
+            url.searchParams.delete('to_date');
+        }
+
         url.searchParams.delete('page');
 
         window.location.href = url.toString();
@@ -3976,6 +4262,9 @@
         url.searchParams.delete('area');
         url.searchParams.delete('experience');
         url.searchParams.delete('search');
+        url.searchParams.delete('date_preset');
+        url.searchParams.delete('from_date');
+        url.searchParams.delete('to_date');
         url.searchParams.delete('page');
         window.location.href = url.toString();
     }

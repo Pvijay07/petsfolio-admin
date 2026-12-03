@@ -117,6 +117,20 @@ class SynonymDictionary
         'active verified' => 'verified',
         'pending kyc'    => 'pending_kyc',
         'kyc pending'    => 'pending_kyc',
+        'fee pending'    => 'pending_registration',
+        'pending registration' => 'pending_registration',
+        'waiting for call' => 'pending_verification',
+        'pending verification' => 'pending_verification',
+        'manager approval' => 'manager_approval',
+        'pending manager approval' => 'manager_approval',
+
+        // Date Type aliases
+        'created date'   => 'created_at',
+        'booked date'    => 'created_at',
+        'booking created' => 'created_at',
+        'service date'   => 'service_start_date',
+        'walk date'      => 'service_start_date',
+        'session date'   => 'service_start_date',
     ];
 
     /**
@@ -124,17 +138,38 @@ class SynonymDictionary
      * These help the IntentClassifier detect intents from natural language.
      */
     private const INTENT_SYNONYMS = [
+        // Provider onboarding & registration terms
+        'are joined'        => 'registered',
+        'have joined'       => 'registered',
+        'joined'            => 'registered',
+        'joining'           => 'registered',
+        'signups'           => 'registrations',
+        'signup'            => 'registration',
+        'signed up'         => 'registered',
+        'onboarded'         => 'registered',
+
         // Booking/Job terms
         'orders'            => 'bookings',
         'order'             => 'booking',
         'service requests'  => 'bookings',
         'service request'   => 'booking',
+        'booking requests'  => 'bookings',
+        'booking request'   => 'booking',
+        'customer requests' => 'bookings',
+        'client requests'   => 'bookings',
         'jobs'              => 'bookings',
         'job'               => 'booking',
-        'requests'          => 'bookings',
-        'request'           => 'booking',
 
         // Financial terms
+        'recieved'          => 'received',
+        'recieved payments' => 'received payments',
+        'payment recieved'  => 'payment received',
+        'payments recieved' => 'payments received',
+        'sp payment'        => 'sp payment',
+        'sp payments'       => 'sp payments',
+        'sp fee'            => 'registration_fee',
+        'sp fees'           => 'registration_fee',
+        'paid registration fee' => 'paid registration fee',
         'revenue'           => 'revenue',
         'income'            => 'revenue',
         'sales'             => 'revenue',
@@ -232,6 +267,12 @@ class SynonymDictionary
         'booknig'         => 'booking',
         'verfication'     => 'verification',
         'verificaton'     => 'verification',
+        'registraion'     => 'registration',
+        'registraton'     => 'registration',
+        'recieved'        => 'received',
+        'recevied'        => 'received',
+        'paymnt'          => 'payment',
+        'paymnts'         => 'payments',
         'withdrawl'       => 'withdrawal',
         'withdrawel'      => 'withdrawal',
         'payot'           => 'payout',

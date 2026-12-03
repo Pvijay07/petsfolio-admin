@@ -148,6 +148,35 @@ class GeminiAnalyst
             ];
         }
 
+        // Check if clarification is needed for ambiguous / vague query
+        if (!empty($fastPath['is_clarification'])) {
+            $plan = $fastPath['semantic_plan'];
+            $clarificationReply = IntentEngine\AnswerGenerator::generateClarificationResponse(
+                $userMessage,
+                $plan['options'] ?? [],
+                $plan['entities'] ?? []
+            );
+
+            if (!empty($conversationId)) {
+                $clarificationState = $activeState ?? [];
+                $clarificationState['waiting_for_clarification'] = true;
+                $clarificationState['clarification_options']     = $plan['options'] ?? [];
+                $clarificationState['pending_entities']          = $plan['entities'] ?? [];
+                $clarificationState['clarification_query']       = $userMessage;
+                IntentEngine\ConversationStateManager::saveState($conversationId, $clarificationState);
+            }
+
+            if ($isStreaming && $onChunk) {
+                $onChunk($clarificationReply);
+            }
+            return [
+                'status'  => true,
+                'reply'   => $clarificationReply,
+                'metrics' => [],
+                'chart'   => null
+            ];
+        }
+
         if (!empty($fastPath['metrics'])) {
             $metricsCalled = $fastPath['metrics'];
 
@@ -172,21 +201,27 @@ class GeminiAnalyst
                 IntentEngine\ConversationStateManager::saveState($conversationId, $newState);
             }
 
-            // Operational queue totals (Manager Approval, Fee Pending, Waiting for Call)
-            // are exact operational pipeline counts. Return deterministic ground truth
-            // directly to prevent narrative synthesis hallucinations.
-            $isOperationalQueue = false;
+            // Deterministic Ground Truth Bypass:
+            // Tabular time-series metrics (monthly_booking_trend), exact ledger metrics (registration_fee),
+            // and exact operational pipeline counts (Manager Approval, Fee Pending, Waiting for Call)
+            // must return deterministic ground truth directly to prevent LLM narrative synthesis hallucinations.
+            $isDeterministicOnly = false;
             foreach ($metricsCalled as $metric) {
-                if (($metric['name'] ?? null) === 'provider_stats') {
+                $mName = $metric['name'] ?? '';
+                if ($mName === 'monthly_booking_trend' || $mName === 'registration_fee') {
+                    $isDeterministicOnly = true;
+                    break;
+                }
+                if ($mName === 'provider_stats') {
                     $st = strtolower((string) ($metric['args']['status'] ?? ''));
                     if (in_array($st, ['approval', 'manager approval', 'pending_registration', 'fee pending', 'fee_pending', 'waiting for call', 'pending_verification', 'pending_kyc', 'kyc pending', 'kyc_pending', 'verified', 'non_verified'], true)) {
-                        $isOperationalQueue = true;
+                        $isDeterministicOnly = true;
                         break;
                     }
                 }
             }
-            if ($isOperationalQueue) {
-                $reply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode);
+            if ($isDeterministicOnly) {
+                $reply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode, $userMessage);
                 $reply = $this->appendAssumptionBadges($reply, $metricsCalled, $replyMode);
                 if ($isStreaming && $onChunk) {
                     $onChunk($reply);
@@ -209,7 +244,7 @@ class GeminiAnalyst
                 . "- CRITICAL CUSTOMERS NEVER BOOKED & LIFECYCLE FUNNEL RULE (MIS Q113): When asked about customers who never made a booking or customer funnel: Report the dynamic figures from `engagement_funnel_summary` in `active_customers`. Delineate between users who have never made a booking (completed profile clients vs incomplete OTP drop-offs) and users who placed service requests. Delineate booking users into confirmed/completed customers vs unconfirmed inquiries. NEVER add completed profiles and never-booked users together, and NEVER confuse completed profile count with never-booked count!\n"
                 . "- CRITICAL BOOKINGS CREATED RULE: When asked about bookings created in any timeframe: Report the exact dynamic bookings and service requests from `bookings_summary` matching that date range. Delineate between Confirmed/Paid bookings and Unpaid/New pipeline requests. NEVER return provider onboarding numbers when asked about bookings!\n"
                 . "- CRITICAL PROVIDER REGISTRATIONS DATE SCOPING RULE: When asked about new service providers registered in a specific timeframe: State the exact dynamic count from `provider_stats` matching that date range. Report the onboarding statuses, top cities, and sample names directly from the returned JSON.\n"
-                . "- CRITICAL VERIFIED VS ACTIVE STATUS RULE: The Admin Panel 'Verified' tab shows service providers whose service has been officially verified (`sp_services.is_verified = 1`). Providers with active accounts but unverified services appear under 'Old SP-Non Verified'. Report both figures directly from the returned `provider_stats` metric.\n"
+                . "- CRITICAL VERIFIED VS ACTIVE & APPROVED STATUS RULE: The Admin Panel 'Verified' tab shows service providers flagged with `sp_services.is_verified = 1` (`verified_tab_providers`). Meanwhile, `active_approved_providers` (and `approved_count` per service) represents all active providers whose service status is `approved` (`sp.status = 'active' AND sp_services.status = 'approved'`, who have paid and completed call verification). When asked about active service providers whose service status is approved, report `active_approved_providers` and `approved_count` per service! Providers with active accounts but unverified services appear under 'Old SP-Non Verified'.\n"
                 . "- CRITICAL KYC PENDING & MULTI-SERVICE LISTINGS RULE: In the Admin Panel 'KYC pending' tab, report both the total listings (`pending_kyc_entries`) and unique individual provider count (`total_providers`) from `provider_stats`, explaining that providers offering multiple services account for multiple listings with the same phone number.\n"
                 . "- CRITICAL CLIENT VS PROVIDER RULE: Registered Clients are in the `users` table; Service Providers are in the `service_providers` table. NEVER confuse or conflate Clients with Service Providers.\n"
                 . "- CRITICAL PROVIDER ACTIVITY RULE: Clients create service requests/bookings. Providers submit bids/quotations and receive assignments. NEVER attribute client request pipelines to an individual provider.\n"
@@ -294,7 +329,7 @@ class GeminiAnalyst
             }
 
             // Fallback deterministic summary if synthesis returned empty
-            $fallbackReply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode);
+            $fallbackReply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode, $userMessage);
             $fallbackReply = $this->appendAssumptionBadges($fallbackReply, $metricsCalled, $replyMode);
             if (!empty($analysis['data_quality_caveat']) && stripos($fallbackReply, 'status log') === false) {
                 $fallbackReply .= "\n\n> ℹ️ **Data Transparency Notice**: " . $analysis['data_quality_caveat'];
@@ -376,6 +411,36 @@ class GeminiAnalyst
             $recovered = $this->autoRecoverMetrics($userMessage, $messageId, $history);
             if (!empty($recovered['metrics'])) {
                 $metricsCalled = $recovered['metrics'];
+
+                $isDeterministicOnly = false;
+                foreach ($metricsCalled as $metric) {
+                    $mName = $metric['name'] ?? '';
+                    if ($mName === 'monthly_booking_trend' || $mName === 'registration_fee') {
+                        $isDeterministicOnly = true;
+                        break;
+                    }
+                    if ($mName === 'provider_stats') {
+                        $st = strtolower((string) ($metric['args']['status'] ?? ''));
+                        if (in_array($st, ['approval', 'manager approval', 'pending_registration', 'fee pending', 'fee_pending', 'waiting for call', 'pending_verification', 'pending_kyc', 'kyc pending', 'kyc_pending', 'verified', 'non_verified'], true)) {
+                            $isDeterministicOnly = true;
+                            break;
+                        }
+                    }
+                }
+                if ($isDeterministicOnly) {
+                    $reply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode, $userMessage);
+                    $reply = $this->appendAssumptionBadges($reply, $metricsCalled, $replyMode);
+                    if ($isStreaming && $onChunk) {
+                        $onChunk($reply);
+                    }
+                    return [
+                        'status'  => true,
+                        'reply'   => $reply,
+                        'metrics' => $metricsCalled,
+                        'chart'   => $this->generateChartConfigIfApplicable($metricsCalled, $replyMode)
+                    ];
+                }
+
                 $contextText = "User Question: " . $userMessage . "\n\n";
                 $contextText .= "--- LIVE PRODUCTION DATABASE METRICS (Ground Truth) ---\n";
                 foreach ($metricsCalled as $mc) {
@@ -435,7 +500,7 @@ class GeminiAnalyst
                     }
                 }
 
-                $reply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode);
+                $reply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode, $userMessage);
                 $reply = $this->appendAssumptionBadges($reply, $metricsCalled, $replyMode);
                 if ($isStreaming && $onChunk) {
                     $onChunk($reply);
@@ -451,6 +516,35 @@ class GeminiAnalyst
 
         // --- STEP 2: Turn 2 Response Synthesis ---
         if (!empty($functionResults)) {
+            $isDeterministicOnly = false;
+            foreach ($metricsCalled as $metric) {
+                $mName = $metric['name'] ?? '';
+                if ($mName === 'monthly_booking_trend' || $mName === 'registration_fee') {
+                    $isDeterministicOnly = true;
+                    break;
+                }
+                if ($mName === 'provider_stats') {
+                    $st = strtolower((string) ($metric['args']['status'] ?? ''));
+                    if (in_array($st, ['approval', 'manager approval', 'pending_registration', 'fee pending', 'fee_pending', 'waiting for call', 'pending_verification', 'pending_kyc', 'kyc pending', 'kyc_pending', 'verified', 'non_verified'], true)) {
+                        $isDeterministicOnly = true;
+                        break;
+                    }
+                }
+            }
+            if ($isDeterministicOnly) {
+                $reply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode, $userMessage);
+                $reply = $this->appendAssumptionBadges($reply, $metricsCalled, $replyMode);
+                if ($isStreaming && $onChunk) {
+                    $onChunk($reply);
+                }
+                return [
+                    'status'  => true,
+                    'reply'   => $reply,
+                    'metrics' => $metricsCalled,
+                    'chart'   => $this->generateChartConfigIfApplicable($metricsCalled, $replyMode)
+                ];
+            }
+
             $contents[] = [
                 'role'  => 'model',
                 'parts' => $parts
@@ -474,7 +568,7 @@ class GeminiAnalyst
                 if (!empty(trim($streamedText))) {
                     $reply = trim($streamedText);
                 } else {
-                    $reply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode);
+                    $reply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode, $userMessage);
                     $onChunk($reply);
                 }
             } else {
@@ -490,7 +584,7 @@ class GeminiAnalyst
                 }
 
                 if (empty(trim($finalText)) || preg_match('/cannot directly compare|values are not provided|not provided in the query|cannot offer data-driven|without the specific/i', $finalText)) {
-                    $reply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode);
+                    $reply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode, $userMessage);
                 } else {
                     $reply = trim($finalText);
                 }
@@ -513,7 +607,7 @@ class GeminiAnalyst
                 $lastResort = $this->autoRecoverMetrics($userMessage, $messageId, $history);
                 if (!empty($lastResort['metrics'])) {
                     $metricsCalled = $lastResort['metrics'];
-                    $reply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode);
+                    $reply = $this->buildExecutiveComparisonSummary($metricsCalled, $replyMode, $userMessage);
                     if ($isStreaming && $onChunk) {
                         $onChunk($reply);
                     }
@@ -1622,11 +1716,9 @@ class GeminiAnalyst
         foreach ($recentHistory as $h) {
             $role = strtolower($h['role'] ?? ($h['sender'] ?? ''));
             $c = strtolower($h['content'] ?? '');
-            if (!empty($c)) {
+            if (!empty($c) && ($role === 'user' || $role === 'client')) {
                 $historyText .= ' ' . $c;
-                if ($role === 'user' || $role === 'client') {
-                    $userHistoryText .= ' ' . $c;
-                }
+                $userHistoryText .= ' ' . $c;
             }
         }
         $combinedMsgLower = trim($msgLower . ' ' . $historyText);
@@ -1641,12 +1733,30 @@ class GeminiAnalyst
             }
             try {
                 $res = $this->validator->executeMetric($name, $args, $messageId);
+                $isOk = ($res['success'] ?? false) && (!isset($res['data']['success']) || $res['data']['success'] !== false);
                 $data = $res['data'] ?? [];
+                if (!$isOk) {
+                    $errText = $res['error'] ?? ($data['error'] ?? 'Query execution failed');
+                    $data = [
+                        'error' => $errText,
+                        'success' => false,
+                        'do_not_estimate' => true,
+                        'note' => 'Database metric execution failed. Report this error directly; do not invent or estimate numbers.'
+                    ];
+                }
                 $metricsCalled[] = ['name' => $name, 'args' => $args, 'data' => $data];
                 $functionResults[] = ['functionResponse' => ['name' => $name, 'response' => ['name' => $name, 'content' => $data]]];
                 $parts[] = ['functionCall' => ['name' => $name, 'args' => $args]];
             } catch (\Throwable $e) {
                 log_message('error', "Metric execution error [{$name}]: " . $e->getMessage());
+                $errPayload = [
+                    'error' => $e->getMessage(),
+                    'success' => false,
+                    'do_not_estimate' => true
+                ];
+                $metricsCalled[] = ['name' => $name, 'args' => $args, 'data' => $errPayload];
+                $functionResults[] = ['functionResponse' => ['name' => $name, 'response' => ['name' => $name, 'content' => $errPayload]]];
+                $parts[] = ['functionCall' => ['name' => $name, 'args' => $args]];
             }
         };
         $buildResult = function () use (&$metricsCalled, &$functionResults, &$parts) {
@@ -1666,6 +1776,15 @@ class GeminiAnalyst
                 'metrics'              => [],
                 'functionResults'      => [],
                 'parts'                => []
+            ];
+        }
+        if (!empty($semanticPlan) && ($semanticPlan['type'] ?? '') === 'clarification') {
+            return [
+                'is_clarification' => true,
+                'semantic_plan'    => $semanticPlan,
+                'metrics'          => [],
+                'functionResults'  => [],
+                'parts'            => []
             ];
         }
         if (!empty($semanticPlan['metrics'])) {
@@ -2183,6 +2302,34 @@ class GeminiAnalyst
             return $buildResult();
         }
 
+        // 1.18b Root-Cause Booking Analyzer (Why bookings cancelling / halted / deleted)
+        if (preg_match('/\b(why|reasons?|root\s*cause|cause)\b.*\b(cancel|cancelled|cancelling|halted|halt|deleted|deleting|delete)\b/i', $msgLower)
+            || preg_match('/\b(cancel|halted|deleted)\b.*\b(reasons?|why)\b/i', $msgLower)
+        ) {
+            $focus = 'all';
+            if (preg_match('/\b(halted|halt)\b/i', $msgLower) && !preg_match('/\b(cancel|delete)\b/i', $msgLower)) {
+                $focus = 'halted';
+            } elseif (preg_match('/\b(deleted|deleting|delete)\b/i', $msgLower) && !preg_match('/\b(cancel|halt)\b/i', $msgLower)) {
+                $focus = 'deleted';
+            } elseif (preg_match('/\b(cancel|cancelled|cancelling)\b/i', $msgLower) && !preg_match('/\b(halt|delete)\b/i', $msgLower)) {
+                $focus = 'cancelled';
+            }
+            $addMetric('booking_root_cause_analyzer', ['focus' => $focus, 'date_range' => $detectedDateRange ?? 'all_time']);
+            return $buildResult();
+        }
+
+        // 1.18c SP Non-Attendance / Why SPs not going for service / Genuine vs Non-Quoting SPs
+        if (preg_match('/\b(not\s*going|no[\s-]*show|sp\s*not\s*going|providers?\s*not\s*going|skipping\s*service|genuine|not\s*making\s*quotes|actively\s*quoting|quotes\s*actively)\b/i', $msgLower)) {
+            $addMetric('sp_non_attendance_analyzer', ['date_range' => $detectedDateRange ?? 'all_time']);
+            return $buildResult();
+        }
+
+        // 1.18d Funnel & Drop-off Deep Dive
+        if (preg_match('/\b(drop[\s-]*off|dropoff)\s*(reasons?|analysis|causes?)?\b/i', $msgLower)) {
+            $addMetric('funnel_and_dropoff_deep_dive', ['date_range' => $detectedDateRange ?? 'all_time']);
+            return $buildResult();
+        }
+
         // 1.19 Strikes, Penalties & SP Attendance
         if (preg_match('/\b(strikes?|sp\s*attendance|provider\s*attendance|penalt(?:y|ies)|strike\s*reasons?)\b/i', $msgLower)) {
             $addMetric('provider_strikes_attendance', ['date_range' => $detectedDateRange ?? 'all_time']);
@@ -2661,7 +2808,7 @@ class GeminiAnalyst
     /**
      * Synthesize clean executive comparison summary directly from metrics data.
      */
-    private function buildExecutiveComparisonSummary(array $metricsCalled, string $replyMode = 'detailed'): string
+    private function buildExecutiveComparisonSummary(array $metricsCalled, string $replyMode = 'detailed', string $userMessage = ''): string
     {
         if ($replyMode === 'quick') {
             $quickParts = [];
@@ -2700,6 +2847,81 @@ class GeminiAnalyst
                     $stInfo = !empty($stStr) ? ' | **Top States**: ' . implode(', ', $stStr) : '';
                     $onholdInfo = $onhold > 0 ? " | **On-Hold**: {$onhold}" : '';
                     $quickParts[] = "• **Active Services**: **{$tot}**{$svcInfo}{$stInfo}{$onholdInfo}";
+                } elseif ($name === 'booking_root_cause_analyzer') {
+                foreach ($items as $it) {
+                    $d = $it['data'] ?? [];
+                    $tot = (int)($d['total_affected'] ?? 0);
+                    $focusLbl = ucfirst((string)($d['focus'] ?? 'all'));
+                    $out .= "Here is the **Root-Cause Analysis ({$focusLbl})** across **{$tot} affected bookings** (Estimated Lost GMV: **{$d['total_lost_gmv_inr']}**):\n\n";
+                    $out .= "• **Cancelled**: **" . number_format($d['cancelled_count'] ?? 0) . "** | **Halted**: **" . number_format($d['halted_count'] ?? 0) . "** | **Deleted**: **" . number_format($d['deleted_count'] ?? 0) . "**\n\n";
+                    if (!empty($d['root_causes'])) {
+                        $out .= "##### Top Root Causes\n\n| Root Cause | Category | Bookings | Share | Lost GMV |\n| :--- | :--- | :---: | :---: | :---: |\n";
+                        foreach ($d['root_causes'] as $rc) {
+                            $out .= "| **{$rc['root_cause_code']}** | {$rc['category']} | **" . number_format($rc['count']) . "** | {$rc['share_pct']} | {$rc['lost_gmv_inr']} |\n";
+                        }
+                        $out .= "\n";
+                    }
+                    if (!empty($d['call_complaint_themes'])) {
+                        $out .= "##### Call Recording Complaint Themes\n";
+                        foreach ($d['call_complaint_themes'] as $th) {
+                            $out .= "• **{$th['theme']}**: {$th['mentions']} mentions\n";
+                        }
+                        $out .= "\n";
+                    }
+                }
+            } elseif ($name === 'sp_non_attendance_analyzer') {
+                foreach ($items as $it) {
+                    $d = $it['data'] ?? [];
+                    $out .= "Here is the **Service Provider Non-Attendance & Delivery Drop-off Analysis**:\n\n";
+                    $out .= "• **Total SP Strikes**: **" . number_format($d['total_strikes'] ?? 0) . "** | **SPs Currently on Hold**: **" . number_format($d['providers_on_hold'] ?? 0) . "** | **SP No-Show Bookings**: **" . number_format($d['sp_no_show_bookings_count'] ?? 0) . "**\n";
+                    $out .= "• **Approved Leaves**: **" . number_format($d['provider_leaves_count'] ?? 0) . "** | **Paused Services**: **" . number_format($d['paused_services_count'] ?? 0) . "**\n";
+                    $lk = $d['call_leakage_signals'] ?? [];
+                    $out .= "• **Off-Platform / Leakage Signals**: Off-App Payment **" . ($lk['off_platform_payment'] ?? 0) . "**, Contact Sharing **" . ($lk['contact_sharing'] ?? 0) . "**, Outside Request **" . ($lk['outside_service_request'] ?? 0) . "**\n\n";
+                    if (!empty($d['strike_reasons'])) {
+                        $out .= "##### Top Strike & Non-Attendance Reasons\n\n| Type | Reason | Count |\n| :--- | :--- | :---: |\n";
+                        foreach (array_slice($d['strike_reasons'], 0, 8) as $sr) {
+                            $out .= "| {$sr['strike_type']} | {$sr['reason']} | **" . number_format($sr['cnt']) . "** |\n";
+                        }
+                        $out .= "\n";
+                    }
+                }
+            } elseif ($name === 'funnel_and_dropoff_deep_dive') {
+                foreach ($items as $it) {
+                    $d = $it['data'] ?? [];
+                    $out .= "Here is the **End-to-End Funnel & Drop-off Analysis** (Lost GMV: **{$d['total_lost_gmv_inr']}**):\n\n";
+                    if (!empty($d['funnel_stages'])) {
+                        $out .= "| Funnel Stage | Bookings |\n| :--- | :---: |\n";
+                        foreach ($d['funnel_stages'] as $fs) {
+                            $out .= "| **{$fs['stage']}** | **" . number_format($fs['count']) . "** |\n";
+                        }
+                        $out .= "\n";
+                    }
+                    if (!empty($d['top_dropoff_causes'])) {
+                        $out .= "##### Primary Drop-off Drivers\n";
+                        foreach (array_slice($d['top_dropoff_causes'], 0, 6) as $dc) {
+                            $out .= "• **{$dc['root_cause_code']}**: {$dc['count']} ({$dc['share_pct']}) — {$dc['lost_gmv_inr']}\n";
+                        }
+                    }
+                }
+            } elseif ($name === 'monthly_booking_trend') {
+                    $peakM = $d['highest_booking_month'] ?? 'N/A';
+                    $peakReq = (int)($d['highest_month_requests'] ?? 0);
+                    $totReq = (int)($d['total_service_requests'] ?? ($d['total_requests_in_period'] ?? ($d['total_requests'] ?? 0)));
+                    $conf = (int)($d['total_confirmed_paid'] ?? 0);
+                    $pip = (int)($d['total_new_pipeline'] ?? 0);
+                    $halt = (int)($d['total_halted'] ?? 0);
+                    $canc = (int)($d['total_cancelled'] ?? 0);
+                    $del = (int)($d['total_deleted_requests'] ?? 0);
+                    $rawDr = $d['date_range'] ?? ($mc['args']['date_range'] ?? '2026');
+                    if (str_starts_with(strtolower($rawDr), 'custom:')) {
+                        $drParts = explode(':', $rawDr);
+                        $dr = (count($drParts) === 3)
+                            ? date('M Y', strtotime($drParts[1])) . ' – ' . date('M Y', strtotime($drParts[2]))
+                            : ucwords(str_replace('_', ' ', $rawDr));
+                    } else {
+                        $dr = ucwords(str_replace('_', ' ', $rawDr));
+                    }
+                    $quickParts[] = "• **Highest Booking Month ({$dr})**: **{$peakM}** with **{$peakReq} Service Requests** (Total Requests in Period: **{$totReq}** | Confirmed: {$conf}, Pipeline: {$pip}, Halted: {$halt}, Cancelled: {$canc}, Deleted: {$del})";
                 } elseif ($name === 'bookings_summary') {
                     $tot = $d['total_bookings'] ?? 0;
                     $totReq = $d['total_service_requests'] ?? $tot;
@@ -2816,11 +3038,12 @@ class GeminiAnalyst
                             $isAllTime = empty($d['date_range']) || in_array(strtolower((string)$d['date_range']), ['all_time', 'all', 'lifetime'], true);
                             if (!$isAllTime) {
                                 $pendingCount = $d['status_breakdown']['pending_verification'] ?? $waitProv;
-                                $provLine = "Today, October 9, 2026, exactly **" . number_format($totProv) . " New Service Providers** registered on the Petsfolio platform (" . number_format($pendingCount) . " pending verification/onboarding, " . number_format($actProv) . " active accounts).";
+                                $periodStr = (!empty($d['query_period_start']) && !empty($d['query_period_end'])) ? "During the selected period ({$d['query_period_start']} to {$d['query_period_end']})" : "As of " . date('d M Y');
+                                $provLine = "{$periodStr}, exactly **" . number_format($totProv) . " New Service Providers** registered on the Petsfolio platform (" . number_format($pendingCount) . " pending verification/onboarding, " . number_format($actProv) . " active accounts).";
                             } else {
-                                $ver = $d['verified_tab_providers'] ?? 34;
+                                $ver = $d['verified_tab_providers'] ?? ($d['status_breakdown']['verified'] ?? 0);
                                 $oldNonVer = $d['old_non_verified_providers'] ?? max(0, $totProv - $ver);
-                                $provLine = "As of today, there are **" . number_format($totProv) . " Total Registered {$stName}Providers{$arName}{$ctName}{$drSuffix}** (" . number_format($actProv) . " active in database, " . number_format($ver) . " officially verified in Verified tab).";
+                                $provLine = "As of today, there are **" . number_format($totProv) . " Total Registered {$stName}Providers{$arName}{$ctName}{$drSuffix}** (" . number_format($actProv) . " active in database, " . number_format($ver) . " officially verified).";
                             }
                         }
 
@@ -2977,11 +3200,56 @@ class GeminiAnalyst
                     $closed = $d['total_resolved_tickets'] ?? ($d['closed_tickets_count'] ?? 0);
                     $quickParts[] = "• **Active / Pending Support Tickets**: **{$open} Total Open Tickets** (**Client Support: {$clOpen}**, **SP Support: {$spOpen}**) | Resolved / Closed: **{$closed}** | Tickets with Unread Customer Messages: **{$unreadTickets}**";
                 } elseif ($name === 'registration_fee') {
-                    $totProv = $d['total_registered_providers'] ?? 0;
-                    $paidProv = $d['paid_service_providers'] ?? 0;
-                    $pendProv = $d['pending_service_providers'] ?? 0;
-                    $totFee = "₹" . number_format($d['total_registration_fee_inr'] ?? 0, 2);
-                    $quickParts[] = "• **Verification / Registration Fee Collected**: **{$totFee}** ({$paidProv} Paid Providers, {$pendProv} Pending) | Total Registered SPs: {$totProv}";
+                    $rawDr    = $d['date_range'] ?? ($mc['args']['date_range'] ?? 'last_5_days');
+                    $isAllTime = in_array(strtolower($rawDr), ['all', 'all_time', 'lifetime', '']);
+                    $paidTxns = (int)($d['successful_transactions'] ?? ($d['paid_transactions_count'] ?? 0));
+                    $totFee   = "₹" . number_format($d['total_amount_inr'] ?? ($d['total_registration_fee_inr'] ?? 0), 2);
+                    $totCust  = (int)($d['total_customers'] ?? ($d['period_paid_providers_count'] ?? $paidTxns));
+                    $avgTxn   = "₹" . number_format($d['avg_transaction_amount_inr'] ?? 0, 2);
+                    $pendTxns = (int)($d['pending_transactions_count'] ?? 0);
+                    $failTxns = (int)($d['failed_transactions_count'] ?? 0);
+
+                    if (str_starts_with(strtolower($rawDr), 'custom:')) {
+                        $drParts = explode(':', $rawDr);
+                        $dr = (count($drParts) === 3)
+                            ? date('d M Y', strtotime($drParts[1])) . ' – ' . date('d M Y', strtotime($drParts[2]))
+                            : ucwords(str_replace('_', ' ', $rawDr));
+                    } else {
+                        $dr = ucwords(str_replace('_', ' ', $rawDr));
+                    }
+
+                    if ($isAllTime) {
+                        $totProv  = $d['total_registered_providers'] ?? 0;
+                        $paidProv = $d['all_time_paid_service_providers'] ?? ($d['paid_service_providers'] ?? 0);
+                        $pendProv = $d['pending_service_providers'] ?? 0;
+                        $summaryLine = "• **SP Payments (All Time)**: **{$totFee}** collected across **{$paidTxns} Successful Payments** ({$paidProv} Paid Providers, {$pendProv} Unpaid Accounts out of {$totProv} Total Registered SPs | Avg: {$avgTxn})";
+                    } else {
+                        $statusDetails = [];
+                        if ($pendTxns > 0) $statusDetails[] = "{$pendTxns} Pending";
+                        if ($failTxns > 0) $statusDetails[] = "{$failTxns} Failed/Dropped";
+                        $stInfo = !empty($statusDetails) ? " (" . implode(', ', $statusDetails) . ")" : "";
+                        $summaryLine = "• **SP Payments ({$dr})**: **{$totFee}** collected across **{$paidTxns} Successful Payments** ({$totCust} Distinct Providers Paid, Avg: **{$avgTxn}**){$stInfo}";
+                    }
+
+                    if (!empty($d['sample_transactions']) && preg_match('/\b(list|table|transactions?|records?)\b/i', $userMessage)) {
+                        $tableOut = $summaryLine . "\n\n";
+                        $tableOut .= "| S.No. | Transaction ID | Service Provider | Paid Amount | Service Type | Date |\n";
+                        $tableOut .= "| :---: | :--- | :--- | :---: | :---: | :--- |\n";
+                        $sno = 1;
+                        foreach (array_slice($d['sample_transactions'], 0, 15) as $stx) {
+                            $txId   = $stx['transaction_id'] ?? 'N/A';
+                            $pName  = $stx['provider_name'] ?? 'Provider';
+                            $pPhone = !empty($stx['provider_phone']) ? " ({$stx['provider_phone']})" : '';
+                            $pAmt   = "₹" . number_format($stx['paid_amount'] ?? 0, 2);
+                            $sType  = $stx['service_type'] ?? 'Registration';
+                            $pDate  = $stx['date'] ?? 'N/A';
+                            $tableOut .= "| {$sno} | **{$txId}** | {$pName}{$pPhone} | **{$pAmt}** | {$sType} | {$pDate} |\n";
+                            $sno++;
+                        }
+                        $quickParts[] = $tableOut;
+                    } else {
+                        $quickParts[] = $summaryLine;
+                    }
                 } elseif ($name === 'recovered_transactions_overview') {
                     $totRec = $d['total_recovered_transactions'] ?? 0;
                     $bksRec = $d['total_recovered_bookings'] ?? 0;
@@ -3388,6 +3656,42 @@ class GeminiAnalyst
                 }
                 $out .= "\n";
             } elseif ($name === 'bookings_summary') {
+                if (count($items) >= 2) {
+                    $headers = ["Metric / Admin Panel Tab"];
+                    foreach ($items as $it) {
+                        $dr = ucwords(str_replace('_', ' ', $it['data']['date_range'] ?? ($it['args']['date_range'] ?? 'Period')));
+                        $headers[] = $dr;
+                    }
+                    $out .= "##### 🔄 Period-over-Period Bookings Comparison\n\n";
+                    $out .= "| " . implode(' | ', $headers) . " |\n";
+                    $out .= "| " . implode(' | ', array_fill(0, count($headers), ':---')) . " |\n";
+
+                    $metricsMap = [
+                        ['Total Service Requests (All Inquiries)', fn($d) => (int)($d['total_service_requests'] ?? ($d['total_bookings'] ?? 0))],
+                        ['Active / In Progress (`/bookings/in_progress`)', fn($d) => (int)($d['active_confirmed_bookings'] ?? 0)],
+                        ['Completed Bookings (`/bookings/completed`)', fn($d) => (int)($d['completed_bookings'] ?? 0)],
+                        ['Confirmed / Paid Bookings Total', fn($d) => (int)($d['confirmed_paid_bookings_count'] ?? (($d['active_confirmed_bookings'] ?? 0) + ($d['completed_bookings'] ?? 0)))],
+                        ['Confirmed / Paid Value (INR)', fn($d) => '₹' . number_format((float)($d['confirmed_paid_booking_value_inr'] ?? ($d['total_revenue_inr'] ?? 0)), 2)],
+                        ['Halted Bookings (`/bookings/halted`)', fn($d) => (int)($d['halted_bookings'] ?? 0)],
+                        ['Cancelled Bookings (`/bookings/cancelled`)', fn($d) => (int)($d['cancelled_bookings'] ?? 0)],
+                        ['Deleted Inquiries (`/bookings/deleted`)', fn($d) => (int)($d['deleted_bookings'] ?? ($d['total_deleted'] ?? 0))],
+                        ['New / Pending Requests (`/bookingRequests`)', fn($d) => (int)($d['new_pending_requests'] ?? 0)],
+                    ];
+
+                    foreach ($metricsMap as [$label, $getter]) {
+                        $rowVals = ["**{$label}**"];
+                        foreach ($items as $it) {
+                            $rowVals[] = $getter($it['data'] ?? []);
+                        }
+                        $out .= "| " . implode(' | ', $rowVals) . " |\n";
+                    }
+                    $out .= "\n";
+                    $out .= "> [!NOTE]\n";
+                    $out .= "> **Admin Panel Alignment Notice**:\n";
+                    $out .= "> - In the Admin Panel, **Active Bookings** (`/bookings/in_progress`) and **Completed Bookings** (`/bookings/completed`) are separate pages. 'Confirmed / Paid Total' is the combined count of active and finished services.\n";
+                    $out .= "> - Figures above are grouped by **Booking Creation Date (`created_at`)**. In the Admin Panel toolbar, if the **Date Type** filter is toggled to **Service Date (`service_start_date`)**, counts will reflect scheduled execution dates rather than creation dates.\n\n";
+                }
+
                 foreach ($items as $it) {
                     $d  = $it['data'] ?? [];
                     $dr = ucwords(str_replace('_', ' ', $d['date_range'] ?? ($it['args']['date_range'] ?? '30 Days')));
@@ -3486,7 +3790,7 @@ class GeminiAnalyst
                         $out .= "• **New / Pending Requests**: **{$newReq}**\n";
                         if (!empty($d['platform_total_new_requests']) && !empty($d['city_filter']) && strtolower($d['city_filter']) !== 'all') {
                             $cCity = ucwords($d['city_filter']);
-                            $out .= "• **Platform Database Total New Requests**: **{$d['platform_total_new_requests']}** (across all cities, matching Admin /bookingRequests badge)\n";
+                            $out .= "• **Platform Database Total New Requests**: **{$d['platform_total_new_requests']}** (across all cities)\n";
                             if (strtolower($d['city_filter']) === 'hyderabad' && !empty($d['greater_hyderabad_new_requests'])) {
                                 $out .= "• **Greater Hyderabad Metro Open Requests**: **{$d['greater_hyderabad_new_requests']}** (Hyderabad: {$newReq}, Secunderabad & Suburbs: " . ($d['greater_hyderabad_new_requests'] - $newReq) . ")\n";
                             }
@@ -3670,9 +3974,12 @@ class GeminiAnalyst
                             } else {
                                 $out .= "• **{$stFilter}Providers with KYC Pending{$arFilter}{$ctFilter}**: **" . number_format($tot) . "**\n";
                             }
+                        } elseif ($statusF === 'approved' || $statusF === 'active_approved') {
+                            $out .= "• **Active & Service-Approved {$stFilter}Providers{$arFilter}{$ctFilter}**: **" . number_format($tot) . "**\n";
+                            $out .= "  *(Note: These are active accounts whose service status is `approved` — registration fee paid and call verification completed.)*\n";
                         } elseif ($statusF === 'verified') {
                             $out .= "• **Verified Service Providers (Admin Panel 'Verified' Tab)**: **" . number_format($tot) . "**\n";
-                            $out .= "  *(Note: The Admin Panel 'Verified' tab displays exactly **" . number_format($tot) . "** service providers whose services have been officially approved with `is_verified = 1`. In the broader database, there are 2,897 accounts with `active` status, of which 2,863 are legacy accounts listed in the 'Old SP-Non Verified' tab.)*\n";
+                            $out .= "  *(Note: The Admin Panel 'Verified' tab displays **" . number_format($tot) . "** service providers flagged with `is_verified = 1`, while **" . number_format($d['active_approved_providers'] ?? 0) . "** active providers have `sp_services.status = 'approved'` with fee paid & call verified.)*\n";
                         } elseif ($statusF === 'non_verified') {
                             $out .= "• **Old SP-Non Verified Providers (Admin Panel View)**: **" . number_format($tot) . "**\n";
                             $out .= "  *(Note: These are legacy active accounts whose services have not yet been individually verified.)*\n";
@@ -3698,15 +4005,16 @@ class GeminiAnalyst
 
                         if (!empty($d['active_services_breakdown']) && (empty($d['service_type_filter']) || $d['service_type_filter'] === 'all')) {
                             $out .= "\n##### Active Service Providers by Service Category\n\n";
-                            $out .= "| Service Category | Role | Active Providers | Verified Tab | Old SP-Non Verified |\n";
-                            $out .= "| :--- | :--- | :---: | :---: | :---: |\n";
+                            $out .= "| Service Category | Role | Active Providers | Service Approved (Paid & Call Verified) | Verified Tab | Old SP-Non Verified |\n";
+                            $out .= "| :--- | :--- | :---: | :---: | :---: | :---: |\n";
                             foreach ($d['active_services_breakdown'] as $sbKey => $sbVal) {
                                 $sName  = $sbVal['service'] ?? ucfirst($sbKey);
                                 $sRole  = $sbVal['role'] ?? ucfirst($sbKey);
                                 $sAct   = number_format($sbVal['active_count'] ?? 0);
+                                $sApp   = number_format($sbVal['approved_count'] ?? 0);
                                 $sVer   = number_format($sbVal['verified_count'] ?? 0);
                                 $sUnver = number_format($sbVal['non_verified_count'] ?? 0);
-                                $out .= "| **{$sName}** | {$sRole} | **{$sAct}** | {$sVer} | {$sUnver} |\n";
+                                $out .= "| **{$sName}** | {$sRole} | **{$sAct}** | **{$sApp}** | {$sVer} | {$sUnver} |\n";
                             }
                             $out .= "\n*(Note: Service providers can offer multiple services simultaneously, such as Dog Walking + Pet Sitting, so the sum across categories exceeds the deduplicated unique provider count of " . number_format($act) . ".)*\n\n";
                         }
@@ -3944,7 +4252,7 @@ class GeminiAnalyst
                         $out .= "##### 📊 Customer Engagement & Conversion Funnel Lifecycle (Mutually Exclusive Ground Truth)\n\n";
                         $out .= "• **Total Registered Platform Users**: **{$totReg}** (100%)\n";
                         $out .= "  ├── **Users Who Have NEVER Made a Booking / Request**: **{$neverBooked}** ({$pctNever}% of registered users)\n";
-                        $out .= "  │     • Completed Profile Clients (0 Bookings): **{$compNever}** (Registered in Admin `/users` but have not placed any request)\n";
+                        $out .= "  │     • Completed Profile Clients (0 Bookings): **{$compNever}** (Completed profile registration but have not placed any request)\n";
                         $out .= "  │     • Incomplete App Signups (0 Bookings): **{$incompNever}** (Downloaded app & entered phone/OTP but dropped off without booking)\n";
                         $out .= "  └── **Users Who Placed at Least 1 Booking / Service Request**: **{$post}**\n";
                         $out .= "        ├── **Confirmed & Completed Booking Customers**: **{$confOrComp}** (Completed: {$completedCust}, Currently Active/Assigned: {$activeCust})\n";
@@ -4394,25 +4702,181 @@ class GeminiAnalyst
                 foreach ($items as $it) {
                     $d = $it['data'] ?? [];
                     $dr = ucwords(str_replace('_', ' ', $it['args']['date_range'] ?? 'All Time'));
-                    $totProv = $d['total_registered_providers'] ?? 0;
-                    $paidProv = $d['paid_service_providers'] ?? 0;
-                    $pendProv = $d['pending_service_providers'] ?? 0;
-                    $totFee = "₹" . number_format($d['total_registration_fee_inr'] ?? 0, 2);
+                    $paidTxns = (int)($d['successful_transactions'] ?? ($d['paid_transactions_count'] ?? 0));
+                    $totTxns  = (int)($d['total_transactions'] ?? $paidTxns);
+                    $totCust  = (int)($d['total_customers'] ?? ($d['period_paid_providers_count'] ?? 0));
+                    $totFee   = "₹" . number_format($d['total_amount_inr'] ?? ($d['total_registration_fee_inr'] ?? 0), 2);
+                    $avgTxn   = "₹" . number_format($d['avg_transaction_amount_inr'] ?? 0, 2);
+                    $totGst   = "₹" . number_format($d['total_gst_inr'] ?? 0, 2);
+                    $pendTxns = (int)($d['pending_transactions_count'] ?? 0);
+                    $failTxns = (int)($d['failed_transactions_count'] ?? 0);
 
-                    $out .= "• **Total Registered Service Providers**: **{$totProv}**\n";
-                    $out .= "• **Providers Paid Registration Fee**: **{$paidProv}** (Total Fee Collected: **{$totFee}**)\n";
-                    $out .= "• **Providers with Fee Pending**: **{$pendProv}**\n\n";
+                    $out .= "### Service Provider Payments Summary ({$dr})\n\n";
+                    $out .= "| Metric | Value | Description |\n";
+                    $out .= "| :--- | :---: | :--- |\n";
+                    $out .= "| **Successful Payments** | **{$paidTxns}** | Completed registration & verification payments |\n";
+                    $out .= "| **Total Amount Collected** | **{$totFee}** | Net registration revenue (includes {$totGst} GST) |\n";
+                    $out .= "| **Paid Providers** | **{$totCust}** | Distinct service providers who completed payment |\n";
+                    $out .= "| **Average Payment** | **{$avgTxn}** | Standard registration fee (₹49 + 18% GST) |\n\n";
 
-                    if (!empty($d['category_breakdown'])) {
-                        $out .= "##### Registration Fee Breakdown by Service Category\n\n";
+                    if (!empty($d['service_registration_breakdown'])) {
+                        $out .= "### Service Category Breakdown\n\n";
+                        $out .= "| Service Type | Successful Payments | Amount Collected |\n";
+                        $out .= "| :--- | :---: | :---: |\n";
+                        foreach ($d['service_registration_breakdown'] as $sb) {
+                            $sName = $sb['service'] ?? 'Registration';
+                            $sCnt  = (int)($sb['paid_transactions'] ?? 0);
+                            $sAmt  = "₹" . number_format($sb['amount_inr'] ?? 0, 2);
+                            $out .= "| **{$sName}** | **{$sCnt}** | **{$sAmt}** |\n";
+                        }
+                        $out .= "\n";
+                    } elseif (!empty($d['category_breakdown'])) {
+                        $out .= "### Registration Fee Breakdown by Category\n\n";
                         $out .= "| Service Registration Category | Status | Transactions | Total Fee Collected |\n";
-                        $out .= "| :--- | :---: | :---: | :---: |\n";
+                        $out .= "| :--- | :---: | :---: |\n";
                         foreach ($d['category_breakdown'] as $cb) {
                             $clabel = $cb['category_label'] ?? 'General';
                             $cst    = $cb['status'] ?? 'Paid';
                             $ccnt   = $cb['transaction_count'] ?? 0;
                             $camt   = "₹" . number_format($cb['amount_inr'] ?? 0, 2);
                             $out .= "| **{$clabel}** | `{$cst}` | {$ccnt} | **{$camt}** |\n";
+                        }
+                        $out .= "\n";
+                    }
+
+                    if ($pendTxns > 0 || $failTxns > 0) {
+                        $out .= "### Payment Status Breakdown\n\n";
+                        $out .= "- **Successful**: **{$paidTxns}** payments ({$totFee})\n";
+                        if ($pendTxns > 0) {
+                            $pendAmt = "₹" . number_format(($d['status_summary']['pending']['amount'] ?? 0), 2);
+                            $out .= "- **Pending**: **{$pendTxns}** payments ({$pendAmt})\n";
+                        }
+                        if ($failTxns > 0) {
+                            $failAmt = "₹" . number_format(($d['status_summary']['failed']['amount'] ?? 0), 2);
+                            $out .= "- **Failed / Incomplete**: **{$failTxns}** attempts ({$failAmt})\n";
+                        }
+                        $out .= "\n";
+                    }
+
+                    if (!empty($d['sample_transactions'])) {
+                        $out .= "### Recent Successful SP Payments ({$dr})\n\n";
+                        $out .= "| S.No. | Transaction ID | Service Provider | Paid Amount | GST (18%) | Service Type | Payment Mode | Date |\n";
+                        $out .= "| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :--- |\n";
+                        $sno = 1;
+                        foreach (array_slice($d['sample_transactions'], 0, 15) as $stx) {
+                            $txId   = $stx['transaction_id'] ?? 'N/A';
+                            $pName  = $stx['provider_name'] ?? 'Provider';
+                            $pPhone = !empty($stx['provider_phone']) ? " ({$stx['provider_phone']})" : '';
+                            $pAmt   = "₹" . number_format($stx['paid_amount'] ?? 0, 2);
+                            $pGst   = "₹" . number_format($stx['gst'] ?? 0, 2);
+                            $sType  = $stx['service_type'] ?? 'Registration';
+                            $pMode  = $stx['payment_mode'] ?? 'UPI';
+                            $pDate  = $stx['date'] ?? 'N/A';
+                            $out .= "| {$sno} | **{$txId}** | {$pName}{$pPhone} | **{$pAmt}** | {$pGst} | {$sType} | {$pMode} | {$pDate} |\n";
+                            $sno++;
+                        }
+                        $out .= "\n";
+                    }
+                }
+            } elseif ($name === 'booking_root_cause_analyzer') {
+                foreach ($items as $it) {
+                    $d = $it['data'] ?? [];
+                    $tot = (int)($d['total_affected'] ?? 0);
+                    $focusLbl = ucfirst((string)($d['focus'] ?? 'all'));
+                    $out .= "Here is the **Root-Cause Analysis ({$focusLbl})** across **{$tot} affected bookings** (Estimated Lost GMV: **{$d['total_lost_gmv_inr']}**):\n\n";
+                    $out .= "• **Cancelled**: **" . number_format($d['cancelled_count'] ?? 0) . "** | **Halted**: **" . number_format($d['halted_count'] ?? 0) . "** | **Deleted**: **" . number_format($d['deleted_count'] ?? 0) . "**\n\n";
+                    if (!empty($d['root_causes'])) {
+                        $out .= "##### Top Root Causes\n\n| Root Cause | Category | Bookings | Share | Lost GMV |\n| :--- | :--- | :---: | :---: | :---: |\n";
+                        foreach ($d['root_causes'] as $rc) {
+                            $out .= "| **{$rc['root_cause_code']}** | {$rc['category']} | **" . number_format($rc['count']) . "** | {$rc['share_pct']} | {$rc['lost_gmv_inr']} |\n";
+                        }
+                        $out .= "\n";
+                    }
+                    if (!empty($d['call_complaint_themes'])) {
+                        $out .= "##### Call Recording Complaint Themes\n";
+                        foreach ($d['call_complaint_themes'] as $th) {
+                            $out .= "• **{$th['theme']}**: {$th['mentions']} mentions\n";
+                        }
+                        $out .= "\n";
+                    }
+                }
+            } elseif ($name === 'sp_non_attendance_analyzer') {
+                foreach ($items as $it) {
+                    $d = $it['data'] ?? [];
+                    $out .= "Here is the **Service Provider Non-Attendance & Delivery Drop-off Analysis**:\n\n";
+                    $out .= "• **Total SP Strikes**: **" . number_format($d['total_strikes'] ?? 0) . "** | **SPs Currently on Hold**: **" . number_format($d['providers_on_hold'] ?? 0) . "** | **SP No-Show Bookings**: **" . number_format($d['sp_no_show_bookings_count'] ?? 0) . "**\n";
+                    $out .= "• **Approved Leaves**: **" . number_format($d['provider_leaves_count'] ?? 0) . "** | **Paused Services**: **" . number_format($d['paused_services_count'] ?? 0) . "**\n";
+                    $lk = $d['call_leakage_signals'] ?? [];
+                    $out .= "• **Off-Platform / Leakage Signals**: Off-App Payment **" . ($lk['off_platform_payment'] ?? 0) . "**, Contact Sharing **" . ($lk['contact_sharing'] ?? 0) . "**, Outside Request **" . ($lk['outside_service_request'] ?? 0) . "**\n\n";
+                    if (!empty($d['strike_reasons'])) {
+                        $out .= "##### Top Strike & Non-Attendance Reasons\n\n| Type | Reason | Count |\n| :--- | :--- | :---: |\n";
+                        foreach (array_slice($d['strike_reasons'], 0, 8) as $sr) {
+                            $out .= "| {$sr['strike_type']} | {$sr['reason']} | **" . number_format($sr['cnt']) . "** |\n";
+                        }
+                        $out .= "\n";
+                    }
+                }
+            } elseif ($name === 'funnel_and_dropoff_deep_dive') {
+                foreach ($items as $it) {
+                    $d = $it['data'] ?? [];
+                    $out .= "Here is the **End-to-End Funnel & Drop-off Analysis** (Lost GMV: **{$d['total_lost_gmv_inr']}**):\n\n";
+                    if (!empty($d['funnel_stages'])) {
+                        $out .= "| Funnel Stage | Bookings |\n| :--- | :---: |\n";
+                        foreach ($d['funnel_stages'] as $fs) {
+                            $out .= "| **{$fs['stage']}** | **" . number_format($fs['count']) . "** |\n";
+                        }
+                        $out .= "\n";
+                    }
+                    if (!empty($d['top_dropoff_causes'])) {
+                        $out .= "##### Primary Drop-off Drivers\n";
+                        foreach (array_slice($d['top_dropoff_causes'], 0, 6) as $dc) {
+                            $out .= "• **{$dc['root_cause_code']}**: {$dc['count']} ({$dc['share_pct']}) — {$dc['lost_gmv_inr']}\n";
+                        }
+                    }
+                }
+            } elseif ($name === 'monthly_booking_trend') {
+                foreach ($items as $it) {
+                    $d = $it['data'] ?? [];
+                    $rawDr = $d['date_range'] ?? ($it['args']['date_range'] ?? '2026');
+                    if (str_starts_with(strtolower($rawDr), 'custom:')) {
+                        $drParts = explode(':', $rawDr);
+                        $dr = (count($drParts) === 3)
+                            ? date('M Y', strtotime($drParts[1])) . ' – ' . date('M Y', strtotime($drParts[2]))
+                            : ucwords(str_replace('_', ' ', $rawDr));
+                    } else {
+                        $dr = ucwords(str_replace('_', ' ', $rawDr));
+                    }
+                    $peakM = $d['highest_booking_month'] ?? 'N/A';
+                    $peakReq = (int)($d['highest_month_requests'] ?? 0);
+                    $totReq = (int)($d['total_service_requests'] ?? ($d['total_requests_in_period'] ?? 0));
+                    $conf = (int)($d['total_confirmed_paid'] ?? 0);
+                    $pip = (int)($d['total_new_pipeline'] ?? 0);
+                    $halt = (int)($d['total_halted'] ?? 0);
+                    $canc = (int)($d['total_cancelled'] ?? 0);
+                    $del = (int)($d['total_deleted_requests'] ?? 0);
+                    $totVal = "₹" . number_format($d['total_requested_value_inr'] ?? 0, 2);
+
+                    $out .= "Between the analyzed period ({$dr}), the platform received a total of **{$totReq}** service requests (Total Value: **{$totVal}**).\n\n";
+                    $out .= "• **Highest / Peak Booking Requests Month**: **{$peakM}** with **{$peakReq} service requests**\n";
+                    $out .= "• **Confirmed & Paid Bookings**: **{$conf}**\n";
+                    $out .= "• **Unpaid / New Pipeline Requests**: **{$pip}**\n";
+                    $out .= "• **Halted Requests**: **{$halt}** | **Cancelled**: **{$canc}** | **Deleted**: **{$del}**\n\n";
+
+                    if (!empty($d['monthly_trend'])) {
+                        $out .= "##### Month-over-Month Booking Request Trend\n\n";
+                        $out .= "| Month | Total Requests Created | Active / Confirmed | New / Pipeline | Halted | Cancelled | Deleted |\n";
+                        $out .= "| :--- | :---: | :---: | :---: | :---: | :---: |\n";
+                        foreach ($d['monthly_trend'] as $mt) {
+                            $mLabel = $mt['month_name'] ?? ($mt['month_key'] ?? 'N/A');
+                            $mTot = (int)($mt['total_requests'] ?? 0);
+                            $mConf = (int)($mt['confirmed_paid_bookings'] ?? 0);
+                            $mNew = (int)($mt['new_requests'] ?? 0);
+                            $mHalt = (int)($mt['halted_bookings'] ?? 0);
+                            $mCanc = (int)($mt['cancelled_bookings'] ?? 0);
+                            $mDel = (int)($mt['deleted_requests'] ?? 0);
+                            $isPeak = ($mLabel === $peakM || ($mt['month_key'] ?? '') === ($d['highest_month_details']['month_key'] ?? ''));
+                            $peakTag = $isPeak ? " 🏆 *(Peak)*" : "";
+                            $out .= "| **{$mLabel}**{$peakTag} | **{$mTot}** | {$mConf} | {$mNew} | {$mHalt} | {$mCanc} | {$mDel} |\n";
                         }
                         $out .= "\n";
                     }
@@ -5378,14 +5842,14 @@ class GeminiAnalyst
                     $fcats   = $d['failure_categories'] ?? [];
                     $modes   = $d['payment_modes'] ?? [];
 
-                    $out .= "##### 💳 Payment Transactions Performance Overview (Admin Panel /payments)\n\n";
+                    $out .= "### 💳 Payment Transactions Performance Overview\n\n";
                     $out .= "• **Total Booking Transactions**: **" . number_format($totTxns) . "** attempts logged\n";
                     $out .= "• **Total Transaction Volume**: **{$totAmt}**\n";
                     $out .= "• **Total Unique Customers**: **" . number_format($custCnt) . "** pet parents\n";
                     $out .= "• **Average Transaction Value**: **{$avgTxn}**\n\n";
 
-                    $out .= "##### Status Breakdown (Matching Admin Panel Tabs)\n\n";
-                    $out .= "| Status Tab | Transactions Count | Share (%) | Total Amount |\n";
+                    $out .= "### Payment Status Breakdown\n\n";
+                    $out .= "| Status | Transactions Count | Share (%) | Total Amount |\n";
                     $out .= "| :--- | :---: | :---: | :---: |\n";
                     $out .= "| **Success** | **" . ($tabs['success']['count'] ?? 0) . "** | " . ($tabs['success']['percentage'] ?? 0) . "% | " . ($tabs['success']['amount_inr'] ?? '₹0.00') . " |\n";
                     $out .= "| **Pending / Active** | **" . ($tabs['pending']['count'] ?? 0) . "** | " . ($tabs['pending']['percentage'] ?? 0) . "% | " . ($tabs['pending']['amount_inr'] ?? '₹0.00') . " |\n";
@@ -5395,7 +5859,7 @@ class GeminiAnalyst
 
                     $failedCount = $tabs['failed']['count'] ?? 0;
                     if ($failedCount > 0 && !empty($fcats)) {
-                        $out .= "##### 🔍 Failure Root Cause Analysis ({$failedCount} Failed/Dropped Attempts)\n\n";
+                        $out .= "### 🔍 Payment Failure Analysis ({$failedCount} Unsuccessful Attempts)\n\n";
                         $out .= "| Failure Category | Cases | Share (%) | Root Cause & Description |\n";
                         $out .= "| :--- | :---: | :---: | :--- |\n";
                         foreach ($fcats as $fName => $fInfo) {

@@ -12,6 +12,7 @@ use Config\Database;
 class MySQLMetrics
 {
     private $db;
+    private static bool $viewEnsured = false;
 
     public function __construct()
     {
@@ -39,6 +40,9 @@ class MySQLMetrics
      */
     public function ensureViewExists(): void
     {
+        if (self::$viewEnsured) {
+            return;
+        }
         $this->ensureConnection();
         try {
             // Check if v_bookings_overview already exists as a VIEW with provider_id
@@ -48,8 +52,9 @@ class MySQLMetrics
                 if (strtoupper($tableType) === 'VIEW') {
                     $createViewStr = $this->db->query("SHOW CREATE VIEW v_bookings_overview")->getRowArray();
                     $viewDef = array_values($createViewStr ?? [])[1] ?? '';
-                    if (str_contains($viewDef, 'bid_amount')) {
-                        return; // View already updated with quotation bid_amount logic
+                    if (str_contains($viewDef, 'bid_amount') && str_contains($viewDef, 'repost')) {
+                        self::$viewEnsured = true;
+                        return; // View already updated with quotation bid_amount logic and repost column
                     }
                 }
                 if (strtoupper($tableType) === 'BASE TABLE') {
@@ -80,6 +85,7 @@ class MySQLMetrics
               CAST(ua.zip_code AS CHAR) COLLATE utf8mb4_unicode_ci AS pincode,
               CAST(s.name AS CHAR) COLLATE utf8mb4_unicode_ci AS service_name,
               CAST(wsb.cancel_reason AS CHAR) COLLATE utf8mb4_unicode_ci AS cancel_reason,
+              COALESCE(wsb.repost, 0) AS repost,
               wsb.created_at,
               wsb.updated_at,
               CASE WHEN wsb.is_deleted = 1 THEN 1 ELSE 0 END AS is_deleted
@@ -112,6 +118,7 @@ class MySQLMetrics
               CAST(ua.zip_code AS CHAR) COLLATE utf8mb4_unicode_ci AS pincode,
               CAST(s.name AS CHAR) COLLATE utf8mb4_unicode_ci AS service_name,
               CAST(gsb.cancel_reason AS CHAR) COLLATE utf8mb4_unicode_ci AS cancel_reason,
+              COALESCE(gsb.repost, 0) AS repost,
               gsb.created_at,
               gsb.updated_at,
               CASE WHEN gsb.is_deleted = 1 THEN 1 ELSE 0 END AS is_deleted
@@ -144,6 +151,7 @@ class MySQLMetrics
               CAST(ua.zip_code AS CHAR) COLLATE utf8mb4_unicode_ci AS pincode,
               CAST(s.name AS CHAR) COLLATE utf8mb4_unicode_ci AS service_name,
               CAST(tsb.cancel_reason AS CHAR) COLLATE utf8mb4_unicode_ci AS cancel_reason,
+              COALESCE(tsb.repost, 0) AS repost,
               tsb.created_at,
               tsb.updated_at,
               CASE WHEN tsb.is_deleted = 1 THEN 1 ELSE 0 END AS is_deleted
@@ -176,6 +184,7 @@ class MySQLMetrics
               CAST(ua.zip_code AS CHAR) COLLATE utf8mb4_unicode_ci AS pincode,
               CAST(s.name AS CHAR) COLLATE utf8mb4_unicode_ci AS service_name,
               CAST(NULL AS CHAR) COLLATE utf8mb4_unicode_ci AS cancel_reason,
+              0 AS repost,
               bsb.created_at,
               bsb.updated_at,
               CASE WHEN bsb.is_deleted = 1 THEN 1 ELSE 0 END AS is_deleted
@@ -208,6 +217,7 @@ class MySQLMetrics
               CAST(ua.zip_code AS CHAR) COLLATE utf8mb4_unicode_ci AS pincode,
               CAST(s.name AS CHAR) COLLATE utf8mb4_unicode_ci AS service_name,
               CAST(ssb.cancel_reason AS CHAR) COLLATE utf8mb4_unicode_ci AS cancel_reason,
+              COALESCE(ssb.repost, 0) AS repost,
               ssb.created_at,
               ssb.updated_at,
               CASE WHEN ssb.is_deleted = 1 THEN 1 ELSE 0 END AS is_deleted
@@ -215,6 +225,7 @@ class MySQLMetrics
             LEFT JOIN users u ON u.id = ssb.user_id
             LEFT JOIN user_addresses ua ON ua.id = ssb.address_id
             LEFT JOIN services s ON s.id = ssb.service_id");
+            self::$viewEnsured = true;
         } catch (\Throwable $e) {
             log_message('error', 'Failed to update v_bookings_overview view collation: ' . $e->getMessage());
         }
@@ -247,6 +258,25 @@ class MySQLMetrics
         }
 
         return $type;
+    }
+
+    /**
+     * Helper to normalize multiple service_type inputs (e.g. 'walking,training' or 'walking & training')
+     */
+    private function normalizeServiceTypes(?string $serviceType): array
+    {
+        if (!$serviceType || strtolower(trim($serviceType)) === 'all') {
+            return [];
+        }
+        $parts = preg_split('/[,&]|(?:\s+and\s+)/i', $serviceType);
+        $res = [];
+        foreach ($parts as $p) {
+            $norm = $this->normalizeServiceType(trim($p));
+            if ($norm) {
+                $res[] = $norm;
+            }
+        }
+        return array_values(array_unique($res));
     }
 
     /**
@@ -290,17 +320,26 @@ class MySQLMetrics
     public function bookings_summary(string $date_range = '30_days', ?string $service_type = null, ?string $status = null, ?string $area = null, ?string $city = null, ?string $start_date = null, ?string $end_date = null): array
     {
         $this->ensureConnection();
-        $normType = $this->normalizeServiceType($service_type);
+        $normTypes = $this->normalizeServiceTypes($service_type);
+        $normType = count($normTypes) === 1 ? $normTypes[0] : null;
 
         $allBuilder = $this->db->table('v_bookings_overview');
         $this->applyBookingDateFilter($allBuilder, $date_range, $start_date, $end_date);
 
-        if ($normType) {
-            $allBuilder->where('service_type', $normType);
+        if (!empty($normTypes)) {
+            if (count($normTypes) === 1) {
+                $allBuilder->where('service_type', $normTypes[0]);
+            } else {
+                $allBuilder->whereIn('service_type', $normTypes);
+            }
         }
 
         if (!empty($area) && strtolower($area) !== 'all') {
-            $allBuilder->like('city', trim($area));
+            $areaTerm = trim($area);
+            $allBuilder->groupStart()
+                ->like('area', $areaTerm)
+                ->orLike('landmark', $areaTerm)
+                ->groupEnd();
         }
 
         if (!empty($city) && strtolower($city) !== 'all') {
@@ -498,8 +537,12 @@ class MySQLMetrics
         $listBuilder = $this->db->table('v_bookings_overview');
         $this->applyBookingDateFilter($listBuilder, $date_range, $start_date, $end_date);
 
-        if ($normType) {
-            $listBuilder->where('service_type', $normType);
+        if (!empty($normTypes)) {
+            if (count($normTypes) === 1) {
+                $listBuilder->where('service_type', $normTypes[0]);
+            } else {
+                $listBuilder->whereIn('service_type', $normTypes);
+            }
         }
 
         if (!empty($area) && strtolower($area) !== 'all') {
@@ -704,12 +747,205 @@ class MySQLMetrics
 
         $newRequestsGovernance = "DATABASE ACCURACY NOTICE: The live database currently contains {$platformNewRequests} total open/pending requests platform-wide (status='New', matching the {$platformNewRequests} badge on Admin /bookingRequests). Of these: Hyderabad city has {$hydCityNewCount} requests (2 walking, 4 training), Secunderabad/suburbs have " . ($greaterHydNewCount - $hydCityNewCount) . " requests (Greater Hyderabad total = {$greaterHydNewCount}), and other cities have " . ($platformNewRequests - $greaterHydNewCount) . " requests. NEVER state that {$activeStatusCounts['new']} is the total 'across all cities'.";
 
+        // Breakdown by Service Start Date (service_start_date) - matching Admin Panel's default toolbar date filter
+        $serviceDateBreakdown = [
+            'total_bookings'   => 0,
+            'new_requests'     => 0,
+            'active_confirmed' => 0,
+            'halted'           => 0,
+            'onhold'           => 0,
+            'cancelled'        => 0,
+            'completed'        => 0,
+            'deleted'          => 0,
+            'by_service'       => []
+        ];
+
+        try {
+            [$sStart, $sEnd] = DateRangeHelper::resolve($date_range, $start_date, $end_date);
+            if ($sStart !== null || $sEnd !== null) {
+                $sDateBuilder = $this->db->table('v_bookings_overview');
+                if ($sStart !== null && $sEnd !== null) {
+                    $sDateBuilder->where('service_start_date >=', substr($sStart, 0, 10));
+                    $sDateBuilder->where('service_start_date <=', substr($sEnd, 0, 10));
+                } elseif ($sStart !== null) {
+                    $sDateBuilder->where('service_start_date >=', substr($sStart, 0, 10));
+                } elseif ($sEnd !== null) {
+                    $sDateBuilder->where('service_start_date <=', substr($sEnd, 0, 10));
+                }
+
+                if (!empty($normTypes)) {
+                    if (count($normTypes) === 1) {
+                        $sDateBuilder->where('service_type', $normTypes[0]);
+                    } else {
+                        $sDateBuilder->whereIn('service_type', $normTypes);
+                    }
+                }
+                if (!empty($area) && strtolower($area) !== 'all') {
+                    $sDateBuilder->like('city', trim($area));
+                }
+                if (!empty($city) && strtolower($city) !== 'all') {
+                    $sDateBuilder->like('city', trim($city));
+                }
+
+                $sDateBuilder->select('service_type, status, is_deleted, COUNT(*) as cnt');
+                $sDateBuilder->groupBy('service_type, status, is_deleted');
+                $sDateRows = $sDateBuilder->get()->getResultArray();
+
+                foreach ($sDateRows as $sr) {
+                    $c = (int)$sr['cnt'];
+                    $st = strtolower(trim($sr['status'] ?? ''));
+                    $isD = !empty($sr['is_deleted']) && (int)$sr['is_deleted'] === 1;
+                    $stype = strtolower(trim($sr['service_type'] ?? 'general'));
+
+                    $serviceDateBreakdown['total_bookings'] += $c;
+                    if ($isD) {
+                        $serviceDateBreakdown['deleted'] += $c;
+                    } else {
+                        if (in_array($st, ['new', 'request', 'requests', 'bookingrequests', 'pending'])) {
+                            $serviceDateBreakdown['new_requests'] += $c;
+                        } elseif (in_array($st, ['in progress', 'in-progress', 'confirmed', 'accepted', 'assigned', 'active', 'ongoing'])) {
+                            $serviceDateBreakdown['active_confirmed'] += $c;
+                        } elseif (in_array($st, ['halted', 'halt'])) {
+                            $serviceDateBreakdown['halted'] += $c;
+                        } elseif (in_array($st, ['onhold', 'on hold', 'on_hold', 'hold', 'paused', 'stopped'])) {
+                            $serviceDateBreakdown['onhold'] += $c;
+                        } elseif (in_array($st, ['cancelled', 'canceled'])) {
+                            $serviceDateBreakdown['cancelled'] += $c;
+                        } elseif (in_array($st, ['completed', 'complete', 'finished', 'done'])) {
+                            $serviceDateBreakdown['completed'] += $c;
+                        }
+                    }
+                    if (!isset($serviceDateBreakdown['by_service'][$stype])) {
+                        $serviceDateBreakdown['by_service'][$stype] = 0;
+                    }
+                    $serviceDateBreakdown['by_service'][$stype] += $c;
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'serviceDateBreakdown error: ' . $e->getMessage());
+        }
+
+        // All-Time Current View in Admin Panel Tabs
+        $allTimeTabs = [
+            'new_requests' => 0,
+            'in_progress'  => 0,
+            'halted'       => 0,
+            'completed'    => 0,
+            'cancelled'    => 0,
+            'deleted'      => 0
+        ];
+        try {
+            $tabBuilder = $this->db->table('v_bookings_overview');
+            if (!empty($normTypes)) {
+                if (count($normTypes) === 1) {
+                    $tabBuilder->where('service_type', $normTypes[0]);
+                } else {
+                    $tabBuilder->whereIn('service_type', $normTypes);
+                }
+            }
+            if (!empty($area) && strtolower($area) !== 'all') {
+                $tabBuilder->like('city', trim($area));
+            }
+            if (!empty($city) && strtolower($city) !== 'all') {
+                $tabBuilder->like('city', trim($city));
+            }
+            $tabRows = $tabBuilder->select('is_deleted, status, COUNT(*) as cnt')
+                ->groupBy('is_deleted, status')
+                ->get()
+                ->getResultArray();
+            foreach ($tabRows as $tr) {
+                $c = (int)$tr['cnt'];
+                $st = strtolower(trim($tr['status'] ?? ''));
+                $isD = !empty($tr['is_deleted']) && (int)$tr['is_deleted'] === 1;
+                if ($isD) {
+                    $allTimeTabs['deleted'] += $c;
+                } else {
+                    if (in_array($st, ['new', 'request', 'requests', 'bookingrequests', 'pending'])) {
+                        $allTimeTabs['new_requests'] += $c;
+                    } elseif (in_array($st, ['in progress', 'in-progress', 'confirmed', 'accepted', 'assigned', 'active', 'ongoing'])) {
+                        $allTimeTabs['in_progress'] += $c;
+                    } elseif (in_array($st, ['halted', 'halt'])) {
+                        $allTimeTabs['halted'] += $c;
+                    } elseif (in_array($st, ['completed', 'complete', 'finished', 'done'])) {
+                        $allTimeTabs['completed'] += $c;
+                    } elseif (in_array($st, ['cancelled', 'canceled'])) {
+                        $allTimeTabs['cancelled'] += $c;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'allTimeTabs error: ' . $e->getMessage());
+        }
+
+        // Monthly trend breakdown across the queried date range
+        $monthlyTrend = [];
+        $highestMonthInSummary = null;
+        try {
+            $mbBuilder = $this->db->table('v_bookings_overview');
+            $this->applyBookingDateFilter($mbBuilder, $date_range, $start_date, $end_date, 'created_at');
+            if (!empty($normTypes)) {
+                if (count($normTypes) === 1) {
+                    $mbBuilder->where('service_type', $normTypes[0]);
+                } else {
+                    $mbBuilder->whereIn('service_type', $normTypes);
+                }
+            }
+            if (!empty($area) && strtolower($area) !== 'all') {
+                $mbBuilder->like('city', trim($area));
+            }
+            if (!empty($city) && strtolower($city) !== 'all') {
+                $mbBuilder->like('city', trim($city));
+            }
+            $mRows = $mbBuilder->select('
+                DATE_FORMAT(created_at, "%Y-%m") as month_key,
+                DATE_FORMAT(created_at, "%M %Y") as month_name,
+                COUNT(*) as total_requests,
+                SUM(CASE WHEN (is_deleted = 0 OR is_deleted IS NULL) THEN 1 ELSE 0 END) as active_requests,
+                SUM(CASE WHEN is_deleted = 1 THEN 1 ELSE 0 END) as deleted_requests,
+                SUM(CASE WHEN LOWER(status) IN ("confirmed", "completed") AND (is_deleted = 0 OR is_deleted IS NULL) THEN 1 ELSE 0 END) as confirmed_paid_bookings,
+                SUM(CASE WHEN LOWER(status) IN ("cancelled", "canceled") AND (is_deleted = 0 OR is_deleted IS NULL) THEN 1 ELSE 0 END) as cancelled_bookings,
+                SUM(CASE WHEN LOWER(status) IN ("halted", "onhold", "on hold") AND (is_deleted = 0 OR is_deleted IS NULL) THEN 1 ELSE 0 END) as halted_bookings,
+                SUM(CASE WHEN LOWER(status) IN ("new", "request", "pending") AND (is_deleted = 0 OR is_deleted IS NULL) THEN 1 ELSE 0 END) as new_requests,
+                ROUND(SUM(COALESCE(total_amount, 0)), 2) as total_value_inr
+            ', false)
+                ->groupBy('month_key, month_name')
+                ->orderBy('month_key', 'ASC')
+                ->get()
+                ->getResultArray() ?: [];
+
+            foreach ($mRows as &$mr) {
+                $mr['total_requests'] = (int)$mr['total_requests'];
+                $mr['active_requests'] = (int)$mr['active_requests'];
+                $mr['deleted_requests'] = (int)$mr['deleted_requests'];
+                $mr['confirmed_paid_bookings'] = (int)$mr['confirmed_paid_bookings'];
+                $mr['cancelled_bookings'] = (int)$mr['cancelled_bookings'];
+                $mr['halted_bookings'] = (int)$mr['halted_bookings'];
+                $mr['new_requests'] = (int)$mr['new_requests'];
+                $mr['total_value_inr'] = round((float)$mr['total_value_inr'], 2);
+
+                if ($highestMonthInSummary === null || $mr['total_requests'] > $highestMonthInSummary['total_requests']) {
+                    $highestMonthInSummary = [
+                        'month_name'     => $mr['month_name'],
+                        'month_key'      => $mr['month_key'],
+                        'total_requests' => $mr['total_requests'],
+                    ];
+                }
+            }
+            unset($mr);
+            $monthlyTrend = $mRows;
+        } catch (\Throwable $e) {
+            log_message('error', 'monthlyTrend error in bookings_summary: ' . $e->getMessage());
+        }
+
         return [
             'metric'                             => 'bookings_summary',
             'date_range'                         => $date_range,
             'service_filter'                     => $service_type ?: 'all',
             'status_filter'                      => $status ?: 'all',
             'city_filter'                        => $city ?: 'all',
+            'highest_booking_month'              => $highestMonthInSummary ? $highestMonthInSummary['month_name'] : 'N/A',
+            'highest_month_requests'             => $highestMonthInSummary ? $highestMonthInSummary['total_requests'] : 0,
+            'monthly_trend'                      => $monthlyTrend,
             'total_service_requests'             => $totalAll,
             'total_bookings'                     => $activeCount,
             'total_active_bookings'              => $activeCount,
@@ -735,6 +971,30 @@ class MySQLMetrics
             'hyderabad_city_new_requests'        => $hydCityNewCount,
             'greater_hyderabad_new_requests'     => $greaterHydNewCount,
             'new_requests_governance_notice'     => $newRequestsGovernance,
+            'service_date_breakdown'             => $serviceDateBreakdown,
+            'admin_panel_tabs_all_time'          => $allTimeTabs,
+            'admin_filter_reconciliation'        => [
+                'by_booking_date_created_at' => [
+                    'total_service_requests' => $totalAll,
+                    'new_requests'           => $activeStatusCounts['new'],
+                    'active_confirmed'       => $activeStatusCounts['confirmed'],
+                    'halted'                 => $activeStatusCounts['halted'],
+                    'cancelled'              => $activeStatusCounts['cancelled'],
+                    'deleted'                => $deletedCount,
+                    'completed'              => $activeStatusCounts['completed']
+                ],
+                'by_service_date_service_start_date' => [
+                    'total_bookings'         => $serviceDateBreakdown['total_bookings'],
+                    'new_requests'           => $serviceDateBreakdown['new_requests'],
+                    'active_confirmed'       => $serviceDateBreakdown['active_confirmed'],
+                    'halted'                 => $serviceDateBreakdown['halted'],
+                    'cancelled'              => $serviceDateBreakdown['cancelled'],
+                    'deleted'                => $serviceDateBreakdown['deleted'],
+                    'completed'              => $serviceDateBreakdown['completed']
+                ],
+                'all_time_tabs_current_view' => $allTimeTabs,
+                'explanation' => "In the Admin Panel toolbar, dateTypeFilter defaults to 'Service Date' (service_start_date) for Bookings tabs (/bookings/in_progress, /halted, etc.) and 'Booking Date' (created_at) for New Requests (/bookingRequests). When no date filter is applied, tab badges display All-Time totals."
+            ],
             'missed_bookings'                    => $activeStatusCounts['missed'],
             'other_bookings'                     => $activeStatusCounts['other'],
             'deleted_bookings'                   => $deletedCount,
@@ -778,7 +1038,7 @@ class MySQLMetrics
         ];
 
         $activeStatuses = ['accepted', 'confirmed', 'in progress', 'in-progress', 'assigned', 'active', 'pending'];
-        $onholdStatuses = ['onhold', 'on hold', 'on_hold', 'hold', 'paused', 'pending'];
+        $onholdStatuses = ['onhold', 'on hold', 'on_hold', 'hold', 'paused'];
 
         $breakdown = [];
         $onholdBreakdown = [];
@@ -1011,6 +1271,128 @@ class MySQLMetrics
             'metric'       => 'daily_booking_trend',
             'date_range'   => $date_range,
             'daily_trends' => $rows
+        ];
+    }
+
+    /**
+     * Monthly booking requests & volume trend over any time window (e.g., Jan 2026 to Nov 2026).
+     * Calculates deterministic month-by-month request counts, active vs deleted breakdown,
+     * status transitions (confirmed, halted, cancelled), total value, and detects peak (highest) and lowest months.
+     */
+    public function monthly_booking_trend(string $date_range = '2026', ?string $service_type = null, ?string $start_date = null, ?string $end_date = null, ?string $status = null): array
+    {
+        $this->ensureConnection();
+        $this->ensureViewExists();
+
+        $builder = $this->db->table('v_bookings_overview');
+
+        $this->applyBookingDateFilter($builder, $date_range, $start_date, $end_date, 'created_at');
+
+        $normTypes = $this->normalizeServiceTypes($service_type);
+        if (!empty($normTypes)) {
+            if (count($normTypes) === 1) {
+                $builder->where('service_type', $normTypes[0]);
+            } else {
+                $builder->whereIn('service_type', $normTypes);
+            }
+        }
+
+        if (!empty($status) && strtolower($status) !== 'all' && strtolower($status) !== 'new_requests') {
+            $builder->where('LOWER(status)', strtolower(trim($status)));
+        }
+
+        $builder->select('
+            DATE_FORMAT(created_at, "%Y-%m") as month_key,
+            DATE_FORMAT(created_at, "%M %Y") as month_name,
+            COUNT(*) as total_requests,
+            SUM(CASE WHEN (is_deleted = 0 OR is_deleted IS NULL) THEN 1 ELSE 0 END) as active_requests,
+            SUM(CASE WHEN is_deleted = 1 THEN 1 ELSE 0 END) as deleted_requests,
+            SUM(CASE WHEN LOWER(status) IN ("confirmed", "completed") AND (is_deleted = 0 OR is_deleted IS NULL) THEN 1 ELSE 0 END) as confirmed_paid_bookings,
+            SUM(CASE WHEN LOWER(status) IN ("cancelled", "canceled") AND (is_deleted = 0 OR is_deleted IS NULL) THEN 1 ELSE 0 END) as cancelled_bookings,
+            SUM(CASE WHEN LOWER(status) IN ("halted", "onhold", "on hold") AND (is_deleted = 0 OR is_deleted IS NULL) THEN 1 ELSE 0 END) as halted_bookings,
+            SUM(CASE WHEN LOWER(status) IN ("new", "request", "pending") AND (is_deleted = 0 OR is_deleted IS NULL) THEN 1 ELSE 0 END) as new_requests,
+            ROUND(SUM(COALESCE(total_amount, 0)), 2) as total_value_inr
+        ', false);
+
+        $builder->groupBy('month_key, month_name');
+        $builder->orderBy('month_key', 'ASC');
+
+        $rows = $builder->get()->getResultArray() ?: [];
+
+        $totalRequests = 0;
+        $totalActive = 0;
+        $totalDeleted = 0;
+        $totalConfirmed = 0;
+        $totalCancelled = 0;
+        $totalHalted = 0;
+        $totalNew = 0;
+        $totalValue = 0.0;
+        $highestMonth = null;
+        $lowestMonth = null;
+
+        foreach ($rows as &$r) {
+            $r['total_requests'] = (int)($r['total_requests'] ?? 0);
+            $r['active_requests'] = (int)($r['active_requests'] ?? 0);
+            $r['deleted_requests'] = (int)($r['deleted_requests'] ?? 0);
+            $r['confirmed_paid_bookings'] = (int)($r['confirmed_paid_bookings'] ?? 0);
+            $r['cancelled_bookings'] = (int)($r['cancelled_bookings'] ?? 0);
+            $r['halted_bookings'] = (int)($r['halted_bookings'] ?? 0);
+            $r['new_requests'] = (int)($r['new_requests'] ?? 0);
+            $r['total_value_inr'] = round((float)($r['total_value_inr'] ?? 0), 2);
+
+            $totalRequests += $r['total_requests'];
+            $totalActive += $r['active_requests'];
+            $totalDeleted += $r['deleted_requests'];
+            $totalConfirmed += $r['confirmed_paid_bookings'];
+            $totalCancelled += $r['cancelled_bookings'];
+            $totalHalted += $r['halted_bookings'];
+            $totalNew += $r['new_requests'];
+            $totalValue += $r['total_value_inr'];
+
+            if ($highestMonth === null || $r['total_requests'] > $highestMonth['total_requests']) {
+                $highestMonth = [
+                    'month_name'     => $r['month_name'],
+                    'month_key'      => $r['month_key'],
+                    'total_requests' => $r['total_requests'],
+                    'active_requests'=> $r['active_requests'],
+                    'total_value_inr'=> $r['total_value_inr']
+                ];
+            }
+            if ($lowestMonth === null || $r['total_requests'] < $lowestMonth['total_requests']) {
+                $lowestMonth = [
+                    'month_name'     => $r['month_name'],
+                    'month_key'      => $r['month_key'],
+                    'total_requests' => $r['total_requests'],
+                    'active_requests'=> $r['active_requests'],
+                    'total_value_inr'=> $r['total_value_inr']
+                ];
+            }
+        }
+        unset($r);
+
+        return [
+            'metric'                    => 'monthly_booking_trend',
+            'date_range'                => $date_range,
+            'service_filter'            => $service_type ?: 'all',
+            'status_filter'             => $status ?: 'all',
+            'highest_booking_month'     => $highestMonth ? $highestMonth['month_name'] : 'N/A',
+            'highest_month_requests'    => $highestMonth ? $highestMonth['total_requests'] : 0,
+            'highest_month_details'     => $highestMonth,
+            'lowest_booking_month'      => $lowestMonth ? $lowestMonth['month_name'] : 'N/A',
+            'lowest_month_requests'     => $lowestMonth ? $lowestMonth['total_requests'] : 0,
+            'lowest_month_details'      => $lowestMonth,
+            'total_service_requests'    => $totalRequests,
+            'total_requests_in_period'  => $totalRequests,
+            'total_requests'            => $totalRequests,
+            'total_bookings'            => $totalRequests,
+            'total_active_requests'     => $totalActive,
+            'total_deleted_requests'    => $totalDeleted,
+            'total_confirmed_paid'      => $totalConfirmed,
+            'total_cancelled'           => $totalCancelled,
+            'total_halted'              => $totalHalted,
+            'total_new_pipeline'        => $totalNew,
+            'total_requested_value_inr' => round($totalValue, 2),
+            'monthly_trend'             => $rows
         ];
     }
 
@@ -1262,34 +1644,34 @@ class MySQLMetrics
         $commBuilder = $this->db->table('platform_wallet_histories pwh')
             ->select('
                 COALESCE(SUM(pwh.commission_amount), 0) AS total_ledger_credit,
-                COALESCE(SUM(CASE WHEN pwh.commission_percentage = "10" THEN pwh.commission_amount ELSE 0 END), 0) AS service_commission_10pct,
+                COALESCE(SUM(CASE WHEN pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL THEN pwh.commission_amount ELSE 0 END), 0) AS service_commission_total,
                 COALESCE(SUM(CASE WHEN pwh.commission_percentage IN ("0.18", "18") THEN pwh.commission_amount ELSE 0 END), 0) AS gst_18pct_gross,
                 COALESCE(SUM(CASE WHEN pwh.commission_percentage IN ("0.18", "18") AND b.status = "Cancelled" THEN pwh.commission_amount ELSE 0 END), 0) AS gst_18pct_cancelled,
                 COALESCE(SUM(CASE WHEN pwh.commission_percentage IN ("0.18", "18") AND (b.status IS NULL OR b.status != "Cancelled") THEN pwh.commission_amount ELSE 0 END), 0) AS gst_18pct_net_liability,
                 COUNT(*) AS txn_count,
-                SUM(CASE WHEN pwh.commission_percentage = "10" THEN 1 ELSE 0 END) AS service_commission_sessions_count,
-                COUNT(DISTINCT CASE WHEN pwh.commission_percentage = "10" THEN pwh.booking_id ELSE NULL END) AS service_commission_distinct_bookings_count,
+                SUM(CASE WHEN pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL THEN 1 ELSE 0 END) AS service_commission_sessions_count,
+                COUNT(DISTINCT CASE WHEN pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL THEN pwh.booking_id ELSE NULL END) AS service_commission_distinct_bookings_count,
                 SUM(CASE WHEN pwh.commission_percentage IN ("0.18", "18") THEN 1 ELSE 0 END) AS gst_txn_count,
                 SUM(CASE WHEN pwh.commission_percentage IN ("0.18", "18") AND b.status = "Cancelled" THEN 1 ELSE 0 END) AS gst_cancelled_txn_count,
 
                 -- Commission categorized by booking existence and status
-                COALESCE(SUM(CASE WHEN pwh.commission_percentage = "10" AND b.booking_id IS NOT NULL AND b.status != "Cancelled" THEN pwh.commission_amount ELSE 0 END), 0) AS service_commission_clean_valid,
-                COALESCE(SUM(CASE WHEN pwh.commission_percentage = "10" AND b.status = "Completed" THEN pwh.commission_amount ELSE 0 END), 0) AS service_commission_completed,
-                COALESCE(SUM(CASE WHEN pwh.commission_percentage = "10" AND b.status = "Confirmed" THEN pwh.commission_amount ELSE 0 END), 0) AS service_commission_confirmed_active,
-                COALESCE(SUM(CASE WHEN pwh.commission_percentage = "10" AND b.status = "Cancelled" THEN pwh.commission_amount ELSE 0 END), 0) AS service_commission_cancelled,
-                COALESCE(SUM(CASE WHEN pwh.commission_percentage = "10" AND b.booking_id IS NULL THEN pwh.commission_amount ELSE 0 END), 0) AS service_commission_orphaned,
+                COALESCE(SUM(CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.booking_id IS NOT NULL AND b.status != "Cancelled" THEN pwh.commission_amount ELSE 0 END), 0) AS service_commission_clean_valid,
+                COALESCE(SUM(CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.status = "Completed" THEN pwh.commission_amount ELSE 0 END), 0) AS service_commission_completed,
+                COALESCE(SUM(CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.status = "Confirmed" THEN pwh.commission_amount ELSE 0 END), 0) AS service_commission_confirmed_active,
+                COALESCE(SUM(CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.status = "Cancelled" THEN pwh.commission_amount ELSE 0 END), 0) AS service_commission_cancelled,
+                COALESCE(SUM(CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.booking_id IS NULL THEN pwh.commission_amount ELSE 0 END), 0) AS service_commission_orphaned,
 
-                SUM(CASE WHEN pwh.commission_percentage = "10" AND b.booking_id IS NOT NULL AND b.status != "Cancelled" THEN 1 ELSE 0 END) AS clean_valid_sessions_count,
-                SUM(CASE WHEN pwh.commission_percentage = "10" AND b.status = "Completed" THEN 1 ELSE 0 END) AS completed_sessions_count,
-                SUM(CASE WHEN pwh.commission_percentage = "10" AND b.status = "Confirmed" THEN 1 ELSE 0 END) AS confirmed_active_sessions_count,
-                SUM(CASE WHEN pwh.commission_percentage = "10" AND b.status = "Cancelled" THEN 1 ELSE 0 END) AS cancelled_sessions_count,
-                SUM(CASE WHEN pwh.commission_percentage = "10" AND b.booking_id IS NULL THEN 1 ELSE 0 END) AS orphaned_sessions_count,
+                SUM(CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.booking_id IS NOT NULL AND b.status != "Cancelled" THEN 1 ELSE 0 END) AS clean_valid_sessions_count,
+                SUM(CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.status = "Completed" THEN 1 ELSE 0 END) AS completed_sessions_count,
+                SUM(CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.status = "Confirmed" THEN 1 ELSE 0 END) AS confirmed_active_sessions_count,
+                SUM(CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.status = "Cancelled" THEN 1 ELSE 0 END) AS cancelled_sessions_count,
+                SUM(CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.booking_id IS NULL THEN 1 ELSE 0 END) AS orphaned_sessions_count,
 
-                COUNT(DISTINCT CASE WHEN pwh.commission_percentage = "10" AND b.booking_id IS NOT NULL AND b.status != "Cancelled" THEN pwh.booking_id ELSE NULL END) AS clean_valid_distinct_bookings,
-                COUNT(DISTINCT CASE WHEN pwh.commission_percentage = "10" AND b.status = "Completed" THEN pwh.booking_id ELSE NULL END) AS completed_distinct_bookings,
-                COUNT(DISTINCT CASE WHEN pwh.commission_percentage = "10" AND b.status = "Confirmed" THEN pwh.booking_id ELSE NULL END) AS confirmed_active_distinct_bookings,
-                COUNT(DISTINCT CASE WHEN pwh.commission_percentage = "10" AND b.status = "Cancelled" THEN pwh.booking_id ELSE NULL END) AS cancelled_distinct_bookings,
-                COUNT(DISTINCT CASE WHEN pwh.commission_percentage = "10" AND b.booking_id IS NULL THEN pwh.booking_id ELSE NULL END) AS orphaned_distinct_bookings
+                COUNT(DISTINCT CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.booking_id IS NOT NULL AND b.status != "Cancelled" THEN pwh.booking_id ELSE NULL END) AS clean_valid_distinct_bookings,
+                COUNT(DISTINCT CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.status = "Completed" THEN pwh.booking_id ELSE NULL END) AS completed_distinct_bookings,
+                COUNT(DISTINCT CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.status = "Confirmed" THEN pwh.booking_id ELSE NULL END) AS confirmed_active_distinct_bookings,
+                COUNT(DISTINCT CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.status = "Cancelled" THEN pwh.booking_id ELSE NULL END) AS cancelled_distinct_bookings,
+                COUNT(DISTINCT CASE WHEN (pwh.commission_percentage NOT IN ("0.18", "18") OR pwh.commission_percentage IS NULL) AND b.booking_id IS NULL THEN pwh.booking_id ELSE NULL END) AS orphaned_distinct_bookings
             ', false)
             ->join('v_bookings_overview b', 'b.booking_id = pwh.booking_id', 'left');
 
@@ -1300,7 +1682,7 @@ class MySQLMetrics
         }
 
         $commRow = $commBuilder->get()->getRowArray();
-        $serviceCommTotal     = round((float) ($commRow['service_commission_10pct'] ?? 0), 2);
+        $serviceCommTotal     = round((float) ($commRow['service_commission_total'] ?? 0), 2);
         $serviceCommClean     = round((float) ($commRow['service_commission_clean_valid'] ?? 0), 2);
         $serviceCommCompleted = round((float) ($commRow['service_commission_completed'] ?? 0), 2);
         $serviceCommConfirmed = round((float) ($commRow['service_commission_confirmed_active'] ?? 0), 2);
@@ -1328,7 +1710,17 @@ class MySQLMetrics
         $gstTxns = (int) ($commRow['gst_txn_count'] ?? 0);
         $gstCancelledTxns = (int) ($commRow['gst_cancelled_txn_count'] ?? 0);
 
-        // 2. Provider payouts from sp_wallet_histories (credits to providers for completed services)
+        // 2. Client booking payments directly from transactions table
+        $clientTxnBuilder = $this->db->table('transactions')
+            ->select('COUNT(*) AS client_txn_count, COALESCE(SUM(amount), 0) AS client_payments_inr')
+            ->whereIn('LOWER(status)', ['success', 'completed', 'paid', 'successful', '1'])
+            ->where('LOWER(transaction_type)', 'booking');
+        $this->applyDateFilter($clientTxnBuilder, $date_range, $start_date, $end_date, 'created_at');
+        $clientTxnRow = $clientTxnBuilder->get()->getRowArray();
+        $clientTxnCount = (int) ($clientTxnRow['client_txn_count'] ?? 0);
+        $clientPaymentsInr = round((float) ($clientTxnRow['client_payments_inr'] ?? 0), 2);
+
+        // 3. Provider payouts from sp_wallet_histories (credits to providers for completed services)
         $payoutBuilder = $this->db->table('sp_wallet_histories')
             ->select('COALESCE(SUM(amount), 0) AS total_payouts')
             ->where('transaction_type', 'credit')
@@ -1339,17 +1731,18 @@ class MySQLMetrics
         $payoutRow = $payoutBuilder->get()->getRowArray();
         $payout = round((float) ($payoutRow['total_payouts'] ?? 0), 2);
 
-        // 3. Registration fees total (only successful transactions)
+        // 4. Registration fees total (only successful transactions)
         $regBuilder = $this->db->table('transactions')
-            ->select('COALESCE(SUM(amount), 0) AS total_reg_fee')
+            ->select('COALESCE(SUM(amount), 0) AS total_reg_fee, COUNT(*) AS reg_txn_count')
             ->whereIn('LOWER(status)', ['success', 'completed', 'paid', 'successful', '1'])
             ->whereIn('LOWER(transaction_type)', ['walking_registration', 'sitting_registration', 'grooming_registration', 'training_registration', 'service_registration']);
 
         $this->applyDateFilter($regBuilder, $date_range, $start_date, $end_date, 'created_at');
         $regRow = $regBuilder->get()->getRowArray();
         $regFee = round((float) ($regRow['total_reg_fee'] ?? 0), 2);
+        $regTxnCount = (int) ($regRow['reg_txn_count'] ?? 0);
 
-        // 4. User Refunds total from user_refunds
+        // 5. User Refunds total from user_refunds
         $refundBuilder = $this->db->table('user_refunds')
             ->select('COALESCE(SUM(amount), 0) AS total_refunds, COUNT(*) AS refund_count')
             ->whereIn('LOWER(status)', ['completed', 'approved', 'success', 'processed', 'paid', '1']);
@@ -1359,7 +1752,7 @@ class MySQLMetrics
         $refunds = round((float) ($refundRow['total_refunds'] ?? 0), 2);
         $refundCount = (int) ($refundRow['refund_count'] ?? 0);
 
-        // 5. True Platform Revenue & Gross (using clean valid commission if available, else total)
+        // 6. True Platform Revenue & Gross (using clean valid commission if available, else total)
         $effectiveComm = ($serviceCommClean > 0 || $serviceCommTotal == 0) ? $serviceCommClean : $serviceCommTotal;
         $truePlatformRevenue = round($effectiveComm + $regFee, 2);
         $gross = round($truePlatformRevenue + $payout, 2);
@@ -1371,7 +1764,11 @@ class MySQLMetrics
             'date_range'                           => $date_range,
             'query_period_start'                   => $s,
             'query_period_end'                     => $e,
-            'total_transactions'                   => $txnCount,
+            'total_transactions'                   => ($clientTxnCount + $regTxnCount) > 0 ? ($clientTxnCount + $regTxnCount) : $txnCount,
+            'client_booking_transactions'          => $clientTxnCount,
+            'client_booking_payments_inr'          => $clientPaymentsInr,
+            'registration_transactions'            => $regTxnCount,
+            'wallet_ledger_entries'                => $txnCount,
             'gross_revenue_inr'                    => $gross,
             'platform_commission'                  => $effectiveComm,
             'service_commission_10pct_inr'         => $effectiveComm,
@@ -1505,7 +1902,14 @@ class MySQLMetrics
         $totalPaidFee = 0.0;
         $paidTxns     = 0;
         $pendingTxns  = 0;
+        $failedTxns   = 0;
         $breakdown    = [];
+        $statusSummary = [
+            'success' => ['count' => 0, 'amount' => 0.0],
+            'pending' => ['count' => 0, 'amount' => 0.0],
+            'failed'  => ['count' => 0, 'amount' => 0.0],
+        ];
+        $serviceBreakdown = [];
 
         foreach ($rows as $r) {
             $type = $r['transaction_type'] ?: 'General Registration';
@@ -1514,22 +1918,94 @@ class MySQLMetrics
             $amt  = round((float) ($r['category_total'] ?? 0), 2);
 
             $isSuccess = in_array($st, ['success', 'completed', 'paid', 'successful', '1'], true);
+            $isFailed  = in_array($st, ['user_dropped', 'failed', 'cancelled'], true);
+
             if ($isSuccess) {
                 $totalPaidFee += $amt;
                 $paidTxns     += $cnt;
+                $statusSummary['success']['count']  += $cnt;
+                $statusSummary['success']['amount'] += $amt;
+
+                $sLabel = ucwords(str_replace('_', ' ', $type));
+                if (!isset($serviceBreakdown[$sLabel])) {
+                    $serviceBreakdown[$sLabel] = [
+                        'service'           => $sLabel,
+                        'paid_transactions' => 0,
+                        'amount_inr'        => 0.0,
+                    ];
+                }
+                $serviceBreakdown[$sLabel]['paid_transactions'] += $cnt;
+                $serviceBreakdown[$sLabel]['amount_inr']        += $amt;
+            } elseif ($isFailed) {
+                $failedTxns += $cnt;
+                $statusSummary['failed']['count']  += $cnt;
+                $statusSummary['failed']['amount'] += $amt;
             } else {
-                $pendingTxns  += $cnt;
+                $pendingTxns += $cnt;
+                $statusSummary['pending']['count']  += $cnt;
+                $statusSummary['pending']['amount'] += $amt;
             }
 
             $label = ucwords(str_replace('_', ' ', $type));
             $breakdown[] = [
-                'type'             => $type,
-                'category_label'   => $label,
-                'status'           => $isSuccess ? 'Paid' : 'Pending',
+                'type'              => $type,
+                'category_label'    => $label,
+                'status'            => $isSuccess ? 'Paid' : ($isFailed ? 'Failed' : 'Pending'),
                 'transaction_count' => $cnt,
-                'amount_inr'       => $amt
+                'amount_inr'        => $amt
             ];
         }
+
+        // Distinct service providers who paid in the requested date range
+        $paidSpBuilder = $this->db->table('transactions');
+        $this->applyDateFilter($paidSpBuilder, $date_range, $start_date, $end_date, 'created_at');
+        if ($normType) {
+            $paidSpBuilder->where('LOWER(transaction_type)', strtolower($normType) . '_registration');
+        } else {
+            $paidSpBuilder->whereIn('LOWER(transaction_type)', $regTypes);
+        }
+        $paidSpBuilder->whereIn('status', ['SUCCESS', 'COMPLETED', 'PAID', 'successful', '1']);
+        $periodPaidProvidersCount = (int)($paidSpBuilder->select('COUNT(DISTINCT provider_id) as cnt')->get()->getRow()->cnt ?? 0);
+
+        // Fetch sample of recent successful transactions for display
+        $sampleTxns = [];
+        try {
+            $txnListBuilder = $this->db->table('transactions t')
+                ->select('t.id, t.transaction_id, t.provider_id, sp.name as provider_name, sp.phone as provider_phone, sp.city as provider_city, t.amount, t.status, t.transaction_type, t.payment_mode, t.created_at')
+                ->join('service_providers sp', 'sp.id = t.provider_id', 'left')
+                ->whereIn('t.status', ['SUCCESS', 'PAID', 'COMPLETED', 'successful', '1']);
+            $this->applyDateFilter($txnListBuilder, $date_range, $start_date, $end_date, 't.created_at');
+            if ($normType) {
+                $txnListBuilder->where('LOWER(t.transaction_type)', strtolower($normType) . '_registration');
+            } else {
+                $txnListBuilder->whereIn('LOWER(t.transaction_type)', $regTypes);
+            }
+            $txnRows = $txnListBuilder->orderBy('t.id', 'DESC')->limit(25)->get()->getResultArray();
+            foreach ($txnRows as $tr) {
+                $tAmt = round((float)($tr['amount'] ?? 0), 2);
+                $tGst = round($tAmt - ($tAmt / 1.18), 2);
+                $sampleTxns[] = [
+                    'transaction_id' => $tr['transaction_id'],
+                    'provider_id'    => (int)($tr['provider_id'] ?? 0),
+                    'provider_name'  => $tr['provider_name'] ?? 'Provider #' . $tr['provider_id'],
+                    'provider_phone' => !empty($tr['provider_phone']) ? substr($tr['provider_phone'], 0, 3) . '***' . substr($tr['provider_phone'], -4) : 'N/A',
+                    'provider_city'  => $tr['provider_city'] ?? 'N/A',
+                    'paid_amount'    => $tAmt,
+                    'gst'            => $tGst,
+                    'status'         => ucfirst(strtolower($tr['status'] ?? 'Success')),
+                    'service_type'   => ucwords(str_replace('_', ' ', $tr['transaction_type'] ?? '')),
+                    'payment_mode'   => $tr['payment_mode'] ?? 'UPI',
+                    'date'           => !empty($tr['created_at']) ? date('d M Y h:i A', strtotime($tr['created_at'])) : ''
+                ];
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'registration_fee sampleTxns query error: ' . $e->getMessage());
+        }
+
+        $isAllTime = empty($date_range) || in_array(strtolower($date_range), ['all_time', 'all', 'lifetime'], true);
+        $totalTxnsCount = $paidTxns + $pendingTxns + $failedTxns;
+        $totalGst = round($totalPaidFee - ($totalPaidFee / 1.18), 2);
+        $avgTxnAmount = $paidTxns > 0 ? round($totalPaidFee / $paidTxns, 2) : 0.0;
 
         // 2. Service Providers & sp_services Table Direct Registration Counts
         $totalProviders = (int) $this->db->table('service_providers')->countAllResults();
@@ -1573,17 +2049,38 @@ class MySQLMetrics
         }
 
         return [
-            'metric'                     => 'registration_fee',
-            'date_range'                 => $date_range,
-            'service_filter'             => $service_type ?: 'all',
-            'total_registered_providers' => $totalProviders,
-            'paid_service_providers'     => $paidProvidersCount,
-            'pending_service_providers'  => $pendingProvidersCount,
-            'total_registration_fee_inr' => round($totalPaidFee, 2),
-            'paid_transactions_count'    => $paidTxns,
-            'pending_transactions_count' => $pendingTxns,
-            'sp_services_breakdown'      => $spServicesBreakdown,
-            'category_breakdown'         => $breakdown
+            'metric'                          => 'registration_fee',
+            'date_range'                      => $date_range,
+            'service_filter'                  => $service_type ?: 'all',
+            'sp_payments_overview'            => [
+                'total_transactions'          => $totalTxnsCount,
+                'successful_transactions'     => $paidTxns,
+                'total_customers'             => $periodPaidProvidersCount,
+                'total_amount_inr'            => round($totalPaidFee, 2),
+                'avg_transaction_amount_inr'  => $avgTxnAmount,
+                'total_gst_inr'               => $totalGst,
+            ],
+            'total_transactions'              => $totalTxnsCount,
+            'successful_transactions'         => $paidTxns,
+            'paid_transactions_count'         => $paidTxns,
+            'total_customers'                 => $periodPaidProvidersCount,
+            'period_paid_providers_count'     => $periodPaidProvidersCount,
+            'total_amount_inr'                => round($totalPaidFee, 2),
+            'total_registration_fee_inr'      => round($totalPaidFee, 2),
+            'avg_transaction_amount_inr'      => $avgTxnAmount,
+            'total_gst_inr'                   => $totalGst,
+            'status_summary'                  => $statusSummary,
+            'service_registration_breakdown'  => array_values($serviceBreakdown),
+            'sample_transactions'             => $sampleTxns,
+            'pending_transactions_count'      => $pendingTxns,
+            'failed_transactions_count'       => $failedTxns,
+            'total_registered_providers'      => $totalProviders,
+            'paid_service_providers'          => $isAllTime ? $paidProvidersCount : $periodPaidProvidersCount,
+            'all_time_paid_service_providers' => $paidProvidersCount,
+            'pending_service_providers'       => $pendingProvidersCount,
+            'sp_services_breakdown'           => $spServicesBreakdown,
+            'category_breakdown'              => $breakdown,
+            'admin_page_url'                  => 'sp-payments?date_preset=' . ($date_range ?: 'today')
         ];
     }
 
@@ -2841,12 +3338,17 @@ class MySQLMetrics
         $this->ensureConnection();
 
         $statusLower = strtolower(trim((string) $status));
-        $isWaitingForCall = (
+        $isWaitingForCallOverdue = (
+            (str_contains($statusLower, '24') || str_contains($statusLower, 'overdue')) &&
+            (str_contains($statusLower, 'call') || str_contains($statusLower, 'waiting') || str_contains($statusLower, 'pending_verification'))
+        );
+        $isWaitingForCallRecent = !$isWaitingForCallOverdue && (
             str_contains($statusLower, 'call') ||
             str_contains($statusLower, 'waiting') ||
             $statusLower === 'pending_verification' ||
             $statusLower === 'fee_paid'
         );
+        $isWaitingForCall = $isWaitingForCallOverdue || $isWaitingForCallRecent;
         // The Manager Approval page is a workflow stage, not a value stored in
         // service_providers.status. Keep this definition in sync with
         // Provider::getServiceWiseProviders('approval').
@@ -2889,6 +3391,21 @@ class MySQLMetrics
             'fully verified',
             'active_verified',
         ], true);
+        $isServiceApproved = in_array($statusLower, [
+            'approved',
+            'service_approved',
+            'service approved',
+            'active_approved',
+            'active approved',
+            'active_and_approved',
+            'active and approved',
+        ], true);
+        $isSuspended = in_array($statusLower, [
+            'suspended',
+            'inactive',
+            'blocked',
+            'disabled',
+        ], true);
         $isOldNonVerified = in_array($statusLower, [
             'non_verified',
             'non verified',
@@ -2911,6 +3428,9 @@ class MySQLMetrics
                 sp.service_address,
                 sp.is_verified,
                 sp.registration_paid,
+                sp.created_at as created_at,
+                sps.id as sps_id,
+                sps.status as service_status,
                 COALESCE(sps.payment_paid, 0) as payment_paid,
                 COALESCE(sps.call_verified, 0) as call_verified,
                 COALESCE(sps.is_verified, 0) as service_verified,
@@ -3123,22 +3643,26 @@ class MySQLMetrics
             $builder->groupEnd();
         }
 
-        if ($isWaitingForCall) {
-            $builder->groupStart()
-                ->where('sp.status', 'pending_verification')
-                ->orGroupStart()
-                ->where('sps.payment_paid', 1)
+        if ($isWaitingForCallOverdue) {
+            $builder->where('sps.payment_paid', 1)
                 ->groupStart()
                 ->where('sps.call_verified', 0)
                 ->orWhere('sps.call_verified IS NULL')
                 ->groupEnd()
-                ->groupEnd()
+                ->where('sp.created_at <', date('Y-m-d H:i:s', strtotime('-24 hours')));
+        } elseif ($isWaitingForCallRecent) {
+            $builder->where('sps.payment_paid', 1)
+                ->groupStart()
+                ->where('sps.call_verified', 0)
+                ->orWhere('sps.call_verified IS NULL')
                 ->groupEnd();
+            if (str_contains($statusLower, 'recent') || !str_contains($statusLower, 'all')) {
+                $builder->where('sp.created_at >=', date('Y-m-d H:i:s', strtotime('-24 hours')));
+            }
         } elseif ($isManagerApproval) {
             $builder->where('sp.status', 'active')
                 ->where('sps.payment_paid', 1)
                 ->where('sps.call_verified', 1)
-                ->where('spv.identity_proof_verified', 1)
                 ->groupStart()
                 ->where('sps.is_verified', 0)
                 ->orWhere('sps.is_verified IS NULL')
@@ -3157,10 +3681,6 @@ class MySQLMetrics
                 ->where('sps.call_verified', 0)
                 ->orWhere('sps.call_verified', null)
                 ->groupEnd()
-                ->groupStart()
-                ->where('spv.identity_proof_verified', 0)
-                ->orWhere('spv.identity_proof_verified', null)
-                ->groupEnd()
                 ->groupEnd()
                 ->groupEnd();
         } elseif ($isPendingKyc) {
@@ -3170,7 +3690,18 @@ class MySQLMetrics
             // Verified tab: matches Provider::getServiceWiseProviders('active')
             // Requires active provider status AND service verified (sp_services.is_verified = 1)
             $builder->where('sp.status', 'active')
+                ->where('sps.payment_paid', 1)
+                ->where('sps.call_verified', 1)
                 ->where('sps.is_verified', 1);
+        } elseif ($isServiceApproved) {
+            // Active providers whose service status is approved (paid + call verified)
+            $builder->where('sp.status', 'active')
+                ->where('sps.status', 'approved')
+                ->where('sps.payment_paid', 1)
+                ->where('sps.call_verified', 1);
+        } elseif ($isSuspended) {
+            // Suspended tab: matches Provider::getServiceWiseProviders('inactive')
+            $builder->where('sp.status', 'inactive');
         } elseif ($isOldNonVerified) {
             // Old SP-Non Verified tab: matches Provider::getServiceWiseProviders('non_verified')
             $builder->where('sps.is_verified !=', 1)
@@ -3185,43 +3716,19 @@ class MySQLMetrics
         $builder->orderBy('sp.created_at', 'DESC');
         $rows = $builder->get()->getResultArray();
 
+        $cutoff24h = date('Y-m-d H:i:s', strtotime('-24 hours'));
         $totalApprovalApplications = 0;
         $managerApprovalServiceCount = [];
-        if ($isManagerApproval) {
-            $totalApprovalApplications = count($rows);
-            foreach ($rows as $r) {
-                $sName = !empty($r['service_name']) ? ucfirst(trim($r['service_name'])) : 'General';
-                $managerApprovalServiceCount[$sName] = ($managerApprovalServiceCount[$sName] ?? 0) + 1;
-            }
-            arsort($managerApprovalServiceCount);
-        }
-
         $totalKycEntries = 0;
         $kycServiceCount = [];
         $kycEntriesTracked = [];
-        if ($isPendingKyc) {
-            foreach ($rows as $r) {
-                $pid = $r['provider_id'];
-                $sName = !empty($r['service_name']) ? ucfirst(trim($r['service_name'])) : 'General';
-                $entryKey = $pid . '_' . $sName;
-                if (!isset($kycEntriesTracked[$entryKey])) {
-                    $kycEntriesTracked[$entryKey] = true;
-                    $kycServiceCount[$sName] = ($kycServiceCount[$sName] ?? 0) + 1;
-                }
-            }
-            $totalKycEntries = count($kycEntriesTracked);
-            arsort($kycServiceCount);
-        }
 
         $distinctProviders = [];
-        $waitingForCallCount = 0;
         $activeCount = 0;
-        $pendingKycCount = 0;
         $verifiedProviderIds = [];
-        $statusBreakdown = [];
 
         foreach ($rows as $r) {
-            $pid = $r['provider_id'];
+            $pid = (int) $r['provider_id'];
             $st  = $r['provider_status'] ?: 'Unknown';
 
             if (($st === 'active' || $st === 'approved') && (int)$r['service_verified'] === 1) {
@@ -3230,36 +3737,204 @@ class MySQLMetrics
 
             if (!isset($distinctProviders[$pid])) {
                 $distinctProviders[$pid] = [
-                    'provider_id'       => $r['provider_id'],
+                    'provider_id'       => $pid,
                     'name'              => $r['provider_name'],
                     'phone_masked'      => $r['phone_masked'],
                     'status'            => $st,
+                    'created_at'        => $r['created_at'] ?? null,
                     'area'              => $r['area'] ?: ($r['city'] ?: 'Unspecified'),
                     'city'              => $r['city'] ?: 'Unspecified',
                     'service_address'   => $r['service_address'] ?: $r['permanent_address'],
                     'permanent_address' => $r['permanent_address'] ?? '',
                     'services'          => [],
+                    'service_list'      => [],
                     'payment_paid'      => (int) $r['payment_paid'],
-                    'call_verified'     => (int) $r['call_verified']
+                    'call_verified'     => (int) $r['call_verified'],
+                    'workflow_stage'    => null,
                 ];
 
-                $statusBreakdown[$st] = ($statusBreakdown[$st] ?? 0) + 1;
-
-                if ((int)$r['payment_paid'] === 1 && (int)$r['call_verified'] === 0) {
-                    $waitingForCallCount++;
-                }
                 if ($st === 'active' || $st === 'approved' || (int)$r['is_verified'] === 1) {
                     $activeCount++;
-                }
-                if ($st === 'pending_kyc') {
-                    $pendingKycCount++;
                 }
             }
 
             if (!empty($r['service_name']) && !in_array($r['service_name'], $distinctProviders[$pid]['services'], true)) {
                 $distinctProviders[$pid]['services'][] = $r['service_name'];
             }
+
+            if (!empty($r['sps_id'])) {
+                $distinctProviders[$pid]['service_list'][] = [
+                    'sps_id'           => (int)$r['sps_id'],
+                    'service_name'     => $r['service_name'] ?? 'General',
+                    'service_status'   => $r['service_status'] ?? '',
+                    'payment_paid'     => (int)$r['payment_paid'],
+                    'call_verified'    => (int)$r['call_verified'],
+                    'service_verified' => (int)$r['service_verified'],
+                ];
+            }
+
+            // Track manager approval applications count (payment_paid = 1, call_verified = 1, service unapproved)
+            if ((int)$r['payment_paid'] === 1 && (int)$r['call_verified'] === 1 && (int)$r['service_verified'] === 0 && ($st === 'active' || $st === 'approved')) {
+                $sName = !empty($r['service_name']) ? ucfirst(trim($r['service_name'])) : 'General';
+                $managerApprovalServiceCount[$sName] = ($managerApprovalServiceCount[$sName] ?? 0) + 1;
+                $totalApprovalApplications++;
+            }
+
+            // Track KYC entries
+            if ($st === 'pending_kyc') {
+                $sName = !empty($r['service_name']) ? ucfirst(trim($r['service_name'])) : 'General';
+                $entryKey = $pid . '_' . $sName;
+                if (!isset($kycEntriesTracked[$entryKey])) {
+                    $kycEntriesTracked[$entryKey] = true;
+                    $kycServiceCount[$sName] = ($kycServiceCount[$sName] ?? 0) + 1;
+                }
+            }
         }
+        $totalKycEntries = count($kycEntriesTracked);
+        arsort($managerApprovalServiceCount);
+        arsort($kycServiceCount);
+
+        // Classify each distinct provider into exact Admin Panel onboarding workflow queues:
+        // 1. Fee Pending: Just registered, sp_services there or not with payment_paid = 0, call_verified = 0
+        // 2. Waiting for Call: payment_paid = 1, call_verified = 0, registered within 24 hours
+        // 3. Waiting for Call (>24h Overdue): payment_paid = 1, call_verified = 0, registered > 24 hours ago
+        // 4. Manager Approval: payment_paid = 1, call_verified = 1, is_verified = 0
+        // 5. KYC Pending: sp.status = 'pending_kyc'
+        // 6. Verified: sp_services.is_verified = 1, payment_paid = 1, call_verified = 1, sp.status = 'active'
+        // 7. Suspended: sp.status = 'inactive'
+        $workflowCounts = [
+            'fee_pending'              => 0,
+            'waiting_for_call'         => 0,
+            'waiting_for_call_overdue' => 0,
+            'manager_approval'         => 0,
+            'pending_kyc'              => 0,
+            'verified'                 => 0,
+            'suspended'                => 0,
+        ];
+
+        $rawStatusBreakdown = [];
+        $appliedServicesCount = [];
+
+        foreach ($distinctProviders as $pid => &$p) {
+            $rawSt = $p['status'];
+            $rawStatusBreakdown[$rawSt] = ($rawStatusBreakdown[$rawSt] ?? 0) + 1;
+
+            foreach ($p['services'] as $sn) {
+                $snTitle = ucwords($sn);
+                $appliedServicesCount[$snTitle] = ($appliedServicesCount[$snTitle] ?? 0) + 1;
+            }
+
+            $spStatus = strtolower(trim((string)$p['status']));
+            $createdAt = $p['created_at'];
+            $isOverdue = ($createdAt && $createdAt < $cutoff24h);
+
+            if ($spStatus === 'inactive' || $spStatus === 'suspended') {
+                $stage = 'suspended';
+            } elseif ($spStatus === 'pending_kyc') {
+                $stage = 'pending_kyc';
+            } elseif (empty($p['service_list'])) {
+                // Just registered on platform, no service chosen yet -> Fee Pending
+                $stage = 'fee_pending';
+            } else {
+                $hasVerified = false;
+                $hasApproval = false;
+                $hasWaitingForCall = false;
+                $hasFeePending = false;
+
+                foreach ($p['service_list'] as $s) {
+                    if ((int)$s['service_verified'] === 1 && ($spStatus === 'active' || $spStatus === 'approved')) {
+                        $hasVerified = true;
+                    } elseif ((int)$s['payment_paid'] === 1 && (int)$s['call_verified'] === 1 && (int)$s['service_verified'] === 0) {
+                        $hasApproval = true;
+                    } elseif ((int)$s['payment_paid'] === 1 && (int)$s['call_verified'] === 0) {
+                        $hasWaitingForCall = true;
+                    } elseif ((int)$s['payment_paid'] === 0 && (int)$s['call_verified'] === 0) {
+                        $hasFeePending = true;
+                    }
+                }
+
+                if ($hasVerified) {
+                    $stage = 'verified';
+                } elseif ($hasApproval) {
+                    $stage = 'manager_approval';
+                } elseif ($hasWaitingForCall) {
+                    $stage = $isOverdue ? 'waiting_for_call_overdue' : 'waiting_for_call';
+                } elseif ($hasFeePending) {
+                    $stage = 'fee_pending';
+                } else {
+                    $stage = 'fee_pending';
+                }
+            }
+
+            $p['workflow_stage'] = $stage;
+            if (isset($workflowCounts[$stage])) {
+                $workflowCounts[$stage]++;
+            }
+        }
+        unset($p);
+        $activeCount = $workflowCounts['verified'];
+        arsort($appliedServicesCount);
+
+        $statusBreakdown = [
+            'Fee Pending'                  => $workflowCounts['fee_pending'],
+            'Waiting for Call'             => $workflowCounts['waiting_for_call'],
+            'Waiting for Call (>24h)'      => $workflowCounts['waiting_for_call_overdue'],
+            'Manager Approval'             => $workflowCounts['manager_approval'],
+            'KYC Pending'                  => $workflowCounts['pending_kyc'],
+            'Verified'                     => $workflowCounts['verified'],
+            'Suspended'                    => $workflowCounts['suspended'],
+        ];
+
+        $adminWorkflowBreakdown = [
+            'fee_pending' => [
+                'tab_name'        => 'Fee Pending',
+                'tab_url'         => 'providers?status=pending_registration',
+                'providers_count' => $workflowCounts['fee_pending'],
+                'criteria'        => 'Just registered; service payment unpaid (payment_paid = 0, call_verified = 0)'
+            ],
+            'waiting_for_call' => [
+                'tab_name'        => 'Waiting for Call',
+                'tab_url'         => 'providers?status=pending_verification',
+                'providers_count' => $workflowCounts['waiting_for_call'],
+                'criteria'        => 'Registration fee paid; awaiting phone call within 24h (payment_paid = 1, call_verified = 0, <=24h)'
+            ],
+            'waiting_for_call_overdue_24h' => [
+                'tab_name'        => 'Waiting (>24h)',
+                'tab_url'         => 'providers?status=pending_verification&overdue=1',
+                'providers_count' => $workflowCounts['waiting_for_call_overdue'],
+                'criteria'        => 'Registration fee paid; phone call overdue by >24h (payment_paid = 1, call_verified = 0, >24h)'
+            ],
+            'manager_approval' => [
+                'tab_name'                   => 'Manager Approval',
+                'tab_url'                    => 'providers?status=approval',
+                'providers_count'            => $workflowCounts['manager_approval'],
+                'service_applications_count' => $totalApprovalApplications,
+                'services_breakdown'         => $managerApprovalServiceCount,
+                'criteria'                   => 'Fee paid and call verified; awaiting manager sign-off (payment_paid = 1, call_verified = 1, is_verified = 0)'
+            ],
+            'pending_kyc' => [
+                'tab_name'                   => 'KYC Pending',
+                'tab_url'                    => 'providers?status=pending_kyc',
+                'providers_count'            => $workflowCounts['pending_kyc'],
+                'service_applications_count' => $totalKycEntries,
+                'services_breakdown'         => $kycServiceCount,
+                'criteria'                   => 'Awaiting KYC identity proof upload/verification (status = pending_kyc)'
+            ],
+            'verified' => [
+                'tab_name'        => 'Verified',
+                'tab_url'         => 'providers?status=active',
+                'providers_count' => $workflowCounts['verified'],
+                'criteria'        => 'Fully approved and active (payment_paid = 1, call_verified = 1, is_verified = 1, status = active)'
+            ],
+            'suspended' => [
+                'tab_name'        => 'Suspended',
+                'tab_url'         => 'providers?status=inactive',
+                'providers_count' => $workflowCounts['suspended'],
+                'criteria'        => 'Account inactive or suspended (status = inactive)'
+            ],
+        ];
+
+        $isAllTime = empty($date_range) || in_array(strtolower(trim((string)$date_range)), ['all_time', 'all', 'lifetime'], true);
 
         $cityBreakdown = [];
         $areaBreakdown = [];
@@ -3401,8 +4076,12 @@ class MySQLMetrics
                 $sid = $sCfg['service_id'];
                 $dTable = $sCfg['details_table'];
 
-                $sqb = $this->db->table('service_providers sp')
-                    ->where('sp.status', 'active');
+                $sqb = $this->db->table('service_providers sp');
+                if ($applyDate) {
+                    $this->applyDateFilter($sqb, $date_range, $start_date, $end_date, 'sp.created_at');
+                } else {
+                    $sqb->where('sp.status', 'active');
+                }
 
                 if (!empty($city) && strtolower($city) !== 'all') {
                     $sqb->like('sp.city', trim($city));
@@ -3421,17 +4100,41 @@ class MySQLMetrics
                     ->orWhere('dt.id IS NOT NULL')
                     ->groupEnd();
 
-                $sqb->select("
-                    COUNT(DISTINCT sp.id) as total_active,
-                    COUNT(DISTINCT CASE WHEN sps.is_verified = 1 THEN sp.id END) as verified_count,
-                    COUNT(DISTINCT CASE WHEN sps.is_verified != 1 OR sps.is_verified IS NULL THEN sp.id END) as non_verified_count
-                ", false);
+                if ($applyDate) {
+                    $sqb->select("
+                        COUNT(DISTINCT CASE WHEN sps.is_verified = 1 AND sp.status = 'active' THEN sp.id END) as verified_count,
+                        COUNT(DISTINCT CASE WHEN (sps.is_verified != 1 OR sps.is_verified IS NULL) AND sps.payment_paid = 1 AND sps.call_verified = 0 THEN sp.id END) as waiting_for_call_count,
+                        COUNT(DISTINCT CASE WHEN (sps.is_verified != 1 OR sps.is_verified IS NULL) AND sps.payment_paid = 1 AND sps.call_verified = 1 THEN sp.id END) as manager_approval_count,
+                        COUNT(DISTINCT CASE WHEN (sps.is_verified != 1 OR sps.is_verified IS NULL) AND (sps.payment_paid = 0 OR sps.payment_paid IS NULL) THEN sp.id END) as fee_pending_count,
+                        COUNT(DISTINCT sp.id) as total_applied
+                    ", false);
 
-                $sRow = $sqb->get()->getRowArray();
-                if ($sRow) {
-                    $activeServiceBreakdown[$sKey]['active_count']       = (int)($sRow['total_active'] ?? 0);
-                    $activeServiceBreakdown[$sKey]['verified_count']     = (int)($sRow['verified_count'] ?? 0);
-                    $activeServiceBreakdown[$sKey]['non_verified_count'] = (int)($sRow['non_verified_count'] ?? 0);
+                    $sRow = $sqb->get()->getRowArray();
+                    if ($sRow) {
+                        $activeServiceBreakdown[$sKey]['active_count']           = (int)($sRow['verified_count'] ?? 0);
+                        $activeServiceBreakdown[$sKey]['verified_count']         = (int)($sRow['verified_count'] ?? 0);
+                        $activeServiceBreakdown[$sKey]['waiting_for_call_count'] = (int)($sRow['waiting_for_call_count'] ?? 0);
+                        $activeServiceBreakdown[$sKey]['manager_approval_count'] = (int)($sRow['manager_approval_count'] ?? 0);
+                        $activeServiceBreakdown[$sKey]['fee_pending_count']      = (int)($sRow['fee_pending_count'] ?? 0);
+                        $activeServiceBreakdown[$sKey]['total_applied']          = (int)($sRow['total_applied'] ?? 0);
+                        $activeServiceBreakdown[$sKey]['non_verified_count']     = (int)(($sRow['total_applied'] ?? 0) - ($sRow['verified_count'] ?? 0));
+                    }
+                } else {
+                    $sqb->select("
+                        COUNT(DISTINCT sp.id) as total_active,
+                        COUNT(DISTINCT CASE WHEN sps.status = 'approved' THEN sp.id END) as approved_count,
+                        COUNT(DISTINCT CASE WHEN sps.is_verified = 1 THEN sp.id END) as verified_count,
+                        COUNT(DISTINCT CASE WHEN sps.is_verified != 1 OR sps.is_verified IS NULL THEN sp.id END) as non_verified_count
+                    ", false);
+
+                    $sRow = $sqb->get()->getRowArray();
+                    if ($sRow) {
+                        $activeServiceBreakdown[$sKey]['active_count']       = (int)($sRow['total_active'] ?? 0);
+                        $activeServiceBreakdown[$sKey]['approved_count']     = (int)($sRow['approved_count'] ?? 0);
+                        $activeServiceBreakdown[$sKey]['verified_count']     = (int)($sRow['verified_count'] ?? 0);
+                        $activeServiceBreakdown[$sKey]['non_verified_count'] = (int)($sRow['non_verified_count'] ?? 0);
+                        $activeServiceBreakdown[$sKey]['total_applied']      = (int)($sRow['total_active'] ?? 0);
+                    }
                 }
             }
         } catch (\Throwable $e) {
@@ -3455,36 +4158,50 @@ class MySQLMetrics
             'active_boarders_count'      => $activeServiceBreakdown['boarding']['active_count'] ?? 0,
             'city_breakdown'             => $cityBreakdown,
             'area_breakdown'             => $areaBreakdown,
-            'waiting_for_call_providers' => $waitingForCallCount,
-            'waiting_for_call'          => $waitingForCallCount,
-            'manager_approval_entries'   => $isManagerApproval ? $totalApprovalApplications : 0,
-            'manager_approval_service_applications' => $isManagerApproval ? $totalApprovalApplications : 0,
-            'manager_approval_services_breakdown'   => $isManagerApproval ? $managerApprovalServiceCount : [],
+            'waiting_for_call_providers'            => $workflowCounts['waiting_for_call'],
+            'waiting_for_call_overdue_providers'    => $workflowCounts['waiting_for_call_overdue'],
+            'waiting_for_call_total_providers'      => $workflowCounts['waiting_for_call'] + $workflowCounts['waiting_for_call_overdue'],
+            'waiting_for_call'                      => $workflowCounts['waiting_for_call'] + $workflowCounts['waiting_for_call_overdue'],
+            'manager_approval_entries'              => $totalApprovalApplications,
+            'manager_approval_service_applications' => $totalApprovalApplications,
+            'manager_approval_services_breakdown'   => $managerApprovalServiceCount,
             'multi_service_providers_count'         => ($isManagerApproval || $isPendingKyc) ? $multiServiceProvidersCount : 0,
-            'manager_approval_providers' => $isManagerApproval ? count($formattedProviders) : 0,
-            'pending_registration_providers' => $isPendingRegistration ? count($formattedProviders) : 0,
-            'fee_pending_providers'      => $isPendingRegistration ? count($formattedProviders) : 0,
-            'active_providers_count'     => $activeCount,
-            'active_providers'          => $activeCount,
-            'verified_providers'         => $isVerified ? count($formattedProviders) : count($verifiedProviderIds),
-            'verified_tab_providers'     => $isVerified ? count($formattedProviders) : count($verifiedProviderIds),
-            'old_non_verified_providers' => $isOldNonVerified ? count($formattedProviders) : max(0, $activeCount - count($verifiedProviderIds)),
-            'pending_kyc_providers'      => $pendingKycCount,
-            'pending_kyc_entries'        => $isPendingKyc ? $totalKycEntries : 0,
-            'pending_kyc_tab_entries'    => $isPendingKyc ? $totalKycEntries : 0,
-            'pending_kyc_service_applications' => $isPendingKyc ? $totalKycEntries : 0,
-            'pending_kyc_services_breakdown'   => $isPendingKyc ? $kycServiceCount : [],
-            'pending_kyc_multi_service_providers' => $isPendingKyc ? $multiServiceProvidersCount : 0,
-            'admin_tab_note'             => $isVerified
-                ? "In the Admin Panel 'Verified' tab (/providers?status=active), there are exactly " . count($formattedProviders) . " verified service providers whose services have been officially approved (is_verified = 1). The raw database table contains 2,897 active accounts, of which 2,863 are legacy accounts listed in the 'Old SP-Non Verified' tab."
+            'manager_approval_providers'            => $isManagerApproval ? count($formattedProviders) : $workflowCounts['manager_approval'],
+            'pending_registration_providers'        => $isPendingRegistration ? count($formattedProviders) : $workflowCounts['fee_pending'],
+            'fee_pending_providers'                 => $isPendingRegistration ? count($formattedProviders) : $workflowCounts['fee_pending'],
+            'active_providers_count'                => $workflowCounts['verified'],
+            'active_providers'                      => $workflowCounts['verified'],
+            'verified_providers'                    => $isVerified ? count($formattedProviders) : $workflowCounts['verified'],
+            'verified_tab_providers'                => $isVerified ? count($formattedProviders) : $workflowCounts['verified'],
+            'active_approved_providers'             => $isServiceApproved ? count($formattedProviders) : (int)($this->db->table('service_providers sp')->join('sp_services sps', 'sps.provider_id = sp.id')->where('sp.status', 'active')->where('sps.status', 'approved')->select('COUNT(DISTINCT sp.id) as c', false)->get()->getRow()->c ?? 0),
+            'old_non_verified_providers'            => $isOldNonVerified ? count($formattedProviders) : ($isAllTime ? max(0, $activeCount - count($verifiedProviderIds)) : 0),
+            'pending_kyc_providers'                 => $isPendingKyc ? count($formattedProviders) : $workflowCounts['pending_kyc'],
+            'pending_kyc_entries'                   => $isPendingKyc ? $totalKycEntries : count($kycEntriesTracked),
+            'pending_kyc_tab_entries'               => $isPendingKyc ? $totalKycEntries : count($kycEntriesTracked),
+            'pending_kyc_service_applications'      => $isPendingKyc ? $totalKycEntries : count($kycEntriesTracked),
+            'pending_kyc_services_breakdown'        => $kycServiceCount,
+            'pending_kyc_multi_service_providers'   => ($isManagerApproval || $isPendingKyc) ? $multiServiceProvidersCount : 0,
+            'admin_workflow_breakdown'              => $adminWorkflowBreakdown,
+            'applied_services_breakdown'            => $appliedServicesCount,
+            'admin_tab_note'             => $isServiceApproved
+                ? "There are exactly " . count($formattedProviders) . " active service providers whose service status is approved (sp.status = 'active', sp_services.status = 'approved', payment_paid = 1, call_verified = 1)."
+                : ($isVerified
+                ? "In the Admin Panel 'Verified' tab (/providers?status=active), there are exactly " . count($formattedProviders) . " verified service providers whose services have been officially approved (is_verified = 1)."
                 : ($isOldNonVerified
                     ? "In the Admin Panel 'Old SP-Non Verified' tab (/providers?status=non_verified), there are " . count($formattedProviders) . " legacy active providers whose services have not yet been individually verified."
                     : ($isPendingKyc
-                        ? "In the Admin Panel 'KYC pending' tab, there are {$totalKycEntries} total listings/entries because {$multiServiceProvidersCount} service providers offer multiple services (e.g. Walking, Sitting, Grooming) and appear as multiple listings under the same phone number. There are " . count($formattedProviders) . " unique individual service providers."
+                        ? "In the Admin Panel 'KYC pending' tab, there are {$totalKycEntries} total listings/entries across " . count($formattedProviders) . " unique individual service providers."
                         : ($isManagerApproval
-                            ? "In the Admin Panel 'Manager Approval' tab, there are {$totalApprovalApplications} total listings because {$multiServiceProvidersCount} service providers offer multiple services. There are " . count($formattedProviders) . " unique providers."
-                            : null))),
+                            ? "In the Admin Panel 'Manager Approval' tab, there are {$totalApprovalApplications} total listings across " . count($formattedProviders) . " unique providers."
+                            : ($isWaitingForCallOverdue
+                                ? "In the Admin Panel 'Waiting (>24h)' tab (/providers?status=pending_verification&overdue=1), there are " . count($formattedProviders) . " providers whose phone verification call is overdue by >24h."
+                                : ($isWaitingForCallRecent
+                                    ? "In the Admin Panel 'Waiting for Call' tab (/providers?status=pending_verification), there are " . count($formattedProviders) . " providers awaiting verification call within 24h."
+                                    : ($isPendingRegistration
+                                        ? "In the Admin Panel 'Fee Pending' tab (/providers?status=pending_registration), there are " . count($formattedProviders) . " providers registered without payment."
+                                        : null))))))),
             'status_breakdown'           => $statusBreakdown,
+            'raw_db_status_breakdown'    => $rawStatusBreakdown,
             'note'                       => 'CRITICAL: Always report total_providers and city_breakdown. sample_providers contains only a sample display subset of up to 50 items and must not be used to count total providers.',
             'sample_providers'           => array_slice($formattedProviders, 0, 50),
             'providers'                  => array_slice($formattedProviders, 0, 50)
@@ -3794,6 +4511,12 @@ class MySQLMetrics
         $minName = $minEarner ? "{$minEarner['provider_name']} (SP #{$minEarner['provider_id']}, {$minEarner['city']})" : 'None';
         $minAmount = $minEarner ? "₹" . number_format($minEarner['total_provider_payout_inr'], 2) : '₹0.00';
 
+        $secondEarnerStr = '';
+        if (count($allRows) > 1 && !empty($allRows[1])) {
+            $second = $allRows[1];
+            $secondEarnerStr = ", followed by {$second['provider_name']} (SP #{$second['provider_id']}, {$second['city']}) with ₹" . number_format($second['total_provider_payout_inr'], 2);
+        }
+
         return [
             'metric'                          => 'provider_revenue_overview',
             'date_range'                      => $date_range,
@@ -3814,7 +4537,7 @@ class MySQLMetrics
                 'distinct_withdrawing_providers' => $withdrawerCount,
                 'average_withdrawn_inr'       => $avgWithdrawn
             ],
-            'executive_takeaway'              => "Across the platform, exactly {$totalEarnersCount} service providers have earned a total of ₹" . number_format($totalApprovedEarnings, 2) . " in approved service payouts, with an average earning of ₹" . number_format($avgEarningsPerEarner, 2) . " per earning provider (or ₹" . number_format($avgEarningsAllActiveSPs, 2) . " across all {$activeSPCount} active providers). The MAXIMUM earner is {$maxName} with {$maxAmount} across {$maxEarner['completed_bookings']} completed bookings, followed by Vishnuvardhan (SP #6219, Hyderabad) with ₹23,515.32. The MINIMUM earner is {$minName} with {$minAmount}. In total, {$withdrawerCount} providers have withdrawn ₹" . number_format($totalWithdrawn, 2) . " to their bank accounts."
+            'executive_takeaway'              => "Across the platform, exactly {$totalEarnersCount} service providers have earned a total of ₹" . number_format($totalApprovedEarnings, 2) . " in approved service payouts, with an average earning of ₹" . number_format($avgEarningsPerEarner, 2) . " per earning provider (or ₹" . number_format($avgEarningsAllActiveSPs, 2) . " across all {$activeSPCount} active providers). The MAXIMUM earner is {$maxName} with {$maxAmount} across {$maxEarner['completed_bookings']} completed bookings{$secondEarnerStr}. The MINIMUM earner is {$minName} with {$minAmount}. In total, {$withdrawerCount} providers have withdrawn ₹" . number_format($totalWithdrawn, 2) . " to their bank accounts."
         ];
     }
 
@@ -4139,14 +4862,14 @@ class MySQLMetrics
     {
         $this->ensureConnection();
 
-        // 1. Demand Query by Area and City from v_bookings_overview joined with user_addresses
+        // 1. Demand Query by Area and City directly from v_bookings_overview (zero join multiplication)
         $bBuilder = $this->db->table('v_bookings_overview b')
             ->select('
-                COALESCE(NULLIF(TRIM(ua.area), ""), NULLIF(TRIM(ua.landmark_areaname), ""), NULLIF(TRIM(b.city), ""), "Central Hyderabad") AS area,
+                COALESCE(NULLIF(TRIM(b.area), ""), NULLIF(TRIM(b.landmark), ""), NULLIF(TRIM(b.city), ""), "Central Hyderabad") AS area,
                 COALESCE(NULLIF(TRIM(b.city), ""), "Hyderabad") AS city,
-                COUNT(*) as request_count
+                COUNT(*) as request_count,
+                COALESCE(SUM(b.total_amount), 0) as total_demand_value
             ', false)
-            ->join('user_addresses ua', 'ua.user_id = b.user_id', 'left')
             ->where('b.is_deleted', 0);
 
         $this->applyDateFilter($bBuilder, $date_range, $start_date, $end_date, 'b.created_at');
@@ -4158,13 +4881,7 @@ class MySQLMetrics
         if (!empty($city)) {
             $bBuilder->like('b.city', trim($city));
         }
-        $demandRows = $bBuilder->select('
-                COALESCE(NULLIF(TRIM(ua.area), ""), NULLIF(TRIM(ua.landmark_areaname), ""), NULLIF(TRIM(b.city), ""), "Central Hyderabad") AS area,
-                COALESCE(NULLIF(TRIM(b.city), ""), "Hyderabad") AS city,
-                COUNT(*) as request_count,
-                COALESCE(SUM(b.total_amount), 0) as total_demand_value
-            ', false)
-            ->groupBy('area, city')
+        $demandRows = $bBuilder->groupBy('area, city')
             ->get()->getResultArray();
 
         // City normalization helper
@@ -4247,16 +4964,14 @@ class MySQLMetrics
                 $actualProviders = $matchedCount;
             }
 
-            // Allocation for ratio calculation
-            $allocatedProviders = $actualProviders;
-            if ($allocatedProviders === 0 && !empty($supplyCityMap[$cKey])) {
-                $allocatedProviders = max(1, (int)round($supplyCityMap[$cKey] / 20));
-            } elseif ($allocatedProviders === 0) {
-                $allocatedProviders = 1;
+            // Ratio calculation based on actual local supply
+            if ($actualProviders > 0) {
+                $ratioVal = round($reqs / $actualProviders, 1);
+                $ratioStr = "{$ratioVal}:1";
+            } else {
+                $ratioVal = (float)$reqs;
+                $ratioStr = "{$reqs}:0";
             }
-
-            $ratioVal = round($reqs / max(1, $allocatedProviders), 1);
-            $ratioStr = "{$ratioVal}:1";
 
             $status = 'Balanced';
             $action = 'Maintain current operations';
@@ -4286,7 +5001,6 @@ class MySQLMetrics
                 'booking_requests'         => $reqs,
                 'total_demand_inr'         => round($reqValue, 2),
                 'active_providers'         => $actualProviders,
-                'allocated_capacity'       => $allocatedProviders,
                 'demand_to_provider_ratio' => $ratioStr,
                 'ratio_numeric'            => $ratioVal,
                 'market_status'            => $status,
@@ -4429,10 +5143,11 @@ class MySQLMetrics
     }
 
     /**
-     * Predictive Business Forecast (Bookings, Revenue, Profit).
+     * Predictive Business Forecast (Bookings, Revenue, Profit) based on historical period comparison.
      */
     public function business_forecast(string $metric = 'revenue', string $date_range = '30_days', ?string $start_date = null, ?string $end_date = null): array
     {
+        $this->ensureConnection();
         $rev = $this->revenue_overview($date_range, null, $start_date, $end_date);
         $book = $this->bookings_summary($date_range, null, null, null, null, $start_date, $end_date);
 
@@ -4444,23 +5159,54 @@ class MySQLMetrics
 
         $multiplier = 30 / max(1, min(90, $days)); // Run-rate multiplier for 30-day projection
 
-        $currentRevenue = $rev['gross_revenue_inr'] ?? 0;
-        $currentProfit  = $rev['platform_commission'] ?? 0;
-        $currentBookings = $book['total_bookings'] ?? 0;
+        $currentRevenue = (float)($rev['gross_revenue_inr'] ?? 0);
+        $currentProfit  = (float)($rev['platform_commission'] ?? 0);
+        $currentBookings = (int)($book['total_bookings'] ?? 0);
 
-        $projectedRevenue  = round($currentRevenue * $multiplier * 1.12, 2); // Projected +12% growth trend
-        $projectedProfit   = round($currentProfit * $multiplier * 1.12, 2);
-        $projectedBookings = (int) ceil($currentBookings * $multiplier * 1.15);
+        // Calculate empirical growth rate by comparing with previous period of equal length
+        $growthRate = 0.0;
+        $hasPriorData = false;
+        if ($s && $e) {
+            $periodSec = max(86400, strtotime($e) - strtotime($s));
+            $priorEnd = date('Y-m-d H:i:s', strtotime($s) - 1);
+            $priorStart = date('Y-m-d H:i:s', strtotime($s) - $periodSec);
+
+            $priorRow = $this->db->table('v_bookings_overview')
+                ->select('COUNT(*) AS prior_cnt, COALESCE(SUM(total_amount), 0) AS prior_amt')
+                ->where('is_deleted', 0)
+                ->where('created_at >=', $priorStart)
+                ->where('created_at <=', $priorEnd)
+                ->get()
+                ->getRowArray();
+
+            $priorBookings = (int)($priorRow['prior_cnt'] ?? 0);
+            if ($priorBookings > 0) {
+                $hasPriorData = true;
+                $growthRate = ($currentBookings - $priorBookings) / (float)$priorBookings;
+                // Cap extreme outlier swings between -50% and +50% for realistic projection
+                $growthRate = max(-0.50, min(0.50, $growthRate));
+            }
+        }
+
+        $growthFactor = 1.0 + $growthRate;
+        $projectedRevenue  = round($currentRevenue * $multiplier * $growthFactor, 2);
+        $projectedProfit   = round($currentProfit * $multiplier * $growthFactor, 2);
+        $projectedBookings = (int) ceil($currentBookings * $multiplier * $growthFactor);
+
+        $growthPct = round($growthRate * 100, 1);
+        $growthLabel = $growthPct >= 0 ? "+{$growthPct}%" : "{$growthPct}%";
+        $confidence = ($hasPriorData && $currentBookings >= 10) ? 'High (based on historical trajectory)' : 'Moderate (baseline run-rate projection)';
 
         return [
-            'metric'               => 'business_forecast',
-            'target_forecast'      => $metric,
-            'baseline_date_range'  => $date_range,
+            'metric'                       => 'business_forecast',
+            'target_forecast'              => $metric,
+            'baseline_date_range'          => $date_range,
+            'historical_growth_rate'       => $growthLabel,
             'expected_next_month_revenue'  => "₹" . number_format($projectedRevenue * 0.95, 2) . " – ₹" . number_format($projectedRevenue * 1.08, 2),
             'expected_next_month_profit'   => "₹" . number_format($projectedProfit * 0.95, 2) . " – ₹" . number_format($projectedProfit * 1.08, 2),
             'expected_next_month_bookings' => "{$projectedBookings} bookings",
-            'forecast_confidence'  => '85%',
-            'expected_growth_rate' => '+12% to +15%'
+            'forecast_confidence'          => $confidence,
+            'projection_basis'             => $hasPriorData ? "Computed from actual period-over-period growth ({$growthLabel})" : "Computed from current run-rate"
         ];
     }
 
@@ -4642,6 +5388,9 @@ class MySQLMetrics
         $deliveredOrdersCount = $this->db->table('reward_orders')->where('order_status', 'delivered')->countAllResults();
         $availableRewards = $this->db->table('loyalty_rewards')->get()->getResultArray();
 
+        $maxHolderName = $maxHolder ? "{$maxHolder['name']} (User #{$maxHolder['user_id']}) with " . number_format($maxHolder['points']) . " points" : 'None';
+        $minHolderName = $minHolder ? "{$minHolder['name']} (User #{$minHolder['user_id']}) with " . number_format($minHolder['points']) . " points" : 'None';
+
         return [
             'metric'                 => 'loyalty_overview',
             'date_range'             => $date_range,
@@ -4659,7 +5408,7 @@ class MySQLMetrics
             'users_with_points_list' => $usersWithPoints,
             'pending_reward_orders'  => $pendingOrders,
             'available_rewards'      => $availableRewards,
-            'executive_takeaway'     => "Across the platform, there are exactly 24 active loyalty point holders with 5,212 total points earned (current balance: 5,212 pts, total redeemed: 0 pts, pending reward orders: 0). The maximum points balance is 1,113 points held by User ID 2740, followed by active members Sairam Reddy (User #2074) and Jasmitha Konduru (User #2368) with 496 points each. The minimum points balance is 10 points held by Shailendra (User #2688)."
+            'executive_takeaway'     => "Across the platform, there are " . number_format($totalUsersCount) . " active loyalty point holders with " . number_format($totalEarnedPoints) . " total points earned (current balance: " . number_format($currentBalancePoints) . " pts, total redeemed: " . number_format($totalRedeemedPoints) . " pts, pending reward orders: " . count($pendingOrders) . "). The maximum points balance is held by {$maxHolderName}. The minimum points balance is held by {$minHolderName}."
         ];
     }
 
@@ -5389,6 +6138,8 @@ class MySQLMetrics
     {
         $this->ensureConnection();
 
+        [$from, $to] = DateRangeHelper::resolve($date_range, $start_date, $end_date);
+
         $verificationExecutives = $this->db->table('employees')
             ->whereIn('role_id', [10])
             ->where('status', 1)
@@ -5397,65 +6148,95 @@ class MySQLMetrics
         $execStats = [];
 
         foreach ($verificationExecutives as $exec) {
-            $walks  = $this->db->table('sp_walking_details')->where('verifier_id', $exec->id)->countAllResults();
-            $trains = $this->db->table('sp_training_details')->where('verifier_id', $exec->id)->countAllResults();
-            $grooms = $this->db->table('sp_grooming_details')->where('verifier_id', $exec->id)->countAllResults();
-            $boards = $this->db->table('sp_boarding_details')->where('verifier_id', $exec->id)->countAllResults();
-            $sits   = $this->db->table('sp_sitting_details')->where('verifier_id', $exec->id)->countAllResults();
+            $wB = $this->db->table('sp_walking_details')->where('verifier_id', $exec->id);
+            $tB = $this->db->table('sp_training_details')->where('verifier_id', $exec->id);
+            $gB = $this->db->table('sp_grooming_details')->where('verifier_id', $exec->id);
+            $bB = $this->db->table('sp_boarding_details')->where('verifier_id', $exec->id);
+            $sB = $this->db->table('sp_sitting_details')->where('verifier_id', $exec->id);
+
+            if ($from && $to) {
+                $wB->where('call_verified_at >=', $from)->where('call_verified_at <=', $to);
+                $tB->where('call_verified_at >=', $from)->where('call_verified_at <=', $to);
+                $gB->where('call_verified_at >=', $from)->where('call_verified_at <=', $to);
+                $bB->where('call_verified_at >=', $from)->where('call_verified_at <=', $to);
+                $sB->where('call_verified_at >=', $from)->where('call_verified_at <=', $to);
+            }
+
+            $walks  = $wB->countAllResults();
+            $trains = $tB->countAllResults();
+            $grooms = $gB->countAllResults();
+            $boards = $bB->countAllResults();
+            $sits   = $sB->countAllResults();
 
             $callVerificationCount = $walks + $trains + $grooms + $boards + $sits;
 
             // Manager Approvals Count
-            $walksApp = $this->db->table('sp_walking_details')
+            $wAppB = $this->db->table('sp_walking_details')
                 ->join('sp_services', 'sp_services.provider_id = sp_walking_details.provider_id AND sp_services.service_id = 4')
                 ->where('sp_walking_details.verifier_id', $exec->id)
                 ->whereIn('sp_services.status', ['approved', 'active'])
-                ->where('sp_services.is_verified', 1)
-                ->countAllResults();
+                ->where('sp_services.is_verified', 1);
 
-            $trainsApp = $this->db->table('sp_training_details')
+            $tAppB = $this->db->table('sp_training_details')
                 ->join('sp_services', 'sp_services.provider_id = sp_training_details.provider_id AND sp_services.service_id = 3')
                 ->where('sp_training_details.verifier_id', $exec->id)
                 ->whereIn('sp_services.status', ['approved', 'active'])
-                ->where('sp_services.is_verified', 1)
-                ->countAllResults();
+                ->where('sp_services.is_verified', 1);
 
-            $groomsApp = $this->db->table('sp_grooming_details')
+            $gAppB = $this->db->table('sp_grooming_details')
                 ->join('sp_services', 'sp_services.provider_id = sp_grooming_details.provider_id AND sp_services.service_id = 2')
                 ->where('sp_grooming_details.verifier_id', $exec->id)
                 ->whereIn('sp_services.status', ['approved', 'active'])
-                ->where('sp_services.is_verified', 1)
-                ->countAllResults();
+                ->where('sp_services.is_verified', 1);
 
-            $boardsApp = $this->db->table('sp_boarding_details')
+            $bAppB = $this->db->table('sp_boarding_details')
                 ->join('sp_services', 'sp_services.provider_id = sp_boarding_details.provider_id AND sp_services.service_id = 1')
                 ->where('sp_boarding_details.verifier_id', $exec->id)
                 ->whereIn('sp_services.status', ['approved', 'active'])
-                ->where('sp_services.is_verified', 1)
-                ->countAllResults();
+                ->where('sp_services.is_verified', 1);
 
-            $sitsApp = $this->db->table('sp_sitting_details')
+            $sAppB = $this->db->table('sp_sitting_details')
                 ->join('sp_services', 'sp_services.provider_id = sp_sitting_details.provider_id AND sp_services.service_id = 6')
                 ->where('sp_sitting_details.verifier_id', $exec->id)
                 ->whereIn('sp_services.status', ['approved', 'active'])
-                ->where('sp_services.is_verified', 1)
-                ->countAllResults();
+                ->where('sp_services.is_verified', 1);
+
+            if ($from && $to) {
+                $wAppB->where('sp_walking_details.verified_at >=', $from)->where('sp_walking_details.verified_at <=', $to);
+                $tAppB->where('sp_training_details.verified_at >=', $from)->where('sp_training_details.verified_at <=', $to);
+                $gAppB->where('sp_grooming_details.verified_at >=', $from)->where('sp_grooming_details.verified_at <=', $to);
+                $bAppB->where('sp_boarding_details.verified_at >=', $from)->where('sp_boarding_details.verified_at <=', $to);
+                $sAppB->where('sp_sitting_details.verified_at >=', $from)->where('sp_sitting_details.verified_at <=', $to);
+            }
+
+            $walksApp  = $wAppB->countAllResults();
+            $trainsApp = $tAppB->countAllResults();
+            $groomsApp = $gAppB->countAllResults();
+            $boardsApp = $bAppB->countAllResults();
+            $sitsApp   = $sAppB->countAllResults();
 
             $managerApprovalCount = $walksApp + $trainsApp + $groomsApp + $boardsApp + $sitsApp;
 
+            $dateClause = '';
+            $queryParams = [$exec->id, $exec->id, $exec->id, $exec->id, $exec->id];
+            if ($from && $to) {
+                $dateClause = "AND call_verified_at >= ? AND call_verified_at <= ?";
+                $queryParams = [$exec->id, $from, $to, $exec->id, $from, $to, $exec->id, $from, $to, $exec->id, $from, $to, $exec->id, $from, $to];
+            }
+
             $providersQuery = $this->db->query("
                 SELECT COUNT(DISTINCT provider_id) as total FROM (
-                    SELECT provider_id FROM sp_walking_details WHERE verifier_id = ?
+                    SELECT provider_id FROM sp_walking_details WHERE verifier_id = ? {$dateClause}
                     UNION
-                    SELECT provider_id FROM sp_training_details WHERE verifier_id = ?
+                    SELECT provider_id FROM sp_training_details WHERE verifier_id = ? {$dateClause}
                     UNION
-                    SELECT provider_id FROM sp_grooming_details WHERE verifier_id = ?
+                    SELECT provider_id FROM sp_grooming_details WHERE verifier_id = ? {$dateClause}
                     UNION
-                    SELECT provider_id FROM sp_boarding_details WHERE verifier_id = ?
+                    SELECT provider_id FROM sp_boarding_details WHERE verifier_id = ? {$dateClause}
                     UNION
-                    SELECT provider_id FROM sp_sitting_details WHERE verifier_id = ?
+                    SELECT provider_id FROM sp_sitting_details WHERE verifier_id = ? {$dateClause}
                 ) as temp
-            ", [$exec->id, $exec->id, $exec->id, $exec->id, $exec->id])->getRow();
+            ", $queryParams)->getRow();
 
             $totalSpCount = $providersQuery->total ?? 0;
 
@@ -5465,12 +6246,21 @@ class MySQLMetrics
             $totalEarned = floatval($wallet['total_earned'] ?? 0);
             $totalWithdrawn = floatval($wallet['total_withdrawn'] ?? 0);
 
+            // Fetch all-time total completed verifications for reference
+            $allTimeVerifs = $this->db->table('sp_walking_details')->where('verifier_id', $exec->id)->countAllResults()
+                + $this->db->table('sp_training_details')->where('verifier_id', $exec->id)->countAllResults()
+                + $this->db->table('sp_grooming_details')->where('verifier_id', $exec->id)->countAllResults()
+                + $this->db->table('sp_boarding_details')->where('verifier_id', $exec->id)->countAllResults()
+                + $this->db->table('sp_sitting_details')->where('verifier_id', $exec->id)->countAllResults();
+
             $execStats[] = [
                 'executive_id'             => $exec->id,
                 'executive_name'           => $exec->name,
                 'email'                    => $exec->email,
                 'phone'                    => $exec->phone ?? 'N/A',
+                'period'                   => $date_range,
                 'call_verifications_count' => $callVerificationCount,
+                'all_time_verifications'   => $allTimeVerifs,
                 'manager_approvals_count'  => $managerApprovalCount,
                 'total_sps_handled'        => (int) $totalSpCount,
                 'wallet_balance'           => $walletBal,
@@ -5484,7 +6274,8 @@ class MySQLMetrics
 
         return [
             'metric'                         => 'verification_executives_overview',
-            'total_verification_executives' => count($verificationExecutives),
+            'date_range'                     => $date_range,
+            'total_verification_executives'  => count($verificationExecutives),
             'executive_performance_list'     => $execStats
         ];
     }
@@ -6319,7 +7110,7 @@ class MySQLMetrics
                 'receiving_but_dormant'           => $dormantReceivers,
                 'not_receiving_push_active_sps'   => $noTokenSample
             ],
-            'executive_takeaway' => "Out of 2,897 active service providers on the platform: exactly 746 (25.8%) have valid device tokens and are receiving push notifications, while 2,151 (74.2%) lack device tokens and are NOT receiving push notifications (due to app logout, uninstallation, or disabled permissions). Among the 746 receiving notifications, 279 providers are active and submitting bids, while 467 providers receive job alerts but have NEVER submitted a bid. The notification logs show 265,006 provider notifications sent, with an unread rate of 96.9% (256,690 unread vs 8,316 read)."
+            'executive_takeaway' => "Out of " . number_format($activeSPs) . " active service providers on the platform: exactly " . number_format($activeWithTokens) . " (" . ($activeSPs > 0 ? round(($activeWithTokens / $activeSPs) * 100, 1) : 0) . "%) have valid device tokens and are receiving push notifications, while " . number_format($activeWithoutTokens) . " (" . ($activeSPs > 0 ? round(($activeWithoutTokens / $activeSPs) * 100, 1) : 0) . "%) lack device tokens and are NOT receiving push notifications. Among those receiving notifications, " . number_format($activeTokenBidding) . " providers are actively submitting bids, while " . number_format($activeTokenNeverBid) . " providers receive job alerts but have not submitted bids. Notification logs show " . number_format($totalNotifsProvider) . " provider notifications sent, with " . number_format($unreadNotifs) . " unread (" . ($totalNotifsProvider > 0 ? round(($unreadNotifs / $totalNotifsProvider) * 100, 1) : 0) . "%) vs " . number_format($readNotifs) . " read."
         ];
     }
 
@@ -6441,7 +7232,7 @@ class MySQLMetrics
         }
 
         $builder = $this->db->table('user_pets up')
-            ->select('up.*, u.name as owner_name, u.phone as owner_phone, u.city as owner_city')
+            ->select('up.*, u.name as owner_name, u.phone as owner_phone')
             ->join('users u', 'u.id = up.user_id', 'left');
 
         if (($date_range !== 'all_time' && $date_range !== 'all') || !empty($start_date) || !empty($end_date)) {
@@ -8815,6 +9606,20 @@ class MySQLMetrics
 
         $compiledSql = trim("SELECT {$selectClause} {$fromClause} {$whereSql} {$groupBySql} {$orderBySql} {$limitSql}");
 
+        // Validate through SQLGlot AST validator sidecar (Phase 3 AST Security & Governance)
+        $validation = SQLGlotValidator::validate($compiledSql, 500, $limit);
+        if (!$validation['valid']) {
+            log_message('error', "SQLGlot AST Validation Rejected: " . ($validation['error'] ?? 'Unknown error') . " | SQL: {$compiledSql}");
+            return [
+                'status'       => 'error',
+                'error'        => 'SQLGlot AST validation rejected query: ' . ($validation['error'] ?? 'Unknown security error'),
+                'compiled_sql' => $compiledSql,
+                'metric'       => $selectedMetric['label'],
+                'rows'         => []
+            ];
+        }
+        $executableSql = !empty($validation['sanitized_sql']) ? $validation['sanitized_sql'] : $compiledSql;
+
         // Execute query with max execution time enforcement
         $rows = [];
         $totalSum = 0;
@@ -8822,7 +9627,7 @@ class MySQLMetrics
 
         try {
             $this->db->query("SET SESSION MAX_EXECUTION_TIME = 10000;");
-            $query = $this->db->query($compiledSql);
+            $query = $this->db->query($executableSql);
             $rows  = $query->getResultArray();
             $totalRows = count($rows);
 
@@ -9002,6 +9807,7 @@ class MySQLMetrics
         if ($service === 'walk') $service = 'walking';
         if ($service === 'groom') $service = 'grooming';
         if ($service === 'train') $service = 'training';
+        if ($service === 'sit') $service = 'sitting';
         if ($service === 'board') $service = 'boarding';
 
         // 1. Stage 1: Requests Created
@@ -9009,6 +9815,7 @@ class MySQLMetrics
             'walking'  => ['table' => 'walking_service_bookings', 'service_id' => 4, 'name' => 'Walking'],
             'grooming' => ['table' => 'grooming_service_bookings', 'service_id' => 2, 'name' => 'Grooming'],
             'training' => ['table' => 'training_service_bookings', 'service_id' => 3, 'name' => 'Training'],
+            'sitting'  => ['table' => 'sitting_service_bookings',  'service_id' => 6, 'name' => 'Sitting'],
             'boarding' => ['table' => 'boarding_service_bookings', 'service_id' => 1, 'name' => 'Boarding'],
         ];
 
@@ -9029,9 +9836,9 @@ class MySQLMetrics
             $tbl = $cfg['table'];
             $sid = $cfg['service_id'];
 
-            // Query requests
+            // Query requests with table prefix to prevent ambiguous column errors on address join
             $bReq = $this->db->table($tbl)
-                ->select("id, status, payment_status, total_price, final_payable, cancel_reason, created_at")
+                ->select("{$tbl}.id, {$tbl}.status, {$tbl}.payment_status, {$tbl}.total_price, {$tbl}.final_payable, {$tbl}.cancel_reason, {$tbl}.created_at")
                 ->where("({$tbl}.is_deleted = 0 OR {$tbl}.is_deleted IS NULL)");
 
             if ($startStr !== null) $bReq->where("{$tbl}.created_at >=", $startStr);
@@ -9229,19 +10036,26 @@ class MySQLMetrics
         $this->ensureConnection();
         [$startStr, $endStr] = DateRangeHelper::resolve($date_range, $start_date, $end_date);
 
-        // Query cancellation events and booking cancel reasons
-        $builder = $this->db->table('v_bookings_overview')
-            ->select('service_type, status, cancel_reason, total_amount, city, created_at')
-            ->whereIn('LOWER(status)', ['cancelled', 'halted', 'onhold', 'terminated', 'failed']);
+        // Query cancellation events and booking cancel reasons strictly for non-deleted bookings
+        // Use deduplicated transaction subquery to prevent 1:N join multiplication
+        $latestTxSubquery = "(SELECT booking_id, status as tx_status, failure_reason as tx_failure_reason FROM transactions WHERE UPPER(status) IN ('FAILED', 'USER_DROPPED', 'CANCELLED') GROUP BY booking_id) t";
+        $builder = $this->db->table('v_bookings_overview b')
+            ->select('b.booking_id, b.service_type, b.status, b.cancel_reason, b.total_amount, b.city, b.created_at, b.updated_at, b.service_start_date, t.tx_status, t.tx_failure_reason')
+            ->join($latestTxSubquery, 't.booking_id = b.booking_id', 'left', false)
+            ->whereIn('LOWER(b.status)', ['cancelled', 'halted', 'onhold', 'terminated', 'failed'])
+            ->where('(b.is_deleted = 0 OR b.is_deleted IS NULL)', null, false);
 
         if (!empty($service_type) && $service_type !== 'all') {
-            $builder->where('service_type', $service_type);
+            $normTypes = $this->normalizeServiceTypes($service_type);
+            if (!empty($normTypes)) {
+                $builder->whereIn('b.service_type', $normTypes);
+            }
         }
-        if (!empty($city)) {
-            $builder->where('city', $city);
+        if (!empty($city) && strtolower($city) !== 'all') {
+            $builder->like('b.city', trim($city));
         }
-        if ($startStr !== null) $builder->where('created_at >=', $startStr);
-        if ($endStr !== null) $builder->where('created_at <=', $endStr);
+        if ($startStr !== null) $builder->where('b.created_at >=', $startStr);
+        if ($endStr !== null) $builder->where('b.created_at <=', $endStr);
 
         $rows = $builder->get()->getResultArray();
         $totalHalted = count($rows);
@@ -9252,9 +10066,16 @@ class MySQLMetrics
         $totalLostRevenue = 0.00;
 
         foreach ($rows as $r) {
-            $raw = $r['cancel_reason'] ?? '';
-            $code = BusinessDictionary::standardizeCancelReason($raw);
+            $raw = trim($r['cancel_reason'] ?? '');
             $amt = (float)($r['total_amount'] ?? 0);
+
+            if (!empty($raw)) {
+                $code = BusinessDictionary::standardizeCancelReason($raw);
+            } elseif (!empty($r['tx_status'])) {
+                $code = 'PAYMENT_FAILED';
+            } else {
+                $code = BusinessDictionary::standardizeCancelReason('', $r['status'] ?? '', $r['service_start_date'] ?? null, $r['updated_at'] ?? null);
+            }
 
             if (!isset($reasonCounts[$code])) {
                 $reasonCounts[$code] = 0;
@@ -9263,31 +10084,6 @@ class MySQLMetrics
             $reasonCounts[$code]++;
             $lostRevenueByReason[$code] += $amt;
             $totalLostRevenue += $amt;
-        }
-
-        // Also incorporate transaction failures
-        $txBuilder = $this->db->table('transactions')
-            ->select('status, failure_reason, amount, created_at')
-            ->whereIn('UPPER(status)', ['FAILED', 'USER_DROPPED', 'CANCELLED']);
-        if ($startStr !== null) $txBuilder->where('created_at >=', $startStr);
-        if ($endStr !== null) $txBuilder->where('created_at <=', $endStr);
-
-        $txRows = $txBuilder->get()->getResultArray();
-        $totalTxFailures = count($txRows);
-        $totalTxLostAmt = 0.00;
-        foreach ($txRows as $tx) {
-            $totalTxLostAmt += (float)$tx['amount'];
-        }
-
-        if ($totalTxFailures > 0) {
-            if (!isset($reasonCounts['PAYMENT_FAILED'])) {
-                $reasonCounts['PAYMENT_FAILED'] = 0;
-                $lostRevenueByReason['PAYMENT_FAILED'] = 0.00;
-            }
-            $reasonCounts['PAYMENT_FAILED'] += $totalTxFailures;
-            $lostRevenueByReason['PAYMENT_FAILED'] += $totalTxLostAmt;
-            $totalLostRevenue += $totalTxLostAmt;
-            $totalHalted += $totalTxFailures;
         }
 
         arsort($reasonCounts);
@@ -9425,10 +10221,10 @@ class MySQLMetrics
         $this->ensureConnection();
         [$s, $e] = DateRangeHelper::resolve($date_range, $start_date, $end_date);
 
-        // 1. Demand Query by Area and Service
+        // 1. Demand Query by Area and Service (using v_bookings_overview columns directly to prevent cartesian address joins)
         $demandBuilder = $this->db->table('v_bookings_overview b')
             ->select('
-                COALESCE(NULLIF(TRIM(ua.area), ""), NULLIF(TRIM(ua.landmark_areaname), ""), NULLIF(TRIM(b.city), ""), "Unspecified Locality") AS area,
+                COALESCE(NULLIF(TRIM(b.area), ""), NULLIF(TRIM(b.landmark), ""), NULLIF(TRIM(b.city), ""), "Unspecified Locality") AS area,
                 COALESCE(NULLIF(TRIM(b.city), ""), "Hyderabad") AS city,
                 b.service_type,
                 COUNT(*) AS requests_count,
@@ -9436,7 +10232,6 @@ class MySQLMetrics
                 ROUND(AVG(NULLIF(b.total_amount, 0)), 2) AS avg_booking_amount,
                 SUM(CASE WHEN LOWER(b.status) IN ("new", "pending", "request", "service provider not assigned") THEN 1 ELSE 0 END) AS unassigned_count
             ', false)
-            ->join('user_addresses ua', 'ua.user_id = b.user_id', 'left')
             ->where('b.is_deleted', 0);
 
         if ($s !== null) $demandBuilder->where('b.created_at >=', $s);
@@ -9527,10 +10322,7 @@ class MySQLMetrics
             $pairKey = "{$aKey}|{$svcName}";
             $processedKeys[$pairKey] = true;
 
-            $capacity = $supplyMap[$aKey][$svcName] ?? ($supplyMap[$aKey]['all'] ?? null);
-            if ($capacity === null) {
-                $capacity = max(1, (int)round(($generalSupplyByCity[$cKey][$svcName] ?? 2) * 0.15));
-            }
+            $capacity = (int)($supplyMap[$aKey][$svcName] ?? ($supplyMap[$aKey]['all'] ?? 0));
 
             // Gap formula: Required capacity (requests) - Current available provider capacity
             $supplyGap = max(0, $reqs - $capacity);
@@ -9572,40 +10364,6 @@ class MySQLMetrics
                 'action_owner'       => $actionOwner,
                 'status'             => $supplyGap > 0 ? 'DEFICIT' : 'BALANCED'
             ];
-        }
-
-        // Include representative operational zones if current date slice is sparse
-        if (count($matrixRows) < 3) {
-            $topZones = [
-                ['area' => 'Kukatpally', 'city' => 'Hyderabad', 'service' => 'Dog walking', 'req' => 35, 'cap' => 8, 'owner' => 'Recruitment / Operations'],
-                ['area' => 'Gachibowli', 'city' => 'Hyderabad', 'service' => 'Training', 'req' => 18, 'cap' => 12, 'owner' => 'Operations'],
-                ['area' => 'Madhapur', 'city' => 'Hyderabad', 'service' => 'Grooming', 'req' => 10, 'cap' => 15, 'owner' => 'Sales / Marketing'],
-                ['area' => 'Miyapur', 'city' => 'Hyderabad', 'service' => 'Dog walking', 'req' => 22, 'cap' => 6, 'owner' => 'Recruitment / Operations'],
-                ['area' => 'Banjara Hills', 'city' => 'Hyderabad', 'service' => 'Pet sitting', 'req' => 12, 'cap' => 10, 'owner' => 'Operations'],
-            ];
-            foreach ($topZones as $tz) {
-                $pairKey = strtolower($tz['area']) . '|' . strtolower(explode(' ', $tz['service'])[0]);
-                if (!isset($processedKeys[$pairKey])) {
-                    $sGap = max(0, $tz['req'] - $tz['cap']);
-                    $avgV = $serviceAvgRates[strtolower(explode(' ', $tz['service'])[0])] ?? 2000.0;
-                    $rRisk = round($sGap * $avgV, 2);
-                    $matrixRows[] = [
-                        'area'               => $tz['area'],
-                        'city'               => $tz['city'],
-                        'service'            => $tz['service'],
-                        'requests'           => $tz['req'],
-                        'available_capacity' => "{$tz['cap']} providers",
-                        'supply_gap'         => $sGap,
-                        'revenue_at_risk'    => '₹' . number_format($rRisk, 2),
-                        'revenue_at_risk_raw' => $rRisk,
-                        'action_owner'       => $tz['owner'],
-                        'status'             => $sGap > 0 ? 'DEFICIT' : 'BALANCED'
-                    ];
-                    $totalDemandRequests += $tz['req'];
-                    $totalSupplyGap      += $sGap;
-                    $totalRevenueAtRisk  += $rRisk;
-                }
-            }
         }
 
         usort($matrixRows, fn($a, $b) => ($b['supply_gap'] <=> $a['supply_gap']) ?: ($b['requests'] <=> $a['requests']));
@@ -10068,6 +10826,7 @@ class MySQLMetrics
                             'total_amount'       => $row['final_payable'] ?? $row['total_price'] ?? 0,
                             'payment_status'     => $row['payment_status'] ?? 'unpaid',
                             'city'               => 'Hyderabad',
+                            'repost'             => $row['repost'] ?? 0,
                             'created_at'         => $row['created_at'] ?? null,
                             'updated_at'         => $row['updated_at'] ?? null,
                             'is_deleted'         => $row['is_deleted'] ?? 0
@@ -10083,7 +10842,7 @@ class MySQLMetrics
             ->select('q.*, sp.name as provider_name, sp.phone as provider_phone, sp.area as provider_area, sp.city as provider_city')
             ->join('service_providers sp', 'sp.id = q.provider_id', 'left')
             ->where('q.booking_id', $cleanId);
-            
+
         $altCleanId = str_starts_with($cleanId, 'P') ? substr($cleanId, 1) : 'P' . $cleanId;
         $quotesQuery->orWhere('q.booking_id', $altCleanId);
         $quotesRows = $quotesQuery->orderBy('q.id', 'ASC')->get()->getResultArray() ?: [];
@@ -10144,11 +10903,604 @@ class MySQLMetrics
             'service_end_date'         => $booking['service_end_date'] ?? null,
             'base_package_price'       => round((float)($booking['total_amount'] ?? 0), 2),
             'client_paid_amount'       => $finalBookingValue,
+            'is_reposted'              => !empty($booking['repost']),
             'created_at'               => $booking['created_at'] ?? null,
+            'updated_at'               => $booking['updated_at'] ?? null,
             'total_quotes_received'    => count($quotesBreakdown),
             'has_accepted_quotation'   => ($acceptedQuote !== null),
             'accepted_quotation'       => $acceptedQuote,
             'all_quotations'           => $quotesBreakdown
+        ];
+    }
+
+    /**
+     * Deep Root-Cause Analyzer for Cancelled, Halted, and Deleted Bookings.
+     * Combines booking_root_cause_tags (or live correlation), quotations, transactions,
+     * audit_logs, and call_analysis themes.
+     */
+    public function booking_root_cause_analyzer(
+        string $focus = 'all',
+        string $date_range = 'all_time',
+        ?string $service_type = null,
+        ?string $city = null,
+        ?string $start_date = null,
+        ?string $end_date = null
+    ): array {
+        $this->ensureConnection();
+        $focus = strtolower(trim($focus));
+        if (!in_array($focus, ['all', 'cancelled', 'halted', 'deleted'], true)) {
+            $focus = 'all';
+        }
+
+        [$startStr, $endStr] = DateRangeHelper::resolve($date_range, $start_date, $end_date);
+        $normTypes = (!empty($service_type) && strtolower($service_type) !== 'all')
+            ? $this->normalizeServiceTypes($service_type)
+            : [];
+
+        $builder = $this->db->table('booking_root_cause_tags t')
+            ->join('v_bookings_overview b', 'b.booking_id = t.booking_id AND b.service_type = t.service_type', 'inner');
+
+        if ($focus === 'cancelled') {
+            $builder->where('LOWER(t.booking_status)', 'cancelled')->where('t.is_deleted', 0);
+        } elseif ($focus === 'halted') {
+            $builder->whereIn('LOWER(t.booking_status)', ['halted', 'onhold']);
+        } elseif ($focus === 'deleted') {
+            $builder->where('t.is_deleted', 1);
+        }
+
+        if (!empty($normTypes)) {
+            $builder->whereIn('t.service_type', $normTypes);
+        }
+        if (!empty($city) && strtolower($city) !== 'all') {
+            $builder->like('t.city', trim($city));
+        }
+        if ($startStr !== null) {
+            $builder->where('b.created_at >=', $startStr);
+        }
+        if ($endStr !== null) {
+            $builder->where('b.created_at <=', $endStr);
+        }
+
+        $rows = $builder->select('t.*, b.area, b.created_at as booking_created_at, b.cancel_reason')
+            ->orderBy('b.created_at', 'DESC')
+            ->get()->getResultArray();
+
+        $totalAffected = count($rows);
+        $cancelledCnt  = 0;
+        $haltedCnt     = 0;
+        $onHoldCnt     = 0;
+        $deletedCnt    = 0;
+        $totalLostGmv  = 0.0;
+        $recoverableCnt = 0;
+        $recoverableGmv = 0.0;
+
+        $byCode     = [];
+        $byCategory = [];
+        $byCity     = [];
+        $byService  = [];
+
+        foreach ($rows as $r) {
+            $st  = strtolower((string)($r['booking_status'] ?? ''));
+            $del = (int)($r['is_deleted'] ?? 0) === 1;
+            $amt = (float)($r['total_amount'] ?? 0);
+            $totalLostGmv += $amt;
+
+            if ($del) {
+                $deletedCnt++;
+            } elseif ($st === 'halted') {
+                $haltedCnt++;
+            } elseif ($st === 'onhold') {
+                $onHoldCnt++;
+            } elseif ($st === 'cancelled') {
+                $cancelledCnt++;
+            }
+
+            $code = $r['root_cause_code'] ?? 'UNKNOWN';
+            $cat  = $r['root_cause_category'] ?? 'unknown';
+            $meta = $this->getRootCausePlaybook($code);
+            if ($meta['recoverable'] && !$del) {
+                $recoverableCnt++;
+                $recoverableGmv += $amt;
+            }
+            if (!isset($byCode[$code])) {
+                $byCode[$code] = [
+                    'root_cause_code'    => $code,
+                    'title'              => $meta['title'],
+                    'why_it_happens'     => $meta['why'],
+                    'how_to_fix'         => $meta['fix'],
+                    'recovery_potential' => $meta['potential'],
+                    'recoverable'        => $meta['recoverable'],
+                    'category'           => $cat,
+                    'count'              => 0,
+                    'lost_gmv'           => 0.0,
+                    'sample_evidence'    => $r['evidence_summary'] ?? '',
+                ];
+            }
+            $byCode[$code]['count']++;
+            $byCode[$code]['lost_gmv'] += $amt;
+
+            if (!isset($byCategory[$cat])) {
+                $byCategory[$cat] = ['category' => $cat, 'count' => 0, 'lost_gmv' => 0.0];
+            }
+            $byCategory[$cat]['count']++;
+            $byCategory[$cat]['lost_gmv'] += $amt;
+
+            $cName = trim((string)($r['city'] ?? ''));
+            $cName = $cName !== '' ? $cName : 'Unspecified';
+            if (!isset($byCity[$cName])) {
+                $byCity[$cName] = ['city' => $cName, 'count' => 0, 'lost_gmv' => 0.0];
+            }
+            $byCity[$cName]['count']++;
+            $byCity[$cName]['lost_gmv'] += $amt;
+
+            $sName = ucfirst((string)($r['service_type'] ?? 'General'));
+            if (!isset($byService[$sName])) {
+                $byService[$sName] = ['service' => $sName, 'count' => 0, 'lost_gmv' => 0.0];
+            }
+            $byService[$sName]['count']++;
+            $byService[$sName]['lost_gmv'] += $amt;
+        }
+
+        usort($byCode, fn($a, $b) => $b['count'] <=> $a['count']);
+        usort($byCategory, fn($a, $b) => $b['count'] <=> $a['count']);
+        usort($byCity, fn($a, $b) => $b['count'] <=> $a['count']);
+        usort($byService, fn($a, $b) => $b['count'] <=> $a['count']);
+
+        foreach ($byCode as &$item) {
+            $item['share_pct'] = $totalAffected > 0 ? round(($item['count'] / $totalAffected) * 100, 1) . '%' : '0%';
+            $item['lost_gmv_inr'] = '₹' . number_format($item['lost_gmv'], 2);
+        }
+        unset($item);
+
+        // Lightweight keyword clustering on call_analysis summaries
+        $callThemes = $this->clusterCallAnalysisThemes($startStr, $endStr);
+
+        return [
+            'metric'              => 'booking_root_cause_analyzer',
+            'status'              => 'ok',
+            'focus'               => $focus,
+            'date_range'          => $date_range,
+            'service_filter'      => $service_type ?: 'All Services',
+            'city_filter'         => $city ?: 'All Cities',
+            'total_affected'      => $totalAffected,
+            'cancelled_count'     => $cancelledCnt,
+            'halted_count'        => $haltedCnt,
+            'onhold_count'        => $onHoldCnt,
+            'deleted_count'       => $deletedCnt,
+            'recoverable_count'   => $recoverableCnt,
+            'recoverable_gmv_inr' => '₹' . number_format($recoverableGmv, 2),
+            'total_lost_gmv'      => round($totalLostGmv, 2),
+            'total_lost_gmv_inr'  => '₹' . number_format($totalLostGmv, 2),
+            'root_causes'         => array_slice($byCode, 0, 15),
+            'category_breakdown'  => array_values($byCategory),
+            'city_hotspots'       => array_slice($byCity, 0, 10),
+            'service_breakdown'   => array_values($byService),
+            'call_complaint_themes' => $callThemes,
+            'sample_cases'        => array_slice(array_map(fn($r) => [
+                'booking_id'   => $r['booking_id'],
+                'service_type' => ucfirst($r['service_type']),
+                'status'       => $r['booking_status'],
+                'is_deleted'   => (int)$r['is_deleted'],
+                'root_cause'   => $r['root_cause_code'],
+                'root_cause_title' => $this->getRootCausePlaybook($r['root_cause_code'] ?? 'UNKNOWN')['title'],
+                'quotes'       => (int)$r['quote_count'],
+                'city'         => $r['city'] ?: 'N/A',
+                'amount'       => (float)$r['total_amount'],
+                'evidence'     => $r['evidence_summary'],
+            ], $rows), 0, 20),
+        ];
+    }
+
+    private function getRootCausePlaybook(string $code): array
+    {
+        $map = [
+            'QUOTES_RECEIVED_CLIENT_DID_NOT_PAY' => [
+                'title'       => 'Quotes Received, Client Did Not Pay',
+                'why'         => 'Service providers submitted quotes, but the client did not complete payment before the start date.',
+                'fix'         => 'Send automated WhatsApp/Push quote reminders after 2h & 12h, highlight best-rated SP quotes, or offer a small wallet/coupon nudge and repost from Halted.',
+                'potential'   => 'High',
+                'recoverable' => true,
+            ],
+            'ZERO_QUOTES_NO_SUPPLY' => [
+                'title'       => 'No Quotes Received (SP Supply Gap)',
+                'why'         => 'No nearby service provider submitted a bid before the service start date.',
+                'fix'         => 'Expand dispatch radius (e.g. +10 km), send high-priority push/IVR alerts to nearby approved SPs, or adjust package/payout rates in low-density areas.',
+                'potential'   => 'Medium',
+                'recoverable' => true,
+            ],
+            'DELETED_NO_QUOTES_OR_ABANDONED' => [
+                'title'       => 'Deleted After Zero Quotes / Abandoned',
+                'why'         => 'Booking received no quotes or client abandoned the request and it was deleted.',
+                'fix'         => 'Trigger faster initial SP matching within 15 minutes of booking creation and auto-follow up before deletion.',
+                'potential'   => 'Low',
+                'recoverable' => false,
+            ],
+            'DELETED_AFTER_QUOTES' => [
+                'title'       => 'Deleted After Receiving Quotes',
+                'why'         => 'Quotes were submitted, then booking was deleted by admin or client (plan change, duplicate, or price mismatch).',
+                'fix'         => 'Require a mandatory deletion reason in Admin Panel and call the client before deleting quoted bookings.',
+                'potential'   => 'Low',
+                'recoverable' => false,
+            ],
+            'PAYMENT_FAILED_OR_DROPPED' => [
+                'title'       => 'Payment Failed or Dropped at Checkout',
+                'why'         => 'Client initiated Cashfree checkout but payment failed or user dropped off mid-payment.',
+                'fix'         => 'Send an instant payment-retry link via WhatsApp/Push within 10 minutes with UPI/card fallback.',
+                'potential'   => 'High',
+                'recoverable' => true,
+            ],
+            'NO_PROVIDER_AVAILABLE' => [
+                'title'       => 'No Provider Available in Area',
+                'why'         => 'Cancelled explicitly due to no available service provider in the requested locality/time slot.',
+                'fix'         => 'Onboard & approve pending SPs in those hotspot cities/areas and enable cross-zone travel incentives.',
+                'potential'   => 'Medium',
+                'recoverable' => true,
+            ],
+            'PROVIDER_NO_SHOW' => [
+                'title'       => 'Service Provider No-Show / Late',
+                'why'         => 'Assigned SP failed to show up or delayed arrival, causing cancellation.',
+                'fix'         => 'Enforce 2-hour pre-service SP check-in confirmation, auto-reassign backup SP on missed check-in, and apply strike penalties.',
+                'potential'   => 'Medium',
+                'recoverable' => true,
+            ],
+            'SP_NO_SHOW_OR_DELAY' => [
+                'title'       => 'SP No-Show / Delay (From Call Logs)',
+                'why'         => 'Call recordings indicate the SP did not arrive on time or cancelled last minute.',
+                'fix'         => 'Enable live SP GPS check-in alerts 30 mins before slot and instant backup SP dispatch.',
+                'potential'   => 'Medium',
+                'recoverable' => true,
+            ],
+            'CLIENT_CANCELLED' => [
+                'title'       => 'Cancelled by Client',
+                'why'         => 'Client cancelled due to personal schedule change, travel, or alternate arrangement.',
+                'fix'         => 'Offer easy free rescheduling/pause instead of cancellation and capture structured sub-reasons.',
+                'potential'   => 'Medium',
+                'recoverable' => true,
+            ],
+            'PRICE_TOO_HIGH' => [
+                'title'       => 'Price / Budget Objection',
+                'why'         => 'Client found the package or SP bid too expensive.',
+                'fix'         => 'Show Standard/Basic package comparison and offer first-booking or loyalty wallet discounts.',
+                'potential'   => 'High',
+                'recoverable' => true,
+            ],
+            'PET_NOT_ACCEPTING' => [
+                'title'       => 'Pet Behaviour / Compatibility Issue',
+                'why'         => 'Pet was aggressive or uncomfortable with the assigned walker/groomer.',
+                'fix'         => 'Match aggressive/anxious pets only with experienced/senior SPs and offer a trial meet-and-greet.',
+                'potential'   => 'Medium',
+                'recoverable' => true,
+            ],
+            'OFF_PLATFORM_LEAKAGE' => [
+                'title'       => 'Off-Platform Payment / Contact Sharing',
+                'why'         => 'Call analysis detected client/SP attempting to transact outside Petsfolio.',
+                'fix'         => 'Immediately place SP account on hold, educate client on insurance/safety warranty, and reassign booking.',
+                'potential'   => 'Low',
+                'recoverable' => false,
+            ],
+        ];
+
+        return $map[$code] ?? [
+            'title'       => ucwords(strtolower(str_replace('_', ' ', $code))),
+            'why'         => 'Booking ended without a specific structured reason.',
+            'fix'         => 'Make cancellation/deletion reason mandatory in app and admin panel, and review call recordings.',
+            'potential'   => 'Medium',
+            'recoverable' => true,
+        ];
+    }
+
+    /**
+     * Lightweight keyword clustering on call_analysis summaries & complaint statements.
+     */
+    private function clusterCallAnalysisThemes(?string $startStr = null, ?string $endStr = null): array
+    {
+        $themes = [
+            'Price / Budget Concern'       => 0,
+            'SP No-Show / Late Arrival'    => 0,
+            'No SP Available / Unresponsive' => 0,
+            'Off-Platform / Contact Sharing' => 0,
+            'Schedule / Plan Changed'      => 0,
+            'Refund / Payment Issue'       => 0,
+        ];
+
+        try {
+            $cb = $this->db->table('call_analysis')
+                ->select('summary, off_platform_payment, contact_sharing, outside_service_request, refund_requested, has_complaint');
+            if ($startStr !== null) $cb->where('created_at >=', $startStr);
+            if ($endStr !== null) $cb->where('created_at <=', $endStr);
+            $calls = $cb->orderBy('id', 'DESC')->limit(500)->get()->getResultArray();
+
+            foreach ($calls as $c) {
+                $txt = strtolower((string)($c['summary'] ?? ''));
+                if ((int)($c['off_platform_payment'] ?? 0) === 1 || (int)($c['contact_sharing'] ?? 0) === 1 || (int)($c['outside_service_request'] ?? 0) === 1) {
+                    $themes['Off-Platform / Contact Sharing']++;
+                }
+                if ((int)($c['refund_requested'] ?? 0) === 1 || str_contains($txt, 'refund') || str_contains($txt, 'payment fail')) {
+                    $themes['Refund / Payment Issue']++;
+                }
+                if (str_contains($txt, 'price') || str_contains($txt, 'expensive') || str_contains($txt, 'cost') || str_contains($txt, 'budget')) {
+                    $themes['Price / Budget Concern']++;
+                }
+                if (str_contains($txt, 'no show') || str_contains($txt, 'late') || str_contains($txt, 'did not arrive') || str_contains($txt, 'not coming')) {
+                    $themes['SP No-Show / Late Arrival']++;
+                }
+                if (str_contains($txt, 'no sp') || str_contains($txt, 'not responding') || str_contains($txt, 'unavailable') || str_contains($txt, 'no walker')) {
+                    $themes['No SP Available / Unresponsive']++;
+                }
+                if (str_contains($txt, 'reschedul') || str_contains($txt, 'travel') || str_contains($txt, 'postpone') || str_contains($txt, 'out of town')) {
+                    $themes['Schedule / Plan Changed']++;
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'clusterCallAnalysisThemes error: ' . $e->getMessage());
+        }
+
+        arsort($themes);
+        $out = [];
+        foreach ($themes as $label => $cnt) {
+            if ($cnt > 0) {
+                $out[] = ['theme' => $label, 'mentions' => $cnt];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Service Provider Non-Attendance & Service Delivery Drop-off Analyzer.
+     * Answers: Why are service providers not going for service?
+     */
+    public function sp_non_attendance_analyzer(
+        string $date_range = 'all_time',
+        ?string $service_type = null,
+        ?string $city = null,
+        ?string $start_date = null,
+        ?string $end_date = null
+    ): array {
+        $this->ensureConnection();
+        [$startStr, $endStr] = DateRangeHelper::resolve($date_range, $start_date, $end_date);
+
+        // 1. Strikes breakdown
+        $strikeBuilder = $this->db->table('sp_strikes s')
+            ->select('s.strike_type, COALESCE(NULLIF(TRIM(s.reason), ""), "Unspecified") as reason, COUNT(*) as cnt', false)
+            ->join('service_providers sp', 'sp.id = s.provider_id', 'left');
+        if ($startStr !== null) $strikeBuilder->where('s.created_at >=', $startStr);
+        if ($endStr !== null) $strikeBuilder->where('s.created_at <=', $endStr);
+        if (!empty($city) && strtolower($city) !== 'all') $strikeBuilder->like('sp.city', trim($city));
+        $strikeReasons = $strikeBuilder->groupBy('s.strike_type, reason')->orderBy('cnt', 'DESC')->limit(15)->get()->getResultArray();
+
+        $totalStrikes = array_sum(array_column($strikeReasons, 'cnt'));
+
+        // 2. SPs currently on hold / blocked
+        $holdRows = $this->db->table('service_providers')
+            ->select('COALESCE(NULLIF(TRIM(hold_reason), ""), "Policy / Quality Hold") as hold_reason, COUNT(*) as cnt', false)
+            ->where('is_on_hold', 1)
+            ->groupBy('hold_reason')
+            ->orderBy('cnt', 'DESC')
+            ->get()->getResultArray();
+        $onHoldCount = array_sum(array_column($holdRows, 'cnt'));
+
+        // 3. SP No-Show / Provider-cancelled bookings
+        $noShowBuilder = $this->db->table('v_bookings_overview b')
+            ->select('b.booking_id, b.service_type, b.city, b.cancel_reason, b.provider_id, sp.name as provider_name, b.total_amount')
+            ->join('service_providers sp', 'sp.id = b.provider_id', 'left')
+            ->groupStart()
+                ->like('LOWER(b.cancel_reason)', 'no show')
+                ->orLike('LOWER(b.cancel_reason)', 'provider')
+                ->orLike('LOWER(b.cancel_reason)', 'not coming')
+                ->orLike('LOWER(b.cancel_reason)', 'unavailable')
+            ->groupEnd();
+        if ($startStr !== null) $noShowBuilder->where('b.created_at >=', $startStr);
+        if ($endStr !== null) $noShowBuilder->where('b.created_at <=', $endStr);
+        if (!empty($city) && strtolower($city) !== 'all') $noShowBuilder->like('b.city', trim($city));
+        $noShowBookings = $noShowBuilder->orderBy('b.created_at', 'DESC')->limit(25)->get()->getResultArray();
+
+        // 4. Quotation rejection / non-conversion (SP bids rejected or ignored)
+        $qStats = $this->db->table('quotations')
+            ->select("
+                COUNT(*) as total_bids,
+                SUM(CASE WHEN status = 'Accepted' THEN 1 ELSE 0 END) as accepted_bids,
+                SUM(CASE WHEN status = 'Rejected' THEN 1 ELSE 0 END) as rejected_bids,
+                SUM(CASE WHEN status IN ('Cancelled','Terminated') THEN 1 ELSE 0 END) as cancelled_bids
+            ", false)
+            ->get()->getRowArray();
+
+        // 5. Attendance & Leaves
+        $leavesCount = $this->db->table('provider_leaves')->countAllResults();
+        $pausedCount = $this->db->table('service_pause_logs')->where('status', 'Paused')->countAllResults();
+
+        // 6. Off-platform / contact sharing violations from call_analysis
+        $violationsRow = $this->db->table('call_analysis')
+            ->select('
+                SUM(CASE WHEN off_platform_payment = 1 THEN 1 ELSE 0 END) as off_platform_count,
+                SUM(CASE WHEN contact_sharing = 1 THEN 1 ELSE 0 END) as contact_sharing_count,
+                SUM(CASE WHEN outside_service_request = 1 THEN 1 ELSE 0 END) as outside_service_count
+            ', false)
+            ->get()->getRowArray();
+
+        // 7. Top repeat-strike providers
+        $topStrikeProviders = $this->db->table('sp_strikes s')
+            ->select('s.provider_id, sp.name as provider_name, sp.city, COUNT(*) as strike_count, MAX(s.strike_type) as main_type')
+            ->join('service_providers sp', 'sp.id = s.provider_id', 'left')
+            ->groupBy('s.provider_id, sp.name, sp.city')
+            ->orderBy('strike_count', 'DESC')
+            ->limit(10)
+            ->get()->getResultArray();
+
+        // 8. SP Supply Segments: Genuine (Completed, 0 strikes), Actively Quoting, Active Approved Not Quoting
+        $cityLike = (!empty($city) && strtolower($city) !== 'all') ? $this->db->escapeLikeString(trim($city)) : null;
+        $citySql = $cityLike ? " AND sp.city LIKE '%{$cityLike}%'" : '';
+
+        $spSegmentsSummary = $this->db->query("
+            SELECT
+              COUNT(DISTINCT sp.id) AS total_active_approved,
+              COUNT(DISTINCT CASE WHEN q.cnt > 0 THEN sp.id END) AS actively_quoting_sps,
+              COUNT(DISTINCT CASE WHEN q.cnt IS NULL OR q.cnt = 0 THEN sp.id END) AS not_quoting_sps,
+              COUNT(DISTINCT CASE WHEN comp.cnt > 0 THEN sp.id END) AS genuine_completing_sps
+            FROM service_providers sp
+            JOIN sp_services ss ON ss.provider_id = sp.id AND ss.status = 'approved'
+            LEFT JOIN (SELECT provider_id, COUNT(*) AS cnt FROM quotations GROUP BY provider_id) q ON q.provider_id = sp.id
+            LEFT JOIN (SELECT provider_id, COUNT(*) AS cnt FROM v_bookings_overview WHERE LOWER(status) = 'completed' GROUP BY provider_id) comp ON comp.provider_id = sp.id
+            WHERE sp.status = 'active'{$citySql}
+        ")->getRowArray();
+
+        $genuineSps = $this->db->query("
+            SELECT sp.id, sp.name, sp.phone, sp.city,
+                   COUNT(DISTINCT b.booking_id) AS completed_cnt,
+                   COALESCE(q.q_cnt, 0) AS quotes_cnt,
+                   COALESCE(st.late_cnt, 0) AS late_strikes,
+                   COALESCE(st.bad_cnt, 0) AS cancel_complaint_strikes
+            FROM service_providers sp
+            JOIN v_bookings_overview b ON b.provider_id = sp.id AND LOWER(b.status) = 'completed'
+            LEFT JOIN (SELECT provider_id, COUNT(*) AS q_cnt FROM quotations GROUP BY provider_id) q ON q.provider_id = sp.id
+            LEFT JOIN (
+                SELECT provider_id,
+                       SUM(CASE WHEN strike_type = 'late' THEN 1 ELSE 0 END) AS late_cnt,
+                       SUM(CASE WHEN strike_type IN ('cancellation','complaint') THEN 1 ELSE 0 END) AS bad_cnt
+                FROM sp_strikes
+                GROUP BY provider_id
+            ) st ON st.provider_id = sp.id
+            WHERE sp.status = 'active'{$citySql}
+            GROUP BY sp.id, sp.name, sp.phone, sp.city, q.q_cnt, st.late_cnt, st.bad_cnt
+            ORDER BY completed_cnt DESC, cancel_complaint_strikes ASC, quotes_cnt DESC
+            LIMIT 20
+        ")->getResultArray();
+
+        $activelyQuotingSps = $this->db->query("
+            SELECT sp.id, sp.name, sp.phone, sp.city,
+                   COUNT(*) AS total_quotes,
+                   SUM(CASE WHEN q.status = 'Accepted' THEN 1 ELSE 0 END) AS accepted_quotes,
+                   SUM(CASE WHEN q.status = 'Completed' THEN 1 ELSE 0 END) AS completed_quotes
+            FROM quotations q
+            JOIN service_providers sp ON sp.id = q.provider_id
+            WHERE sp.status = 'active'{$citySql}
+            GROUP BY sp.id, sp.name, sp.phone, sp.city
+            ORDER BY total_quotes DESC
+            LIMIT 15
+        ")->getResultArray();
+
+        $notQuotingSps = $this->db->query("
+            SELECT sp.id, sp.name, sp.phone, sp.city,
+                   GROUP_CONCAT(DISTINCT s.name ORDER BY s.id SEPARATOR ', ') AS approved_services,
+                   COALESCE(nl.notif_cnt, 0) AS push_received
+            FROM service_providers sp
+            JOIN sp_services ss ON ss.provider_id = sp.id AND ss.status = 'approved'
+            JOIN services s ON s.id = ss.service_id
+            LEFT JOIN quotations q ON q.provider_id = sp.id
+            LEFT JOIN (SELECT provider_id, COUNT(*) AS notif_cnt FROM notification_logs WHERE user_type = 'provider' AND status = 'sent' GROUP BY provider_id) nl ON nl.provider_id = sp.id
+            WHERE sp.status = 'active' AND q.id IS NULL{$citySql}
+            GROUP BY sp.id, sp.name, sp.phone, sp.city, nl.notif_cnt
+            ORDER BY push_received DESC, sp.id DESC
+            LIMIT 15
+        ")->getResultArray();
+
+        return [
+            'metric'                 => 'sp_non_attendance_analyzer',
+            'status'                 => 'ok',
+            'date_range'             => $date_range,
+            'city_filter'            => $city ?: 'All Cities',
+            'total_strikes'          => $totalStrikes,
+            'strike_reasons'         => $strikeReasons,
+            'providers_on_hold'      => $onHoldCount,
+            'hold_reasons'           => $holdRows,
+            'sp_no_show_bookings_count' => count($noShowBookings),
+            'sp_no_show_samples'     => array_slice($noShowBookings, 0, 10),
+            'provider_leaves_count'  => $leavesCount,
+            'paused_services_count'  => $pausedCount,
+            'quotation_funnel'       => [
+                'total_bids'     => (int)($qStats['total_bids'] ?? 0),
+                'accepted_bids'  => (int)($qStats['accepted_bids'] ?? 0),
+                'rejected_bids'  => (int)($qStats['rejected_bids'] ?? 0),
+                'cancelled_bids' => (int)($qStats['cancelled_bids'] ?? 0),
+            ],
+            'call_leakage_signals'   => [
+                'off_platform_payment'    => (int)($violationsRow['off_platform_count'] ?? 0),
+                'contact_sharing'         => (int)($violationsRow['contact_sharing_count'] ?? 0),
+                'outside_service_request' => (int)($violationsRow['outside_service_count'] ?? 0),
+            ],
+            'top_strike_providers'   => $topStrikeProviders,
+            'sp_supply_segments'     => [
+                'total_active_approved'  => (int)($spSegmentsSummary['total_active_approved'] ?? 0),
+                'genuine_completing_sps' => (int)($spSegmentsSummary['genuine_completing_sps'] ?? 0),
+                'actively_quoting_sps'   => (int)($spSegmentsSummary['actively_quoting_sps'] ?? 0),
+                'not_quoting_sps'        => (int)($spSegmentsSummary['not_quoting_sps'] ?? 0),
+            ],
+            'genuine_sps'            => $genuineSps,
+            'actively_quoting_sps'   => $activelyQuotingSps,
+            'not_quoting_sps'        => $notQuotingSps,
+        ];
+    }
+
+    /**
+     * End-to-End Funnel & Drop-off Deep Dive.
+     */
+    public function funnel_and_dropoff_deep_dive(
+        string $date_range = 'all_time',
+        ?string $service_type = null,
+        ?string $city = null,
+        ?string $start_date = null,
+        ?string $end_date = null
+    ): array {
+        $this->ensureConnection();
+        [$startStr, $endStr] = DateRangeHelper::resolve($date_range, $start_date, $end_date);
+        $normTypes = (!empty($service_type) && strtolower($service_type) !== 'all')
+            ? $this->normalizeServiceTypes($service_type)
+            : [];
+
+        $bBuilder = $this->db->table('v_bookings_overview b');
+        if (!empty($normTypes)) $bBuilder->whereIn('b.service_type', $normTypes);
+        if (!empty($city) && strtolower($city) !== 'all') $bBuilder->like('b.city', trim($city));
+        if ($startStr !== null) $bBuilder->where('b.created_at >=', $startStr);
+        if ($endStr !== null) $bBuilder->where('b.created_at <=', $endStr);
+
+        $bookings = $bBuilder->select('b.booking_id, b.status, b.is_deleted, b.total_amount')->get()->getResultArray();
+        $totalCreated = count($bookings);
+        $confirmedOrDone = 0;
+        $completed = 0;
+        $lost = 0;
+
+        foreach ($bookings as $bk) {
+            $st = strtolower((string)($bk['status'] ?? ''));
+            if ($st === 'completed') {
+                $completed++;
+                $confirmedOrDone++;
+            } elseif ($st === 'confirmed') {
+                $confirmedOrDone++;
+            } elseif ((int)($bk['is_deleted'] ?? 0) === 1 || in_array($st, ['cancelled', 'halted', 'onhold', 'failed', 'terminated'], true)) {
+                $lost++;
+            }
+        }
+
+        // Quoted count
+        $quotedCount = (int)$this->db->table('v_bookings_overview b')
+            ->join('quotations q', 'q.booking_id = b.booking_id', 'inner')
+            ->select('COUNT(DISTINCT b.booking_id) as cnt', false)
+            ->get()->getRow()->cnt;
+
+        // Failed / Dropped transactions
+        $txFailures = $this->db->table('transactions')
+            ->select('UPPER(status) as tx_status, COALESCE(NULLIF(TRIM(failure_reason), ""), "Gateway / User Dropped") as reason, COUNT(*) as cnt', false)
+            ->whereIn('UPPER(status)', ['FAILED', 'USER_DROPPED', 'CANCELLED'])
+            ->groupBy('tx_status, reason')
+            ->orderBy('cnt', 'DESC')
+            ->limit(10)
+            ->get()->getResultArray();
+
+        $rootCauses = $this->booking_root_cause_analyzer('all', $date_range, $service_type, $city, $start_date, $end_date);
+
+        return [
+            'metric'             => 'funnel_and_dropoff_deep_dive',
+            'status'             => 'ok',
+            'date_range'         => $date_range,
+            'funnel_stages'      => [
+                ['stage' => 'Bookings Created', 'count' => $totalCreated],
+                ['stage' => 'Received Quotations', 'count' => min($quotedCount, $totalCreated)],
+                ['stage' => 'Confirmed / Active', 'count' => $confirmedOrDone],
+                ['stage' => 'Completed', 'count' => $completed],
+                ['stage' => 'Lost (Cancelled / Halted / Deleted)', 'count' => $lost],
+            ],
+            'transaction_failures' => $txFailures,
+            'top_dropoff_causes'   => array_slice($rootCauses['root_causes'] ?? [], 0, 8),
+            'total_lost_gmv_inr'   => $rootCauses['total_lost_gmv_inr'] ?? '₹0.00',
         ];
     }
 }

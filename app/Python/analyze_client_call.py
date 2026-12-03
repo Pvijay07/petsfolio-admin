@@ -166,6 +166,7 @@ SAFE_CHARGES_INQUIRIES = [
 # ─── Contact Sharing Triggers (Section 11) ──────────────────────────────────
 
 CONTACT_SHARING_TRIGGERS = [
+    # English
     'personal phone number', 'personal mobile number', 'give me your personal',
     'give me your number', 'take my number', 'call my personal number', 'save my personal number',
     'save my number', 'whatsapp me', 'share your whatsapp', 'my whatsapp number is',
@@ -174,7 +175,29 @@ CONTACT_SHARING_TRIGGERS = [
     'tell me your number', 'what is your number', "what's your number", 'whats your number',
     'my number is', 'my phone number is', 'my mobile number is', 'call you directly',
     'call me directly', 'share your number', 'give your number', 'take your number',
-    'note down my number', 'here is my number'
+    'note down my number', 'here is my number', 'tell your number', 'tell me the number',
+    'your number please', 'share your contact', 'share phone number', 'share mobile number',
+    'note down the number', 'whats your mobile', 'what is your mobile', 'whats your contact',
+    'what is your contact', 'share contact', 'send contact', 'send location', 'send the location',
+    'sending location', 'sending the location', 'send map', 'send the map', 'called you',
+    'calling you directly', 'ping me on whatsapp', 'text me on whatsapp',
+    # Hindi / Hinglish / Urdu
+    'aapka number', 'apka number', 'apna number', 'aapna number', 'mera number', 'meri number',
+    'number boliye', 'number boliyena', 'number bolo', 'number bolna', 'number bol do', 'number bol dena',
+    'number batao', 'number bataiye', 'number batana', 'number bata dena',
+    'number do', 'number dena', 'number de do', 'number dijiye', 'number de dijiye',
+    'number le lo', 'number le lijiye', 'number likho', 'number likhiye', 'number note karo',
+    'number note kijiye', 'number note kar lo', 'number save karo', 'number save kar lo',
+    'number share karo', 'number send karo', 'number bhejo', 'number bhej do', 'number bhej dena', 'number bhej dijiye',
+    'call kiya hu', 'call kiya tha', 'call karta hu', 'call karunga', 'call karungi', 'call karo', 'call kijiye', 'call kar lena',
+    'direct call', 'normal call',
+    'location bhejta hu', 'location bhej dunga', 'location bhej do', 'location bhej dena', 'location send karo', 'location share karo',
+    'location dal do', 'location daal dena', 'location text kar do',
+    'whatsapp pe bhej do', 'whatsapp pe bhejo', 'whatsapp pe send karo', 'whatsapp pe message karo', 'whatsapp pe', 'whatsapp karta hu',
+    'whatsapp kar do', 'whatsapp karna', 'whatsapp karo', 'whatsapp number',
+    # Telugu
+    'నెంబర్', 'నెంబరు', 'నెంబర్ చెప్పండి', 'నెంబర్ ఇవ్వండి', 'నెంబర్ తీసుకోండి', 'కాల్ చేస్తాను', 'నెంబర్ టెక్స్ట్', 'మ్యాప్ టెక్స్ట్', 'వాట్సాప్',
+    'number cheppandi', 'number ivvandi', 'number teesukondi', 'call chestanu', 'call cheyandi', 'number text cheyandi'
 ]
 
 # ─── Inappropriate & Abusive Speech Dictionaries (Section 12) ────────────────
@@ -258,13 +281,60 @@ def check_gst_bypass_match(text_line):
         return True
     return False
 
+CONTACT_INTENT_REGEX = re.compile(
+    r'(?:'
+    r'\b(?:aapka|apka|apna|mera|meri|give|share|tell|note|send)\b.*?\b(?:number|no\.?|contact|mobile|phone|whatsapp)\b|'
+    r'\b(?:number|no\.?|contact|mobile|phone|whatsapp)\b.*?\b(?:boliye|boliyena|bolo|batao|bataiye|dijiye|do|likho|likhiye|note|share|send|bhejo|bhej|save|le\s*lo|le\s*lijiye)\b|'
+    r'\b(?:call|phone)\s+(?:kiya|karunga|karungi|karta|karenge|karo|kijiye|cheyandi|chestanu)\b|'
+    r'\b(?:location|map)\b.*?\b(?:bhejta|bhejo|bhej|send|share|text|dal\s*do|daal)\b|'
+    r'\bwhatsapp\b.*?\b(?:pe|me|par|karo|bhejo|send|share|message)\b'
+    r')',
+    re.IGNORECASE
+)
+
 def check_contact_sharing_match(text_line):
     line_l = text_line.lower()
     if any(trig in line_l for trig in CONTACT_SHARING_TRIGGERS):
         return True
     if PHONE_REGEX.search(text_line):
         return True
+    if CONTACT_INTENT_REGEX.search(text_line):
+        return True
     return False
+
+def detect_chunked_phone_in_transcript(transcript):
+    """
+    Detects phone numbers recited in chunks across dialogue turns.
+    Returns (has_chunked_phone: bool, violation_line_indices: set).
+    """
+    norm = transcript.replace('\\r', '\r').replace('\\n', '\n')
+    lines = [l.strip() for l in norm.split('\n') if l.strip()]
+    digit_lines = []
+
+    for idx, l in enumerate(lines):
+        content = re.sub(r'^(?:\[\d+:\d+(?:\s*-\s*\d+:\d+)?\])?\s*(?:Client|Service Provider|SP|Caller|Receiver|Agent)?\s*:\s*', '', l, flags=re.I).strip()
+        content_no_trans = re.sub(r'\(.*?\)', '', content).strip()
+        digits = re.findall(r'\b\d{2,10}\b', content_no_trans)
+        char_len = len(re.sub(r'[\s\.,\-_]+', '', content_no_trans))
+        total_digits_len = sum(len(d) for d in digits)
+        if char_len > 0 and (total_digits_len / char_len) >= 0.5 and digits:
+            digit_lines.append((idx, digits, content))
+
+    if len(digit_lines) >= 3:
+        all_chunks = []
+        for _, digs, _ in digit_lines:
+            all_chunks.extend(digs)
+        flat_str = ''.join(all_chunks)
+        if len(flat_str) >= 10:
+            violation_indices = {idx for idx, _, _ in digit_lines}
+            for idx, _, _ in digit_lines:
+                if idx > 0 and check_contact_sharing_match(lines[idx - 1]):
+                    violation_indices.add(idx - 1)
+                if idx + 1 < len(lines) and check_contact_sharing_match(lines[idx + 1]):
+                    violation_indices.add(idx + 1)
+            return True, violation_indices
+
+    return False, set()
 
 
 def ensure_local_file(input_path):
@@ -455,14 +525,30 @@ def deduplicate_repetitive_hallucinations(text):
 
 
 def validate_transcript_duration(text, audio_duration):
-    """Rejects hallucinated transcripts where timestamps exceed actual audio duration."""
+    """Rejects hallucinated or truncated transcripts."""
     if not text or not audio_duration or audio_duration <= 0:
         return text
-    timestamps = re.findall(r'\[\s*(\d+(?:\.\d+)?)\s*s?\s*-\s*(\d+(?:\.\d+)?)\s*s?\s*\]', text)
+
+    # Check for unclosed trailing timestamp (truncated output)
+    if re.search(r'\[\s*\d+(?::\d+)?(?:\.\d+)?\s*s?\s*-\s*\d*(?::\d*)?(?:\.\d*)?\s*s?\s*$', text.strip()):
+        sys.stderr.write("[WARN] Truncated transcript detected! Last line cut off abruptly.\n")
+        return None
+
+    # Parse timestamps with MM:SS or seconds format
+    timestamps = re.findall(r'\[\s*(?:(\d+):)?(\d+(?:\.\d+)?)\s*s?\s*-\s*(?:(\d+):)?(\d+(?:\.\d+)?)\s*s?\s*\]', text)
     if timestamps:
-        max_end = max(float(ts[1]) for ts in timestamps)
-        if max_end > (audio_duration + 3.0):
+        ends = []
+        for ts in timestamps:
+            m = float(ts[2]) if ts[2] else 0.0
+            s = float(ts[3])
+            ends.append(m * 60 + s)
+        max_end = max(ends) if ends else 0.0
+        if max_end > (audio_duration + 5.0):
             sys.stderr.write(f"[WARN] Hallucinated transcript rejected! Max timestamp ({max_end:.1f}s) exceeds physical audio duration ({audio_duration:.1f}s).\n")
+            return None
+        # If audio is > 20s but transcript covers less than 40% of duration, it's cut off
+        if audio_duration > 20.0 and max_end < (audio_duration * 0.4):
+            sys.stderr.write(f"[WARN] Incomplete transcript rejected! Max timestamp ({max_end:.1f}s) covers less than 40% of audio duration ({audio_duration:.1f}s).\n")
             return None
     return text
 
@@ -902,7 +988,7 @@ Return a valid JSON object ONLY:
                     }
                 }).encode('utf-8')
                 req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-                with urllib.request.urlopen(req, timeout=4.0) as resp:
+                with urllib.request.urlopen(req, timeout=15.0) as resp:
                     data = json.loads(resp.read().decode('utf-8'))
                     text_out = data['candidates'][0]['content']['parts'][0]['text']
                     json_match = re.search(r'\{.*\}', text_out, re.DOTALL)
@@ -910,7 +996,8 @@ Return a valid JSON object ONLY:
                         parsed = json.loads(json_match.group(0))
                         if isinstance(parsed, dict) and 'overall_ai_rating' in parsed:
                             return parsed
-            except Exception:
+            except Exception as e:
+                sys.stderr.write(f"[WARN] Gemini model {mod} error: {e}\n")
                 continue
 
     # 2. Fallback: OpenAI if available
@@ -926,7 +1013,7 @@ Return a valid JSON object ONLY:
                 data=req_data,
                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {openai_api_key}"}
             )
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            with urllib.request.urlopen(req, timeout=15.0) as resp:
                 data = json.loads(resp.read().decode('utf-8'))
                 content = data['choices'][0]['message']['content']
                 json_match = re.search(r'\{.*\}', content, re.DOTALL)
@@ -1030,11 +1117,45 @@ def analyze_client_provider_conversation(transcript, booked_service='walking', c
 
     clean_text = clean_transcript_text(transcript)
     text_lower = clean_text.lower()
-    lines = [l.strip() for l in transcript.split('\n') if l.strip()]
+    norm_transcript = transcript.replace('\\r', '\r').replace('\\n', '\n')
+    lines = [l.strip() for l in norm_transcript.split('\n') if l.strip()]
+
+    # Fast deterministic check for contact sharing & chunked digit dictation (Safety Guard)
+    chunked_match, chunked_indices = detect_chunked_phone_in_transcript(norm_transcript)
+    has_deterministic_contact_share = (
+        chunked_match or
+        PHONE_REGEX.search(clean_text) is not None or
+        check_contact_sharing_match(text_lower) or
+        any(trig in text_lower for trig in CONTACT_SHARING_TRIGGERS) or
+        bool(CONTACT_INTENT_REGEX.search(clean_text))
+    )
 
     # 0. Try RAG-augmented LLM analysis with Qdrant Vector Retrieval first
     llm_res = analyze_with_llm(clean_text, booked_service=booked_service)
     if llm_res and isinstance(llm_res, dict) and "overall_ai_rating" in llm_res:
+        # If deterministic rules found contact sharing but LLM missed it, enforce safety override
+        if has_deterministic_contact_share and not llm_res.get('contact_sharing'):
+            llm_res['contact_sharing'] = 1
+            llm_res['overall_ai_rating'] = "🔴 Critical"
+            llm_res['ai_rating_color'] = "danger"
+            llm_res['ai_rating_score'] = min(float(llm_res.get('ai_rating_score', 2.0)), 3.0)
+            llm_res['admin_alert_required'] = 1
+            llm_res['provider_sentiment'] = "Non-Compliant"
+            if float(llm_res.get('service_related_pct', 100)) >= 100.0:
+                llm_res['service_related_pct'] = 80.0
+                llm_res['unrelated_pct'] = 20.0
+                llm_res['service_relevance_score'] = 8.0
+            if 'policy_violations' not in llm_res or not isinstance(llm_res['policy_violations'], list):
+                llm_res['policy_violations'] = []
+            if "Contact Sharing" not in llm_res['policy_violations']:
+                llm_res['policy_violations'].append("Contact Sharing")
+            if not any(a.get('category') == 'Contact Sharing' for a in llm_res.get('alerts', [])):
+                llm_res.setdefault('alerts', []).append({
+                    "type": "Critical Alert",
+                    "category": "Contact Sharing",
+                    "message": "Personal contact / mobile number details exchanged between client and provider.",
+                    "icon": "🔴"
+                })
         return llm_res
 
     # 1. Determine Detected Service Categories & Match with Booked Service
@@ -1092,7 +1213,7 @@ def analyze_client_provider_conversation(transcript, booked_service='walking', c
     # 4. Contact Sharing Detection (Section 19)
     contact_sharing = 0
     contact_sharing_statements = []
-    has_phone_number_spoken = PHONE_REGEX.search(clean_text) is not None
+    has_phone_number_spoken = PHONE_REGEX.search(clean_text) is not None or chunked_match or bool(CONTACT_INTENT_REGEX.search(clean_text))
     if has_phone_number_spoken or check_contact_sharing_match(text_lower):
         contact_sharing = 1
         contact_sharing_statements.append("Personal phone / direct contact details exchanged")
@@ -1194,7 +1315,7 @@ def analyze_client_provider_conversation(transcript, booked_service='walking', c
         has_bypass_with_charges = check_gst_bypass_match(content)
         has_bypass_platform = check_platform_bypass_match(content)
         has_off_platform = any(trig in content_lower for trig in OFF_PLATFORM_PAYMENT_TRIGGERS)
-        has_contact_share = check_contact_sharing_match(content)
+        has_contact_share = check_contact_sharing_match(content) or (idx in chunked_indices)
         has_comp = check_complaint_match(content)
         has_abusive_speech = any(phrase in content_lower for phrase in ABUSIVE_PHRASES)
 
@@ -1346,6 +1467,13 @@ def analyze_client_provider_conversation(transcript, booked_service='walking', c
         unrelated_pct = round(100.0 - service_related_pct, 1)
         service_relevance_score = round(service_related_pct / 10.0, 1)
 
+    # When policy violations (contact sharing, off-platform payments) are detected, ensure it is NEVER 100% Relevant!
+    if contact_sharing or off_platform_payment or platform_bypass or gst_bypass:
+        if service_related_pct >= 100.0:
+            service_related_pct = 80.0
+            unrelated_pct = 20.0
+            service_relevance_score = 8.0
+
     # 9. Determine Overall AI Rating (Section 15, 18)
     if off_platform_payment or platform_bypass or gst_bypass or contact_sharing or has_abuse or has_threats or (has_complaint and has_refund):
         overall_ai_rating = "🔴 Critical"
@@ -1496,10 +1624,10 @@ def analyze_client_provider_conversation(transcript, booked_service='walking', c
         })
     if contact_sharing:
         alerts.append({
-            "type": "Warning",
+            "type": "Critical Alert",
             "category": "Contact Sharing",
-            "message": "Client or SP attempted to share personal contact/WhatsApp details.",
-            "icon": "🟠"
+            "message": "Client or SP exchanged personal contact/WhatsApp/mobile number details.",
+            "icon": "🔴"
         })
     if outside_service_request:
         alerts.append({

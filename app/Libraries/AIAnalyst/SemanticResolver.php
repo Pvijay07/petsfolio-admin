@@ -453,6 +453,7 @@ class SemanticResolver
             $svc    = self::detectService($msgLower);
             $city   = self::detectCity($msgLower);
             $status = self::detectStatus($msgLower);
+            $dr     = self::detectDateRange($msgLower);
             return [
                 'type'    => 'provider_aggregate',
                 'metrics' => [
@@ -462,7 +463,7 @@ class SemanticResolver
                             'service_type' => $svc,
                             'city'         => $city,
                             'status'       => $status,
-                            'date_range'   => 'all_time'
+                            'date_range'   => $dr
                         ]
                     ]
                 ]
@@ -555,5 +556,25 @@ class SemanticResolver
         if (preg_match('/\b(inactive|suspended)\b/i', $msgLower)) return 'inactive';
         if (preg_match('/\b(pending\s*kyc|kyc\s*pending)\b/i', $msgLower)) return 'pending_kyc';
         return null;
+    }
+
+    /**
+     * Canonical date range detection.
+     */
+    public static function detectDateRange(string $msgLower): string
+    {
+        if (preg_match('/\b(today|today\'s)\b/i', $msgLower)) return 'today';
+        if (preg_match('/\b(yesterday)\b/i', $msgLower)) return 'yesterday';
+        if (preg_match('/\b(?:last|past)\s*15\s*days\b/i', $msgLower)) return '15_days';
+        if (preg_match('/\b(?:last|past)\s*7\s*days\b/i', $msgLower)) return '7_days';
+        if (preg_match('/\b(?:last|past)\s*30\s*days\b/i', $msgLower)) return '30_days';
+        if (preg_match('/\b(?:last|past)\s*(\d+)\s*days\b/i', $msgLower, $m)) return "{$m[1]}_days";
+        if (preg_match('/\b(this\s*week)\b/i', $msgLower)) return 'this_week';
+        if (preg_match('/\b(last\s*week)\b/i', $msgLower)) return 'last_week';
+        if (preg_match('/\b(this\s*month)\b/i', $msgLower)) return 'this_month';
+        if (preg_match('/\b(last\s*month)\b/i', $msgLower)) return 'last_month';
+        if (preg_match('/\b(this\s*year)\b/i', $msgLower)) return 'this_year';
+        if (preg_match('/\b(last\s*year)\b/i', $msgLower)) return 'last_year';
+        return 'all_time';
     }
 }

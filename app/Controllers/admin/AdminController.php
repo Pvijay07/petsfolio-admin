@@ -244,8 +244,64 @@ class AdminController extends BaseController
         $data['request_amount']           = $this->booking->getSPRequestAmount()->total_amount;
         $data['released_amount']          = $this->booking->getSPRealsedAmount()->total_amount;
         $data['payout_request']           = $this->booking->getPaymentRequests();
-        $data['most_requests']            = $this->booking->getMostRequests();
+        // Enhanced Regional & City Demand with real Revenue
+        $db = \Config\Database::connect();
+        try {
+            $cityRows = $db->query("
+                SELECT 
+                    COALESCE(NULLIF(city, ''), 'Hyderabad') as city, 
+                    COUNT(*) as total_bookings, 
+                    COUNT(DISTINCT user_id) as total_clients, 
+                    SUM(total_amount) as revenue 
+                FROM v_bookings_overview 
+                GROUP BY city 
+                ORDER BY total_bookings DESC 
+                LIMIT 8
+            ")->getResultArray();
+
+            foreach ($cityRows as &$cRow) {
+                $cRow['total_providers'] = $db->table('service_providers')
+                    ->where('city', $cRow['city'])
+                    ->countAllResults();
+            }
+            unset($cRow);
+            $data['most_requests'] = !empty($cityRows) ? $cityRows : $this->booking->getMostRequests();
+        } catch (\Throwable $e) {
+            $data['most_requests'] = $this->booking->getMostRequests();
+        }
+
+        // Real Completed Service Revenues
+        $data['walking_revenue']  = 0;
+        $data['training_revenue'] = 0;
+        $data['grooming_revenue'] = 0;
+        $data['sitting_revenue']  = 0;
+        try {
+            $sRev = $db->query("
+                SELECT LOWER(service_type) as stype, SUM(total_amount) as total 
+                FROM v_bookings_overview 
+                WHERE status = 'Completed' 
+                GROUP BY LOWER(service_type)
+            ")->getResultArray();
+            foreach ($sRev as $sr) {
+                if ($sr['stype'] === 'walking')  $data['walking_revenue']  = (float)$sr['total'];
+                if ($sr['stype'] === 'training') $data['training_revenue'] = (float)$sr['total'];
+                if ($sr['stype'] === 'grooming') $data['grooming_revenue'] = (float)$sr['total'];
+                if ($sr['stype'] === 'sitting')  $data['sitting_revenue']  = (float)$sr['total'];
+            }
+        } catch (\Throwable $e) {
+        }
         $data['providers']                = $this->booking->getProvidersCount();
+
+        // Verification Executive Payouts count & pending wallet balance
+        $execPayoutCount = 0;
+        try {
+            if ($db->tableExists('executive_payouts')) {
+                $execPayoutCount = $db->table('executive_payouts')->where('status', 'pending')->countAllResults();
+            }
+        } catch (\Throwable $e) {
+        }
+        $data['exec_payout_count'] = $execPayoutCount;
+
         $smsCredits = $this->getSMSCredits();
         $data['sms_credits'] = $smsCredits;
 
@@ -254,6 +310,7 @@ class AdminController extends BaseController
         $data['payout_balance'] = $payoutBalance;
         $data['insurance_stats'] = $this->insuranceModel->getInsuranceStats();
         $data['active_customers_count'] = $this->booking->getActiveCustomersCount();
+        $data['total_clients_count'] = $db->table('users')->countAllResults();
         $revenue = max($data['revenue'] ?? 0, 1);
         $data['margin'] = round(($data['profit'] / $revenue) * 100, 1);
         $data['revenue_by_service'] = $this->booking->getRevenueByService();
@@ -275,48 +332,48 @@ class AdminController extends BaseController
             $grooms = $db->table('sp_grooming_details')->where('verifier_id', $exec->id)->countAllResults();
             $boards = $db->table('sp_boarding_details')->where('verifier_id', $exec->id)->countAllResults();
             $sits = $db->table('sp_sitting_details')->where('verifier_id', $exec->id)->countAllResults();
-            
+
             $exec->call_verification_count = $walks + $trains + $grooms + $boards + $sits;
-            
+
             // Manager Approvals Count (services verified by this exec that are now approved/active)
             $walks_app = $db->table('sp_walking_details')
                 ->join('sp_services', 'sp_services.provider_id = sp_walking_details.provider_id AND sp_services.service_id = 4')
                 ->where('sp_walking_details.verifier_id', $exec->id)
                 ->whereIn('sp_services.status', ['approved', 'active'])
                 ->where('sp_services.is_verified', 1)
-                
+
                 ->countAllResults();
             $trains_app = $db->table('sp_training_details')
                 ->join('sp_services', 'sp_services.provider_id = sp_training_details.provider_id AND sp_services.service_id = 3')
                 ->where('sp_training_details.verifier_id', $exec->id)
                 ->whereIn('sp_services.status', ['approved', 'active'])
                 ->where('sp_services.is_verified', 1)
-                
+
                 ->countAllResults();
             $grooms_app = $db->table('sp_grooming_details')
                 ->join('sp_services', 'sp_services.provider_id = sp_grooming_details.provider_id AND sp_services.service_id = 2')
                 ->where('sp_grooming_details.verifier_id', $exec->id)
                 ->whereIn('sp_services.status', ['approved', 'active'])
                 ->where('sp_services.is_verified', 1)
-                
+
                 ->countAllResults();
             $boards_app = $db->table('sp_boarding_details')
                 ->join('sp_services', 'sp_services.provider_id = sp_boarding_details.provider_id AND sp_services.service_id = 1')
                 ->where('sp_boarding_details.verifier_id', $exec->id)
                 ->whereIn('sp_services.status', ['approved', 'active'])
                 ->where('sp_services.is_verified', 1)
-                
+
                 ->countAllResults();
             $sits_app = $db->table('sp_sitting_details')
                 ->join('sp_services', 'sp_services.provider_id = sp_sitting_details.provider_id AND sp_services.service_id = 6')
                 ->where('sp_sitting_details.verifier_id', $exec->id)
                 ->whereIn('sp_services.status', ['approved', 'active'])
                 ->where('sp_services.is_verified', 1)
-                
+
                 ->countAllResults();
-                
+
             $exec->manager_approval_count = $walks_app + $trains_app + $grooms_app + $boards_app + $sits_app;
-                
+
             // Total distinct SPs handled by this executive
             $providers_query = $db->query("
                 SELECT COUNT(DISTINCT provider_id) as total FROM (
@@ -331,7 +388,7 @@ class AdminController extends BaseController
                     SELECT provider_id FROM sp_sitting_details WHERE verifier_id = ?
                 ) as temp
             ", [$exec->id, $exec->id, $exec->id, $exec->id, $exec->id])->getRow();
-            
+
             $exec->total_sp_count = $providers_query->total ?? 0;
         }
         $data['verification_executives'] = $verification_executives;
@@ -392,9 +449,9 @@ class AdminController extends BaseController
             $providerStatsDynamic['total']  = $db->table('service_providers')->countAllResults();
             $providerStatsDynamic['active'] = $db->table('service_providers')
                 ->groupStart()
-                    ->where('status', 'active')
-                    ->orWhere('status', 1)
-                    ->orWhere('status', 'Approved')
+                ->where('status', 'active')
+                ->orWhere('status', 1)
+                ->orWhere('status', 'Approved')
                 ->groupEnd()
                 ->countAllResults();
 
@@ -455,7 +512,7 @@ class AdminController extends BaseController
 
                 $avgRow = $db->query("SELECT AVG({$scoreCol}) as avg_s FROM call_analysis")->getRow();
                 $callStats['avg_score'] = round((float)($avgRow->avg_s ?? 0), 1);
-                
+
                 $hasSentimentLabel = $db->fieldExists('sentiment_label', 'call_analysis');
                 $sentimentCol = $hasSentimentLabel ? 'sentiment_label' : ($db->fieldExists('customer_sentiment', 'call_analysis') ? 'customer_sentiment' : null);
 
@@ -473,6 +530,38 @@ class AdminController extends BaseController
             log_message('error', 'Dashboard Call Analysis Stats Fetch Error: ' . $e->getMessage());
         }
         $data['call_stats'] = $callStats;
+
+        // Analytics Data for Dashboard Analytics Tab
+        try {
+            $analyticsService = new \App\Services\AnalyticsService();
+            $period = $this->request->getGet('period') ?: 'month';
+            $periods = $analyticsService->resolvePeriods($period);
+            $data['period'] = $period;
+            $data['periods'] = $periods;
+            $data['analytics_periods'] = $periods;
+            $data['kpis'] = $analyticsService->getExecutiveKPIs($periods);
+            $data['analytics_kpis'] = $data['kpis'];
+            $data['funnel'] = $analyticsService->getConversionFunnel($periods);
+            $data['analytics_funnel'] = $data['funnel'];
+            $data['job_status'] = $analyticsService->getJobStatusAnalytics($periods);
+            $data['analytics_job_status'] = $data['job_status'];
+            $data['campaigns'] = $analyticsService->getCampaignDetails($periods);
+            $data['analytics_campaigns'] = $data['campaigns'];
+            $data['trends'] = $analyticsService->getDailyTrends($periods);
+            $data['analytics_trends'] = $data['trends'];
+            $data['insights'] = $analyticsService->getUnifiedInsights($data['kpis'], $data['job_status']);
+            $data['analytics_insights'] = $data['insights'];
+            $data['campaign_performance'] = $analyticsService->getCampaignPerformanceData();
+            $data['period_comparisons'] = $analyticsService->getPeriodComparisons();
+            $data['initial_comparison'] = $analyticsService->compareSpecificPeriods('monthly', '2026-11', '2026-10');
+            $data['channel_acquisition'] = $analyticsService->getChannelAcquisitionData($periods);
+            $data['financials'] = $analyticsService->getFinancialsData($periods);
+            $data['realtime_pulse'] = $analyticsService->getRealtimePulseData();
+            $data['geographic_distribution'] = $analyticsService->getGeographicDistribution($periods);
+            $data['cohort_retention'] = $analyticsService->getCohortRetentionData();
+        } catch (\Throwable $e) {
+            log_message('error', 'AdminController Dashboard Analytics Init Error: ' . $e->getMessage());
+        }
 
         return $this->loadView('admin/dashboard', $data);
     }
@@ -494,16 +583,16 @@ class AdminController extends BaseController
 
             $supportCount = $db->table('tickets')
                 ->groupStart()
-                    ->where('user_type', 'provider')
-                    ->orWhere('user_type', 'service_provider')
+                ->where('user_type', 'provider')
+                ->orWhere('user_type', 'service_provider')
                 ->groupEnd()
                 ->where('status !=', 'resolved')
                 ->countAllResults();
 
             $clsupportCount = $db->table('tickets')
                 ->groupStart()
-                    ->where('user_type', 'client')
-                    ->orWhere('user_type', 'user')
+                ->where('user_type', 'client')
+                ->orWhere('user_type', 'user')
                 ->groupEnd()
                 ->where('status !=', 'resolved')
                 ->countAllResults();
@@ -589,7 +678,7 @@ class AdminController extends BaseController
     }
     public function permissions()
     {
-       $permModel = new \App\Models\PermissionModel();
+        $permModel = new \App\Models\PermissionModel();
         $data['permissions']        = $permModel->getPermissions();
         $data['groupedPermissions'] = $permModel->getPermissionsGroupedByModule();
         $data['roles']              = $permModel->getRoles();
@@ -625,7 +714,7 @@ class AdminController extends BaseController
             return $this->response->setJSON($permissions);
         }
     }
-        public function getRolePermissions()
+    public function getRolePermissions()
     {
         $roleId = (int)$this->request->getPost('role_id');
         $permModel = new \App\Models\PermissionModel();
@@ -637,7 +726,7 @@ class AdminController extends BaseController
             'permission_ids'  => $assignedIds
         ]);
     }
-  public function getUserPermissions()
+    public function getUserPermissions()
     {
         $userId = (int)$this->request->getPost('user_id');
         $permModel = new \App\Models\PermissionModel();
@@ -648,7 +737,7 @@ class AdminController extends BaseController
             'data'   => $data
         ]);
     }
-    
+
     public function toggleRolePermission()
     {
         $roleId       = (int)$this->request->getPost('role_id');
@@ -806,7 +895,7 @@ class AdminController extends BaseController
         ]);
     }
 
-  
+
 
     public function deletePermission()
     {
@@ -2567,7 +2656,9 @@ class AdminController extends BaseController
                 }
             };
 
-            $custIds = array_filter(array_unique(array_map(function($v) { return $v->customer_id ?? null; }, $visits)));
+            $custIds = array_filter(array_unique(array_map(function ($v) {
+                return $v->customer_id ?? null;
+            }, $visits)));
 
             // Query walking_service_bookings (both active and past bookings)
             if ($db->tableExists('walking_service_bookings')) {
@@ -2649,7 +2740,9 @@ class AdminController extends BaseController
             }
 
             // Supplement directly from quotations & sp_bookings for any associated_booking_id
-            $associatedBookingIds = array_filter(array_unique(array_map(function($v) { return $v->associated_booking_id ?? null; }, $visits)));
+            $associatedBookingIds = array_filter(array_unique(array_map(function ($v) {
+                return $v->associated_booking_id ?? null;
+            }, $visits)));
             if (!empty($associatedBookingIds) && $db->tableExists('quotations')) {
                 try {
                     $qBuilder = $db->table('quotations q')
@@ -2673,7 +2766,9 @@ class AdminController extends BaseController
             $customerAddresses = [];
             if ($db->tableExists('user_addresses')) {
                 try {
-                    $custIds = array_filter(array_unique(array_map(function($v) { return $v->customer_id ?? null; }, $visits)));
+                    $custIds = array_filter(array_unique(array_map(function ($v) {
+                        return $v->customer_id ?? null;
+                    }, $visits)));
                     if (!empty($custIds)) {
                         $addrRows = $db->table('user_addresses')
                             ->select('id, user_id, latitude, longitude, address, landmark_areaname, area, city, zip_code')
@@ -2732,7 +2827,7 @@ class AdminController extends BaseController
                     $visit->has_active_booking = true;
                     $visit->active_booking = $activeBooking;
                     $visit->is_authorized = true;
-                    
+
                     // Prioritize active booking over old completed or cancelled bookings
                     if (!$matchedBooking || in_array($matchedBooking->booking_status, ['Completed', 'Cancelled', 'Rejected'])) {
                         $matchedBooking = $activeBooking;
@@ -2793,8 +2888,8 @@ class AdminController extends BaseController
                     $dLat = deg2rad((float)$visit->lat - (float)$custLat);
                     $dLng = deg2rad((float)$visit->lng - (float)$custLng);
                     $a = sin($dLat / 2) * sin($dLat / 2) +
-                         cos(deg2rad((float)$custLat)) * cos(deg2rad((float)$visit->lat)) *
-                         sin($dLng / 2) * sin($dLng / 2);
+                        cos(deg2rad((float)$custLat)) * cos(deg2rad((float)$visit->lat)) *
+                        sin($dLng / 2) * sin($dLng / 2);
                     $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
                     $calcDistance = round(6371000 * $c);
                     if (empty($visit->distance) || (float)$visit->distance <= 0) {

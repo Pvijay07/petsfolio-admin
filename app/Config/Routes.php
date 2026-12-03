@@ -43,6 +43,8 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
   $routes->post('ai-analyst/new-conversation', 'admin\AiAnalysisController::newConversation', ['filter' => 'permission:ai_analyst.view']);
   $routes->post('ai-analyst/branch-conversation', 'admin\AiAnalysisController::branchConversation', ['filter' => 'permission:ai_analyst.view']);
   $routes->post('ai-analyst/delete-conversation/(:num)', 'admin\AiAnalysisController::deleteConversation/$1', ['filter' => 'permission:ai_analyst.view']);
+  $routes->get('ai-analyst/diagnostics', 'admin\AiAnalysisController::diagnostics', ['filter' => 'permission:ai_analyst.view']);
+  $routes->get('ai-analyst/diagnostics-data', 'admin\AiAnalysisController::diagnosticsData', ['filter' => 'permission:ai_analyst.view']);
 
   $routes->get('profile', 'admin\AdminController::profile');
   $routes->get('dashboard', 'admin\AdminController::dashboard', ['filter' => 'permission:dashboard.view']);
@@ -109,6 +111,7 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
 
   $routes->get('/providers', 'admin\ProviderController::index', ['filter' => 'permission:providers.view']);
   $routes->get('/clients', 'admin\UserController::index', ['filter' => 'permission:clients.view']);
+  $routes->get('repeated-clients', 'admin\UserController::repeatedClients', ['filter' => 'permission:clients.view']);
   $routes->post('/getProviderDetails', 'admin\ProviderController::getProviderDetails');
   $routes->post('getAreas', 'admin\ProviderController::getAreas');
   $routes->get('service-media-approval', 'admin\ProviderController::serviceMedia', ['filter' => 'permission:media.approval']);
@@ -207,6 +210,10 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
   $routes->post('updateComment', 'admin\BookingController::updateComment');
   $routes->get('supports', 'admin\AdminController::supports');
   $routes->get('trackings', 'admin\BookingController::trackings');
+  $routes->post('trackings/get-release-preview', 'admin\BookingController::getReleasePreview');
+  $routes->post('trackings/send-client-otp', 'admin\BookingController::sendClientOtp');
+  $routes->post('trackings/verify-and-release-payment', 'admin\BookingController::verifyAndReleasePayment');
+  $routes->get('trackings/get-release-audit', 'admin\BookingController::getReleaseAudit');
   $routes->get('suspicious-visits', 'admin\AdminController::suspiciousVisits');
 
   // Activity & Audit Trail
@@ -250,6 +257,8 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
   $routes->get('active', 'Insurance\InsuranceManagement::active', ['filter' => 'permission:insurance.view']);
   $routes->get('expiring', 'Insurance\InsuranceManagement::expiring', ['filter' => 'permission:insurance.view']);
   $routes->get('claims', 'Insurance\InsuranceManagement::claims', ['filter' => 'permission:insurance.view']);
+  $routes->get('renewals', 'Insurance\InsuranceManagement::renewals', ['filter' => 'permission:insurance.view']);
+  $routes->post('insurance/renewPolicy', 'Insurance\InsuranceManagement::renewPolicy');
   $routes->post('insurance/sendQuotation', 'Insurance\InsuranceManagement::sendQuotation');
   $routes->post('insurance/updateClaim', 'Insurance\InsuranceManagement::updateClaim');
   $routes->post('insurance/searchClient', 'Insurance\InsuranceManagement::searchClient');
@@ -355,6 +364,7 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
   $routes->get('client-wallets', 'RefundController::clientWallets', ['filter' => 'permission:finance.client_wallets']);
   $routes->post('admin/request-refund', 'RefundController::requestRefund');
   $routes->post('admin/process-refund', 'RefundController::refundProcess');
+  $routes->match(['GET', 'POST'], 'admin/check-refund-status', 'RefundController::checkRefundStatus');
   $routes->get('reviews/(:num)', 'admin\ProviderController::reviews/$1');
   $routes->get('client-list', 'admin\UserController::clientList');
   $routes->post('save-client-comment', 'admin\UserController::saveClientComment');
@@ -510,6 +520,31 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
   // Client & Service Provider Agreements
   $routes->get('agreements', 'admin\AgreementController::index');
   $routes->get('agreements/details/(:segment)/(:num)', 'admin\AgreementController::getDetails/$1/$2');
+
+  // Petsfolio CRM & Business Analytics
+  $routes->get('analytics', 'admin\AnalyticsController::index');
+  $routes->get('analytics/data', 'admin\AnalyticsController::getData');
+  $routes->match(['GET', 'POST'], 'analytics/sync', 'admin\AnalyticsController::syncNow');
+  $routes->get('analytics/export-campaigns', 'admin\AnalyticsController::exportCampaigns');
+  $routes->get('analytics/campaign-performance', 'admin\AnalyticsController::getCampaignPerformance');
+  $routes->get('analytics/compare-periods', 'admin\AnalyticsController::comparePeriods');
+  $routes->post('analytics/add-campaign', 'admin\AnalyticsController::addCampaign');
+  $routes->post('analytics/delete-campaign', 'admin\AnalyticsController::deleteCampaign');
+  $routes->match(['GET', 'POST'], 'analytics/reset-samples', 'admin\AnalyticsController::resetSamples');
+  $routes->match(['GET', 'POST'], 'analytics/clear-campaigns', 'admin\AnalyticsController::clearCampaigns');
+  $routes->get('analytics/meta/status', 'admin\AnalyticsController::metaStatus');
+  $routes->match(['GET', 'POST'], 'analytics/meta/sync', 'admin\AnalyticsController::metaSync');
+  $routes->post('analytics/meta/save-settings', 'admin\AnalyticsController::metaSaveSettings');
+  $routes->get('analytics/test-meta-connection', 'admin\AnalyticsController::metaStatus');
+  $routes->post('analytics/save-meta-settings', 'admin\AnalyticsController::metaSaveSettings');
+  $routes->match(['GET', 'POST'], 'analytics/sync-meta', 'admin\AnalyticsController::metaSync');
+});
+
+// Real-time Event-driven Analytics Webhooks (Secured via Secret Header/Token)
+$routes->group('webhook/analytics', function ($routes) {
+    $routes->post('crm-lead', 'AnalyticsWebhookController::crmLead');
+    $routes->post('ad-performance', 'AnalyticsWebhookController::adPerformance');
+    $routes->get('health', 'AnalyticsWebhookController::health');
 });
 
 $routes->get('firestore/getMessages/(:any)/(:any)/(:any)', 'FirestoreController::getAllChats/$1/$2/$3');

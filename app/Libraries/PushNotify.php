@@ -12,9 +12,12 @@ class PushNotify
 {
     protected $client;
     protected $accessToken;
+    protected $f2sKey;
 
     public function __construct()
     {
+        $this->f2sKey = getenv('F2S_KEY');
+
         $this->client = new Client([
             'base_uri' => 'https://fcm.googleapis.com/v1/projects/petsfolio-2204f/messages:send',
             'headers'  => [
@@ -24,7 +27,24 @@ class PushNotify
 
         $this->accessToken = $this->getAccessToken();
     }
-
+    protected function getSafeCurlOptions($url)
+    {
+        $options = [
+            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+            CURLOPT_NOSIGNAL  => 1,
+        ];
+        try {
+            $host = parse_url($url, PHP_URL_HOST);
+            if ($host) {
+                $ip = gethostbyname($host);
+                if ($ip && $ip !== $host) {
+                    $options[CURLOPT_RESOLVE] = ["$host:443:$ip", "$host:80:$ip"];
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+        return $options;
+    }
     protected function getAccessToken()
     {
         $jsonPath = ROOTPATH . 'petsfolio-2204f-65162b859efb.json';
@@ -223,5 +243,67 @@ class PushNotify
     {
         if (empty($tokens)) return [];
         return $this->notifyMultipleParallel($tokens, $title, $message, $routeName, $data);
+    }
+
+    /**
+     * Send SMS notification via Fast2SMS DLT gateway
+     *
+     * @param string $phone 10-digit mobile number
+     * @param string $body Variable values for DLT template 214914 (e.g. OTP)
+     * @return int HTTP status code (200 on success)
+     */
+    public function sendSms($phone, $body)
+    {
+        $curl = \Config\Services::curlrequest();
+        $maxRetries = 2;
+        $retryCount = 0;
+
+        // Ensure 10-digit clean phone number
+        $phone = preg_replace('/[^0-9]/', '', (string)$phone);
+        $phone = substr($phone, -10);
+
+        while ($retryCount <= $maxRetries) {
+            try {
+                $url = 'https://www.fast2sms.com/dev/bulkV2';
+                $query = [
+                    'authorization'    => $this->f2sKey,
+                    'sender_id'        => 'PFSIND',
+                    'message'          => '214914',
+                    'variables_values' => (string)$body,
+                    'route'            => 'dlt',
+                    'numbers'          => $phone,
+                ];
+
+                $response = $curl->request('GET', $url, [
+                    'query'   => $query,
+                    'headers' => [
+                        'Accept' => 'application/json',
+                    ],
+                    'http_errors' => false,
+                    'timeout'     => 15,
+                    'curl'        => $this->getSafeCurlOptions($url),
+                ]);
+
+                $responseBody = $response->getBody();
+                $data = json_decode($responseBody, true);
+
+                if (isset($data['return']) && $data['return'] === true) {
+                    log_message('info', "Fast2SMS OTP sent successfully to {$phone}");
+                    return 200;
+                }
+
+                log_message('error', 'Fast2SMS Send Failure: ' . $responseBody);
+                return $response->getStatusCode() != 200 ? $response->getStatusCode() : 500;
+            } catch (\Exception $e) {
+                $retryCount++;
+                if ($retryCount > $maxRetries) {
+                    log_message('error', 'Fast2SMS Exception after ' . $maxRetries . ' retries: ' . $e->getMessage());
+                    return 500;
+                }
+                usleep(500000); // Wait 0.5 seconds before retry
+            }
+        }
+
+        return 500;
     }
 }

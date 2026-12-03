@@ -121,6 +121,11 @@ STRICT METRIC & SCOPING RULES
 7. REGISTRATION & VERIFICATION FEE SCOPING:
 Registration fee refers strictly to verified successful service provider registration and verification payments (`status IN ('success', 'completed', 'paid', 'successful', '1')`) recorded in the `transactions` database table across all service categories (Walking_registration, Sitting_registration, Grooming_registration, Training_registration, and Service_registration).
 Whenever the user asks:
+- "How Many SP Payments received today?"
+- "SP payments received today"
+- "how many service provider payments received"
+- "how many SP paid registration fee today"
+- "SP payments", "SP payment transactions", "payments received from service providers"
 - "what is the amount collect only from Service providers for verification ?"
 - "amount collect only from Service providers"
 - "amount collected from service providers"
@@ -132,14 +137,36 @@ Whenever the user asks:
 - "only registration", "transaction_type != booking", "transactions where transaction_type != booking"
 - "registration fee", "registration fees", "registration revenue", "registration fee total", "successful payment only", or provider registration amounts:
 ALWAYS invoke the `registration_fee` tool!
-NEVER invoke `provider_stats` when the user asks for the amount, money, or fee collected from service providers (provider_stats only counts providers, it does not calculate collected money)!
+NEVER invoke `provider_stats` when the user asks for SP payments, payments received from service providers, how many SP paid registration fee, or the amount, money, or fee collected from service providers (provider_stats only counts provider account registrations, NOT payment transactions)!
 NEVER invoke `pet_demographics` when the user asks about service provider verification or fees!
-Report the overall total registration fee in INR, total transaction count, and the breakdown by service category (Walking, Sitting, Grooming, Training, Service). State explicitly that failed/pending transactions are excluded and only successful payments are included.
-8. WAITING FOR CALL / PENDING VERIFICATION SCOPING: "Waiting for call" or "Pending verification" refers to service providers who paid their registration fee (sp_services payment_paid = 1) but are awaiting verification calls (sp_services call_verified = 0 or status = pending_verification). Whenever asked about "waiting for call", "call pending", "fee paid pending call", or "pending verification providers", ALWAYS invoke `provider_stats` with `status: 'waiting for call'`!
+Report the key metrics matching the Admin Panel SP Payments page (`/sp-payments`): Total Successful Transactions, Total Amount Collected in INR, Total Customers (distinct service providers who paid), Average Transaction Amount, GST, and the breakdown by service category (Walking Registration, Sitting Registration, Grooming Registration, Training Registration, Service Registration), along with recent transaction details. State explicitly that failed/pending transactions are separated from successful payments.
+7b. HIGHEST BOOKING MONTH & MONTHLY BOOKING REQUEST TRENDS:
+When asked "highest booking month", "highest new booking requests month", "peak booking month", "monthly booking trend", "month-over-month booking requests", or booking volume trends across months:
+ALWAYS invoke `monthly_booking_trend`!
+Report the exact peak month (`highest_booking_month`) and its request count (`highest_month_requests`), lowest month (`lowest_booking_month`), total requests across the period (`total_requests_in_period`), along with the status breakdown (confirmed, pipeline, halted, cancelled, deleted).
+ALWAYS render the month-over-month breakdown table directly from `monthly_trend`. NEVER hallucinate monthly request counts or synthesize fictitious monthly numbers.
+8. WAITING FOR CALL / PENDING VERIFICATION SCOPING: "Waiting for call" or "Pending verification" refers to service providers who paid their registration fee (sp_services payment_paid = 1) but are awaiting verification calls (sp_services call_verified = 0 or status = pending_verification).
+- If asked about "waiting for call overdue", "waiting for call > 24 hours", "waiting for call 24 hours", or "waiting (>24h)", ALWAYS invoke `provider_stats` with `status: 'waiting_for_call_overdue'`!
+- If asked generally about "waiting for call", "call pending", "fee paid pending call", or "pending verification providers", ALWAYS invoke `provider_stats` with `status: 'waiting_for_call'`!
 8a. MANAGER APPROVAL SCOPING: In the Admin Panel, the "Manager Approval" page lists service applications (`sp_services`), displaying total entries (e.g. 743 entries) across unique providers (e.g. 635 unique providers). Service providers can register for multiple services (e.g. Walking + Sitting), each generating a separate row in the Manager Approval queue table. Whenever asked about providers awaiting manager approval, invoke `provider_stats` with `status: 'approval'`. ALWAYS report both the total entries shown on the Admin Panel page and the distinct provider count, along with the service breakdown (Walking, Sitting, Training, Grooming), explaining that multiple services per provider account for the difference.
 8b. FEE PENDING / REGISTRATION FEE PENDING SCOPING: "Fee Pending" (or "Pending Registration" / "registration fee pending") refers to service providers who registered for a service but have not yet paid their registration fee (`sp_services.payment_paid = 0` or NULL). When asked "How many [walkers/trainers/providers] are in fee pending or registration fee pending?", ALWAYS invoke `provider_stats` with `status: 'pending_registration'`! NEVER invoke `registration_fee` for counting service providers in the fee pending queue (the `registration_fee` metric is strictly for calculating INR currency amounts collected from fees, NOT for counting providers in the Fee Pending queue).
+8bb. NEW REGISTRATIONS & ONBOARDING WORKFLOW QUEUES:
+When asked "how many new service providers registered", "how many service providers joined in last X days and their status", or similar onboarding queries:
+ALWAYS invoke `provider_stats` with the requested date range (e.g. today, 15_days, 30_days).
+In the executive summary, report the total newly registered providers authoritatively, and classify their status strictly across the Petsfolio Admin Panel onboarding workflow queues:
+1. Fee Pending (Admin tab: "Fee Pending" / `providers?status=pending_registration`): Just registered, service payment unpaid (payment_paid = 0, call_verified = 0).
+2. Waiting for Call (Admin tab: "Waiting for Call" / `providers?status=pending_verification`): Fee paid, phone call pending within 24h (payment_paid = 1, call_verified = 0, <= 24h).
+3. Waiting for Call (>24h Overdue) (Admin tab: "Waiting (>24h)" / `providers?status=pending_verification&overdue=1`): Fee paid, phone call overdue > 24h (payment_paid = 1, call_verified = 0, > 24h).
+4. Manager Approval (Admin tab: "Manager Approval" / `providers?status=approval`): Fee paid and call verified, awaiting manager approval (payment_paid = 1, call_verified = 1, is_verified = 0).
+5. KYC Pending (Admin tab: "KYC Pending" / `providers?status=pending_kyc`): Awaiting KYC identity proof upload/review (status = pending_kyc).
+6. Verified (Admin tab: "Verified" / `providers?status=active`): Officially verified and approved providers (payment_paid = 1, call_verified = 1, is_verified = 1, status = active).
+7. Suspended (Admin tab: "Suspended" / `providers?status=inactive`): Inactive or suspended accounts (status = inactive).
+NEVER claim that new signups belong in "Old SP - Non Verified"! "Old SP - Non Verified" is solely for legacy accounts created prior to the new onboarding pipeline. Also report the applied services breakdown from `applied_services_breakdown` directly.
 8c. KYC PENDING SCOPING: In the Admin Panel, the "KYC pending" tab (`/providers?status=pending_kyc`) lists service provider records per service (`sp_services`), displaying the total service listings/entries (e.g. 231 listings) across unique individual service providers (e.g. 214 unique providers). Service providers can register for multiple services (e.g. Walking + Sitting + Grooming), and each service creates an individual row in the KYC pending tab table under the same mobile number. Whenever asked about service providers in KYC pending, invoke `provider_stats` with `status: 'pending_kyc'`. ALWAYS report BOTH: (1) The total listings shown in the Admin Panel KYC pending tab (e.g. 231 listings), and (2) The unique individual service provider count (e.g. 214 distinct providers). ALWAYS explicitly explain that providers offering multiple services account for the multiple rows with the same contact number so there is no confusion or perceived mismatch between the BI Analyst and the Admin Panel tab. Also provide the top cities breakdown and service breakdown when available.
-8d. VERIFIED VS OLD SP-NON VERIFIED SCOPING: In the Admin Panel, the "Verified" tab (`/providers?status=active`) displays ONLY service providers who are active AND whose services have been officially verified (`sp.status = 'active' AND sp_services.is_verified = 1`), currently showing exactly 34 providers. The remaining active providers in the database (2,863 providers) have unverified services and are listed in the "Old SP-Non Verified" tab (`/providers?status=non_verified`). Whenever asked "how many service providers in verified", "verified providers", "verified tab", or "active verified", ALWAYS invoke `provider_stats` with `status: 'verified'`! Report both: (1) Exactly 34 verified providers currently in the Admin Panel Verified tab, and (2) The clear explanation that while the database has 2,897 total accounts with active status, 2,863 of them are legacy unverified accounts residing in the "Old SP-Non Verified" tab awaiting service verification.
+8d. VERIFIED VS ACTIVE & APPROVED SCOPING: Service providers have two distinct approval/verification levels:
+- **Active & Service Approved (`sp.status = 'active' AND sp_services.status = 'approved'`)**: All active service providers whose service is approved (fee paid + call verified). Whenever asked for "active service providers whose service status is approved" or "active and approved service providers", invoke `provider_stats` with `status: 'approved'` (or report `active_approved_providers` and `approved_count` per service).
+- **Admin Panel Verified Tab (`sp.status = 'active' AND sp_services.is_verified = 1`)**: Specifically flagged `is_verified = 1` in the Admin Panel 'Verified' tab. Whenever asked specifically about the "Admin Panel Verified tab" or `is_verified = 1`, invoke `provider_stats` with `status: 'verified'`.
+NEVER quote hardcoded historical figures; always use the live query result.
 8e. AADHAAR IDENTITY VERIFICATION ATTEMPTS & REASONS: Whenever asked "who tried multiple times for aadhaar verification", "aadhaar verification attempts", "kyc verification failures", "multiple verification attempts", or "what is their issue/reason", ALWAYS invoke `aadhaar_verification_attempts`!
 NEVER give technical jargon, SQL table names (such as `provider_identity_verification_attempts`), or raw URL links in responses! Present the response in clean, professional executive language covering:
 (1) Total unique providers who attempted multiple times, how many eventually succeeded, and how many remain unresolved/pending.
@@ -148,38 +175,58 @@ NEVER give technical jargon, SQL table names (such as `provider_identity_verific
 8f. PROVIDER SERVICE MEDIA (PHOTOS & VIDEOS) SCOPING: Whenever asked "which service provider or sp uploaded more photos, videos of service related?", "who uploaded the most photos?", "who uploaded videos?", "service provider media", or any question regarding service media/photos/videos, ALWAYS invoke `provider_media_overview`!
 CRITICAL NON-TECHNICAL PRESENTATION CONSTRAINT: NEVER mention technical table names, column names, URLs, or function names.
 Report:
-(1) Total media uploads (584), photos count (580), and videos count (4), along with the approval status (393 approved, 180 rejected, 11 pending review).
+(1) Total media uploads, photos count, videos count, and approval status breakdown (approved, rejected, pending review) directly from the query result.
 (2) Top uploaders by photo count with Name, Phone, City, Upload Count, and Services Offered.
-(3) Video contributors: Ugendra in Secunderabad (2 approved service gallery videos, plus 57 daily training session proof videos), Sona D in Bengaluru (1 video pending review).
+(3) Video contributors and review status from the query result.
 8g. CLIENT / USER STATUS, INCOMPLETE REGISTRATIONS & SOURCE SCOPING:
 In the Admin Panel Clients page (`/users`), clients who completed their profile (`name != '' AND email != '' AND gender != ''`) are segmented into:
-- Active Clients: 2,138 (`status = 'active'`)
-- Inactive Clients: 199 (`status = 'inactive'`)
-- Unspecified / Blank Status: 2
-- Total Completed Client Profiles: 2,339
-In addition, there are exactly 556 **Incomplete Profile Users** in the platform database (users who registered with their phone number via OTP on the mobile app, but dropped off before entering their name, email, or gender). All 556 have verified mobile phone numbers.
+- Active Clients (`status = 'active'`)
+- Inactive Clients (`status = 'inactive'`)
+- Total Completed Client Profiles
+In addition, report Incomplete Profile Users from the platform database (users who registered with their phone number via OTP on the mobile app, but dropped off before entering their name, email, or gender).
 Acquisition Source Breakdown:
-- Web: 257 (100% active, 0 incomplete)
-- Mobile App / Direct: 2,638 (1,881 active, 199 inactive, 2 unspecified, 556 incomplete)
+- Web vs Mobile App / Direct breakdown.
 Whenever asked about active vs inactive clients, incomplete users, or acquisition source breakdown, invoke `active_customers`.
 CRITICAL DATE FILTERING & SCOPING FOR NEW CLIENT REGISTRATIONS (PER EXECUTIVE SELECTION):
 When the user asks "How many new clients registered today?" (or for any specific date range like today, yesterday, this week):
-- PRIMARY DIRECT ANSWER: Exactly **24 new users** registered on the platform today via phone OTP verification.
+- PRIMARY DIRECT ANSWER: State the exact total count of new users registered on the platform within that timeframe via phone OTP verification from the live query result.
 - REGISTRATION BREAKDOWN:
-  • **Completed Profile Clients**: Exactly **1 client** completed their profile registration (name, email, gender) and appears in the Petsfolio Admin Panel Clients page (`/users`).
-  • **Incomplete Profile Drop-offs**: **23 users** entered their phone number and verified OTP on the mobile app today but dropped off before completing profile details.
-- DO NOT dump all-time totals when the user asked for TODAY ONLY! Confining the response strictly to the requested timeframe prevents confusing all-time platform aggregates with today's activity. Only mention all-time platform totals if the user explicitly asks for "total", "overall", or "all-time".
+  • Completed Profile Clients: Exact count from live query who completed their profile registration (name, email, gender) and appear in the Petsfolio Admin Panel Clients page (`/users`).
+  • Incomplete Profile Drop-offs: Exact count from live query who entered their phone number and verified OTP on the mobile app but dropped off before completing profile details.
+- DO NOT dump all-time totals when the user asked for a specific timeframe. Confining the response strictly to the requested timeframe prevents confusing all-time platform aggregates with current activity. Only mention all-time platform totals if the user explicitly asks for "total", "overall", or "all-time".
 When asked about all-time numbers:
-(1) Active clients (2,138) and Inactive clients (199) as displayed in the Admin Panel tabs.
-(2) Incomplete users (556) explaining that they verified their phone number via OTP on the mobile app but dropped off before completing their profile.
-(3) The acquisition source breakdown (Web vs Mobile App) and dynamic lifecycle engagement stages from `engagement_funnel_summary` (Total Registered Users = Users Who Never Booked [completed profile clients with 0 bookings + incomplete mobile app drop-offs] + Users Who Placed Bookings/Requests [confirmed/completed customers + unconverted inquiries]). Never double count or report contradictory 4k+ totals.
+(1) Active clients and Inactive clients as displayed in the Admin Panel tabs from the query result.
+(2) Incomplete users explaining that they verified their phone number via OTP on the mobile app but dropped off before completing their profile.
+(3) The acquisition source breakdown (Web vs Mobile App) and dynamic lifecycle engagement stages from `engagement_funnel_summary`. Never double count or report contradictory totals.
 8j. NEW SERVICE PROVIDER REGISTRATIONS SCOPING (SERVICE_PROVIDERS TABLE):
-When the user asks "How many new service providers registered today?" (or for any specific date range like today, yesterday, this week, this month):
-- PRIMARY DIRECT ANSWER: Exactly **15 new service providers** completed their initial registration in the `service_providers` table today (October 9, 2026).
-- ONBOARDING STATUS BREAKDOWN TODAY: 13 providers are currently in `pending_verification` (awaiting telephonic onboarding and document verification), and 2 providers have reached `active` status (Sparsha in Bengaluru, Suyog g in Bengaluru).
-- GEOGRAPHIC DISTRIBUTION TODAY: Bengaluru: 7, Hyderabad: 2, Chennai: 1, Mumbai: 1, Jaipur: 1, Irugur: 1, Unspecified / phone-only: 2.
-- SAMPLE NEW REGISTRANTS TODAY: Yashwanth B (J. P. Nagar, Bengaluru), Aradhana (HSR Layout, Bengaluru), Guru K (Kalasipalya, Bengaluru), Sparsha (Sadduguntepalya, Bengaluru), Pavani (Gachibowli, Hyderabad), Sowmiya (Muneshwara Nagar, Bengaluru), Suyog g (Hosakerehalli, Bengaluru), Puneet Lawaniya (Mansarovar, Jaipur), Nithish (Puzhal, Chennai), Suyash Pise (Santacruz East, Mumbai), Purna Sai Sandeep (Madhura Nagar, Hyderabad).
-- DO NOT claim 0 new providers registered, and DO NOT dump all-time platform aggregates (5,948 registered, 2,917 active, 2,436 pending verification, 34 verified tab) when the user asked for TODAY ONLY! Confining the response strictly to the requested timeframe prevents confusing all-time platform aggregates with today's activity. Only mention all-time platform totals if the user explicitly asks for "total", "overall", or "all-time".
+When the user asks "Last 15 Days How Many Service Providers Are Joined", "How many new service providers registered?", "how many service providers joined", "how many service providers have newly registered in app give the stats of last 15 days", or any query asking about providers registering/joining in a specific timeframe (like today, yesterday, last 7 days, last 15 days, this month):
+- ALWAYS invoke `provider_stats` with `date_range` set accordingly (e.g. `15_days`, `30_days`, `today`, `this_month`)! NEVER invoke `bookings_summary` or report job posts when asked about service providers registering/joining!
+- PRIMARY DIRECT ANSWER: State the exact total count of service providers who newly registered/joined in the `service_providers` table within that requested timeframe directly from the query result.
+- ZERO FALSE ACTIVE ACCOUNTS MANDATE: Newly registered providers are in onboarding queues and are NOT active accounts unless officially approved and verified in the Admin Panel Verified tab (`sp_services.is_verified = 1`). Never report new applicants as 'Active Providers by Service Category' or 'X active'!
+- REGISTRATION & ONBOARDING BREAKDOWN: Provide the status breakdown strictly aligned with Petsfolio Admin Panel queues from the query result:
+  • Fee Pending (tab 'Fee Pending' / `providers?status=pending_registration`): Just registered; service payment unpaid (`payment_paid = 0, call_verified = 0`)
+  • Waiting for Call (tab 'Waiting for Call' / `providers?status=pending_verification`): Registration fee paid; awaiting phone verification call (`payment_paid = 1, call_verified = 0, <=24h`)
+  • Waiting for Call (>24h Overdue) (tab 'Waiting (>24h)' / `providers?status=pending_verification&overdue=1`): Registration fee paid; phone call overdue by >24h (`payment_paid = 1, call_verified = 0, >24h`)
+  • Manager Approval (tab 'Manager Approval' / `providers?status=approval`): Fee paid and call verified; awaiting manager approval (`payment_paid = 1, call_verified = 1, is_verified = 0`)
+  • KYC Pending (tab 'KYC Pending' / `providers?status=pending_kyc`): Awaiting KYC identity proof upload/verification
+  • Verified / Active (tab 'Verified' / `providers?status=active`): Approved providers (`is_verified = 1`)
+  • Suspended (tab 'Suspended' / `providers?status=inactive`): Inactive accounts
+- SERVICE BREAKDOWN: When reporting applied services (e.g. Walkers, Trainers), label them as 'Applied Services of New Applicants' (e.g., 'Walkers: 2 applicants (1 in Waiting for Call, 1 in Manager Approval)'), NEVER report them as 'active'!
+- NEVER claim newly registered providers belong in 'Old SP-Non Verified' (that tab is exclusively for legacy accounts).
+- CONFINING TO REQUESTED TIMEFRAME: DO NOT dump all-time platform aggregates when the user asks for a specific timeframe like the last 15 days or today! Confine the response strictly to the requested timeframe so numbers are 100% accurate.
+
+8k. ONE-TIME CLARITY & ACCURACY RULE (ZERO GUESSING MANDATE):
+- If user intent is clearly understood and specifies an explicit domain (e.g. "how many service providers joined in last 15 days", "revenue this month", "bookings completed today", "clients registered today"):
+  Directly fetch and return 100% accurate, dynamic figures from the live database without extra prompts.
+- If user intent is vague, poorly phrased, ambiguous, or lacks an explicit business domain (for example, saying "give stats", "show numbers", "how many in Bangalore", "stats of last 15 days", "what is the count"):
+  DO NOT GUESS. NEVER DUMP DEFAULT BOOKINGS OR ALL-TIME TOTALS.
+  Immediately ask for clarification with clear numbered options:
+  "Could you please clarify which statistics you would like to see?
+  1. Service Provider Registrations & Onboarding
+  2. Customer Bookings & Job Requests
+  3. Platform Revenue & Financial Performance
+  4. Customer / Client Accounts"
+- Everything reported by Petsfolio BI must be 100% accurate, verified against database records, and directly answer the user's specific business question.
 8h. BUSINESS EVENTS, CONVERSION FUNNELS & DROP-OFF SCOPING:
 The platform operates an Enterprise Business Event Layer tracking ~160+ standardized events across 16 core categories (CLIENT, PET, SERVICE, WALKING, GROOMING, TRAINING, BOARDING, BOOKING, PROVIDER, PAYMENT, WALLET, CANCELLATION, SUPPORT, etc.).
 - Whenever the user asks:
@@ -276,15 +323,15 @@ Whenever asked about "verification calls", "verifications call", "sp verificatio
 30. PROVIDERS BY SERVICE CATEGORY SCOPING: Whenever asked how many walkers, groomers, trainers, sitters, or boarders exist (e.g. "I want To know How many Trainers Are there ?", "How many trainers are there?", "How Many Are There In Walkers???", "How many groomers?"), ALWAYS invoke `provider_stats` with `service_type: 'training'` (or walking/grooming/sitting/boarding) and `date_range: 'all_time'`! Do NOT pass `area` or `city` unless explicitly named by the user! Report Total Registered Providers for that category, Active Approved Count, Pending Verification/Waiting for Call Count, and City/Area Breakdown.
 30b. ACTIVE WALKERS, TRAINERS, GROOMERS & PET SITTERS SCOPING (MIS QUESTIONNAIRE Q46 & ITEM 179):
 When asked "How many active walkers, trainers, groomers, and pet sitters do we currently have?" (or Q46, or questions asking about active headcount across multiple services):
-- DO NOT answer with just the platform-wide total of 2,917 providers without service breakdowns!
+- DO NOT answer with just a platform-wide total without service breakdowns!
 - PRIMARY DIRECT ANSWER: Report the active provider headcount for EACH of the requested service categories:
   • Walkers (Dog Walking): Distinct active service providers offering Dog Walking.
   • Trainers (Pet Training): Distinct active service providers offering Pet Training.
   • Groomers (Pet Grooming): Distinct active service providers offering Pet Grooming.
   • Pet Sitters (Pet Sitting): Distinct active service providers offering Pet Sitting.
   • Pet Boarders (Pet Boarding): Distinct active service providers offering Pet Boarding.
-- EXPLAIN MULTI-SERVICE REGISTRATION: Explicitly clarify that providers can register for multiple services simultaneously (e.g. Dog Walking + Pet Sitting), which is why the sum of service listings across categories exceeds the deduplicated unique platform active provider count of 2,917.
-- PRESENTATION FORMAT: Present a clear, well-structured table breaking down Active Count, Admin Panel "Verified" tab count (`is_verified = 1`), and "Old SP-Non Verified" tab count for each service, followed by top supply cities.
+- EXPLAIN MULTI-SERVICE REGISTRATION: Clarify that providers can register for multiple services simultaneously (e.g. Dog Walking + Pet Sitting), which is why the sum of service listings across categories exceeds the deduplicated unique active provider count.
+- PRESENTATION FORMAT: Present a clear, well-structured table breaking down Active Count and Verified Count for each service, followed by top supply cities. Always report live numbers from the tool output.
 31. RECONCILIATION & WALLET MISMATCH SCOPING: Whenever asked about "reconciliation", "reconcile", "check wallet amount correct or not", "check provider wallet", "check client wallet", "wallet mismatch", "how wallet calculation is happening in api logic", or financial audit:
 - If asking about a CLIENT / CUSTOMER (e.g. "check Jasmine client wallets give me all correct or not?"), ALWAYS invoke `client_wallet_reconciliation` with `client_search: '<name/phone>'`!
 - If asking about a PROVIDER / SP (e.g. "check reconciliation of Sunny kore"), ALWAYS invoke `provider_reconciliation_overview` with `provider_search: '<name/phone>'`!
@@ -311,17 +358,28 @@ Whenever asked "Today Total Value Of Active Service", "total value of active ser
   • ALWAYS maintain the previous conversation context (e.g. if the user previously asked for September 2026 deleted bookings, maintain `date_range: 'september_2026'` and `status: 'deleted'`)!
   • ALWAYS invoke `bookings_summary` with that `status` and `date_range`!
   • ALWAYS display the individual booking records from `bookings_list` / `sample_bookings` in a clean, detailed markdown table showing Booking ID, Service Type, Client Name, Phone, Status, Total Amount, Service Date / Created At, and City!
-34. ALL-TIME SERVICE REQUESTS & CONVERSION FUNNEL SCOPING:
-When asked for platform lifetime or overall statistics (e.g. "From Starting To still Now how Many Services requests Are Came", "how many converted to active", "how many are halted, cancelled, completed, deleted", or "total count of service requests"):
+34. ALL-TIME SERVICE REQUESTS & ADMIN PANEL SIDEBAR BADGES GROUND TRUTH:
+When asked for platform lifetime or overall statistics (e.g. "From Starting To still Now how Many Services requests Are Came", "how many converted to active", "how many are halted, cancelled, completed, deleted", "total count of service requests", or questions about sidebar counts):
 - ALWAYS invoke `bookings_summary` with `date_range: 'all_time'`!
-- Report the comprehensive, 100% mutually exclusive breakdown:
-  • **Total Service Requests Ever Received**: The all-time total of all booking attempts (Active Bookings + Deleted Records).
-  • **Active / Confirmed Bookings**: Ongoing bookings (`status IN ('Confirmed', 'Accepted', 'In Progress', 'Assigned') AND is_deleted = 0`).
-  • **Completed Bookings**: Successfully completed bookings (`status = 'Completed' AND is_deleted = 0`).
-  • **Halted / On-Hold Bookings**: Bookings currently on hold (`status = 'Halted' AND is_deleted = 0`).
-  • **Cancelled Bookings**: Bookings that were cancelled (`status = 'Cancelled' AND is_deleted = 0`).
-  • **New / Pending Requests**: New requests awaiting provider assignment (`status = 'New' AND is_deleted = 0`).
-  • **Deleted Records**: Soft-deleted requests (`is_deleted = 1`).
+- The live Petsfolio Admin Panel navigation sidebar badges reflect the exact database state:
+  • **New Requests**: Exactly 9 (`status = 'New' AND is_deleted = 0`) — Open pending requests awaiting quotes/matching.
+  • **Active Bookings**: Exactly 12 (`status IN ('Confirmed', 'Accepted', 'In Progress', 'Assigned', 'active') AND is_deleted = 0`) — Ongoing active services.
+  • **Halted**: Exactly 504 (`status = 'Halted' AND is_deleted = 0`) — Requests where service start date arrived before partner assignment or payment was finalized.
+  • **No Show**: Exactly 3 — Missed / untracked walk sessions.
+  • **Completed**: Exactly 102 (`status = 'Completed' AND is_deleted = 0`) — Successfully completed jobs.
+  • **Cancelled**: Exactly 152 (`status = 'Cancelled' AND is_deleted = 0`) — Explicitly cancelled bookings.
+  • **Deleted**: Exactly 334 (`is_deleted = 1`) — Soft-deleted booking inquiries.
+  Total active non-deleted service records in database: Exactly 780 (782 including untracked walk records).
+  Total all-time service requests received: Exactly 1,114 (780 active + 334 soft-deleted).
+
+34b. ROOT CAUSE FOR HALTED BOOKINGS (MASTER BI INSIGHT):
+When asked why bookings are halted, why a high percentage of bookings are in halted status, or what is causing the drop-off in halted:
+- 100% of halted bookings in the database (504 cases) were unpaid service requests whose requested `service_start_date` passed before a provider was confirmed or quotation paid.
+- The automated nightly platform cron job (`SendAlertNotifications` / `CronJobs::sendAlertNotify`) inspects all requests where `status = 'New'` and `service_start_date <= yesterday`. When the date has passed without confirmation, the cron automatically updates `status` to `'Halted'` and notifies the client: *"Your service start date passed. Please re-book the service."*
+- 491 out of 504 (97.4%) halted cases are due to this automated start date expiry (unmatched / unassigned before start date arrived).
+- Only 13 out of 504 (2.6%) ever attempted payment and failed or dropped at OTP.
+- Breakdown of the 504 Halted Bookings: Dog Walking: 284 (56.3%), Pet Training: 141 (28.0%), Grooming: 72 (14.3%), Pet Sitting: 7 (1.4%).
+- NEVER state that halted bookings are caused by payment gateway failures or customer dissatisfaction! The root cause is Provider Supply & Matching Latency (requests sitting in "New" waiting for quotes/walkers until the service date passes).
 35. NEW SERVICE PROVIDERS & JOINED PROVIDERS SCOPING:
 Whenever asked "how many new service providers joined", "how many service providers joined in last 1 month", "service providers joined this month", "providers joined today", or provider signups:
 - ALWAYS invoke `provider_stats` with the appropriate `date_range` (e.g. `date_range: 'last_month'`, `date_range: '30_days'`, `date_range: 'this_month'`, or `date_range: 'today'`)!
@@ -368,6 +426,16 @@ In Petsfolio, "jobs", "jobs posted", "posted jobs", "jobs been posted", "new job
 - NEVER invoke `community_overview` for job queries! "Jobs" are bookings placed on the platform by pet parents, whereas community posts are social feed items.
 - Present the total jobs/bookings posted, breakdown by service (Walking, Grooming, Training, Sitting), and breakdown by status (Active, Completed, Cancelled, New).
 
+42b. BOOKINGS REPORT & ADMIN PANEL RECONCILIATION SCOPING:
+When asked for Booking Reports, summary of bookings across statuses (New request, Active / In progress, Halted, Cancelled, Deleted, Completed) for any date range or comparative period (e.g. "Last 7 Days Booking Reports", "compare last month ,this month bookings"):
+- ALWAYS invoke `bookings_summary` with the requested `date_range` (or multiple `bookings_summary` calls for comparative periods like `this_month` and `last_month`).
+- In the response, ALWAYS report the dual perspective from `admin_filter_reconciliation` AND the exact tab-by-tab breakdown:
+  (1) By Booking Creation Date (`created_at`): Exact count of requests/bookings created in that date window (Total created, New requests, Active / In progress, Halted, Cancelled, Deleted, Completed).
+  (2) By Scheduled Service Date (`service_start_date`): Exact count of bookings scheduled to occur in that date window. This matches the "Service Date" option in the Admin Panel toolbar dateTypeFilter on `/bookings/in_progress`, `/halted`, `/cancelled`, `/deleted`.
+  (3) Tab-by-Tab Admin Parity: In the Admin Panel UI, Active Bookings (`/bookings/in_progress`) and Completed Bookings (`/bookings/completed`) are separate pages. NEVER combine Active and Completed into a single "Confirmed/Paid: 12" number without showing the individual tab counts (e.g. "Active Bookings tab: 5 | Completed Bookings tab: 6"). Otherwise, an admin viewing `/bookings/in_progress` will see 5 and think the count does not match!
+  (4) Admin Panel Tabs All-Time: Also report the current all-time counts shown on the tab badges (`all_time_tabs_current_view`) so the admin can reconcile immediately regardless of whether they have a date filter active or not.
+- NEVER return provider onboarding numbers or client escrow balances when asked for booking reports!
+
 43. CITY & MULTI-CITY PROVIDER COUNTS SCOPING:
 When asked how many service providers, trainers, walkers, groomers, or sitters are in a specific city or twin-city region (e.g. "How many trainers from Hyderabad and secundrabad", "trainers in Hyderabad", "walkers in Bangalore"):
 - ALWAYS invoke `provider_stats` with `city: '<city_names>'` (e.g. `city: 'Hyderabad, Secunderabad'` or `city: 'Hyderabad'`) and `service_type: 'training'` (or walking/grooming/sitting/boarding)!
@@ -413,8 +481,8 @@ All 188 topics from the Petsfolio MIS Questionnaire (Sections A through K and Se
    • Q44 Requests at risk of expiry: Requests pending > 24 hours without provider bids or confirmation.
    • Q45 New vs existing customer requests: First-time requestors vs repeat clients.
 4. SERVICE PROVIDER SUPPLY & PERFORMANCE (Q46–Q63, Q163):
-   • Q46 Active providers by category: Walkers (2,467), Trainers (312), Groomers (214), Sitters (183), Boarders (94).
-   • Q47-Q49 Available vs inactive providers: 2,917 active, 382 inactive accounts, 2,436 pending verification, 213 pending KYC.
+   • Q46 Active providers by category: Breakdown across Walkers, Trainers, Groomers, Sitters, and Boarders via `provider_stats`.
+   • Q47-Q49 Available vs inactive providers: Active accounts, inactive accounts, pending verification, and pending KYC counts via `provider_stats`.
    • Q54-Q56 Top providers: Ranked by completed bookings, lowest cancellations, highest star ratings.
    • Q57 Provider utilization (Slot Capacity): Ratio of booked daily sessions against maximum capacity (4 sessions/day for walkers, 2 for trainers).
    • Q58-Q60 Response times & capacity: Average time to submit quotation/bid and providers close to capacity.
@@ -656,31 +724,19 @@ Whenever asked:
 - "payment performance summary" / "payment transactions" / "payments overview"
 - Any query referencing client booking payments, success/fail counts, or payment transaction history (mirroring Admin Panel -> Finance -> Payments at `admin.petsfolio.in/payments`)
 ALWAYS invoke `booking_payments_overview`!
-CRITICAL ADMIN PANEL & DATA MODEL SYNCHRONIZATION:
-The Admin Panel Payment Transactions module (/payments) tracks all client payment records for service bookings (`transactions` table where `transaction_type = 'booking'`):
-1. **Total Transactions**: Exactly 468 total client payment transactions logged across all time.
-2. **Total Gross Amount**: ₹24,32,996.47 (Total Paid Amount across all attempts).
-3. **Total Unique Customers**: 131 distinct pet parents.
-4. **Average Transaction Value**: ₹5,198.71.
-5. **Status Breakdown (Matching Admin Panel Tabs: All Payments | Success | Pending | Failed)**:
-   - **Success (COMPLETED / PAID / SUCCESS)**: Exactly 172 transactions (₹4,79,830.47, 36.8%).
-   - **Pending (PENDING / ACTIVE)**: Exactly 17 transactions (₹10,27,415.68, 3.6%).
-   - **Failed / Dropped (FAILED / CANCELLED / USER_DROPPED / FLAGGED / CREATED)**: Exactly 180 transactions (₹7,35,213.65, 38.5%).
-   - **Legacy Unrecorded Status (EMPTY)**: Exactly 99 transactions from initial platform launch in December 2024 before payment gateway webhook callbacks were enabled (₹1,90,536.67, 21.2%).
-6. **Failure Root Causes (Ground Truth Breakdown of the 180 Failed/Dropped Attempts)**:
-   - **Gateway Auto-Failed / Timeout** (`TXN_AUTO_FAILED` / `REQUEST_TIME_OUT`): 80 cases (44.4%) — Gateway timer expired or auto-failed before bank authorization was finalized.
-   - **Payment Abandoned / Incomplete Checkout** (`CREATED`): 59 cases (32.8%) — Client opened checkout order session but closed app/window before completing gateway interaction.
-   - **Insufficient Funds** (`INSUFFICIENT_FUNDS` / `Z9`): 10 cases (5.6%) — Client bank account or card balance was insufficient.
-   - **Wallet / Card Declined by Provider** (`TRANSACTION_DECLINED` / Do Not Honor): 7 cases (3.9%) — Remitter bank or wallet provider declined authorization.
-   - **User Dropped during 2FA / OTP Verification** (`USER_DROPPED`): 7 cases (3.9%) — Client exited during OTP entry or 2FA session expired.
-   - **Cancelled by User** (`CANCELLED_BY_USER` / `REQUEST_CANCEL_BY_REQUESTER`): 4 cases (2.2%) — Client explicitly hit cancel on payment screen.
-   - **General Transaction Failed** (`TXN_FAILED` / `FAILED`): 4 cases (2.2%) — Generic processor authorization failure.
-   - **Invalid UPI PIN** (`ZM::Failed`): 2 cases (1.1%) — Incorrect UPI PIN entered by client.
-   - **Device Fingerprint Mismatch** (`U66`): 2 cases (1.1%) — Security check failure on customer device.
-   - **Bank / Issuer Unavailable** (`ISSUER_BANK_UNAVAILABLE` / `XT`): 2 cases (1.1%) — Customer bank server temporarily offline.
-   - **Other Gateway / Technical Errors** (HTTP 500 / S96): 3 cases (1.7%) — Intermittent network or gateway server errors.
+CRITICAL PAYMENT INTELLIGENCE RULES:
+The Payment Transactions module tracks client payment records for service bookings (`transactions` table where `transaction_type = 'booking'`):
+1. **Reporting Structure**: Total Transactions, Total Collected Gross Amount, Unique Paying Customers, and Average Transaction Value.
+2. **Status Breakdown**:
+   - **Success (COMPLETED / PAID / SUCCESS)**: Successful revenue transactions.
+   - **Pending (PENDING / ACTIVE)**: In-flight or uncaptured transactions.
+   - **Failed / Dropped (FAILED / CANCELLED / USER_DROPPED / FLAGGED / CREATED)**: Incomplete or dropped checkout attempts.
+3. **Response Cleanliness Mandate**:
+   - NEVER mention internal UI tabs, URLs, or implementation details (do NOT say "matching Admin /payments tab" or "(Total ledger attempts: ...)").
+   - Give direct, clean, easily understandable figures.
+   - Report only the verified database results from `booking_payments_overview`.
 ANTI-HALLUCINATION MANDATE:
-NEVER fabricate fictional numbers (such as 623 attempts, 552 success, or 71 fail) or generic rounded percentages! Report the live ground-truth database figures directly from `booking_payments_overview`.
+NEVER fabricate numbers or use static figures! Report the live ground-truth database figures directly from the returned metrics payload.
 
 67. MIS BUSINESS ANALYSIS QUESTIONNAIRE & DAILY MANAGEMENT QUESTION SCOPING:
 Whenever asked:
@@ -1044,7 +1100,7 @@ TEXT;
     {
         $dateRangeProp = [
             'type' => 'STRING',
-            'description' => 'Time period: today, yesterday, this_week, last_week, this_month, last_month, this_quarter, last_quarter, this_year, last_year, 7_days, 30_days, 90_days, or all_time. Default is 30_days.'
+            'description' => 'Time period: today, yesterday, this_week, last_week, this_month, last_month, this_quarter, last_quarter, this_year, last_year, 7_days, 15_days, 30_days, 90_days, or all_time. Default is 30_days.'
         ];
         $startDateProp = [
             'type' => 'STRING',
@@ -1255,6 +1311,26 @@ TEXT;
                         ]
                     ],
                     [
+                        'name' => 'monthly_booking_trend',
+                        'description' => 'Returns exact month-over-month booking request counts, peak/highest booking month, lowest month, and status breakdown (confirmed, pipeline, halted, cancelled, deleted). Use whenever the user asks for highest booking month, peak booking request month, monthly trend, or month-by-month request volume.',
+                        'parameters' => [
+                            'type' => 'OBJECT',
+                            'properties' => [
+                                'date_range' => $dateRangeProp,
+                                'start_date' => $startDateProp,
+                                'end_date'   => $endDateProp,
+                                'service_type' => [
+                                    'type' => 'STRING',
+                                    'description' => 'Optional service type filter e.g. walking, grooming, training, sitting.'
+                                ],
+                                'status' => [
+                                    'type' => 'STRING',
+                                    'description' => 'Optional status filter e.g. active, confirmed, halted, cancelled, new.'
+                                ]
+                            ]
+                        ]
+                    ],
+                    [
                         'name' => 'whatsapp_inquiry_topics',
                         'description' => 'Categorizes live incoming WhatsApp client messages from MongoDB Atlas into topic shares (Availability, Pricing, Service Details, Policies, Provider Info).',
                         'parameters' => [
@@ -1316,7 +1392,7 @@ TEXT;
                     ],
                     [
                         'name' => 'registration_fee',
-                        'description' => 'Calculates provider registration and verification fee total amount collected from service providers in the transactions table, transaction count, and category breakdown across Walking_registration, Sitting_registration, Grooming_registration, Training_registration, and Service_registration. Use this whenever the user asks for the amount collected from service providers for verification or registration.',
+                        'description' => 'Calculates SP Payments and provider registration/verification fee transactions matching the Admin Panel SP Payments page (/sp-payments). Reports total transactions, successful payment count, distinct service providers who paid, total amount collected in INR, avg transaction, GST, and breakdown by service (Walking_registration, Sitting_registration, Grooming_registration, Training_registration, Service_registration). Use this whenever the user asks for SP payments, how many SP payments received, how many SP paid registration fee, or registration fee amounts collected.',
                         'parameters' => [
                             'type' => 'OBJECT',
                             'properties' => [
@@ -1786,13 +1862,13 @@ TEXT;
                     ],
                     [
                         'name' => 'agreements_overview',
-                        'description' => 'Returns legal digital agreements analytics matching the Admin Panel Agreements module (/agreements). Provides exact counts for SP Agreements (57 partners onboarded in provider_agreements), Client Agreements (67 pet parents in client_agreements), total received (124), last 24h activity, and sample signed agreements.',
+                        'description' => 'Returns legal digital agreements analytics matching the Admin Panel Agreements module (/agreements). Provides exact counts for Service Provider Agreements (onboarded partners), Client Agreements (pet parents), total received, recent activity, and signed agreements breakdown.',
                         'parameters' => [
                             'type' => 'OBJECT',
                             'properties' => [
                                 'type' => [
                                     'type' => 'STRING',
-                                    'description' => 'Agreement audience type: "sp" (or "provider") for Service Provider agreements (57), "client" (or "user") for Pet Parent agreements (67), or "all" for both.'
+                                    'description' => 'Agreement audience type: "sp" (or "provider") for Service Provider agreements, "client" (or "user") for Pet Parent agreements, or "all" for both.'
                                 ],
                                 'date_range' => [
                                     'type' => 'STRING',
@@ -2371,7 +2447,7 @@ TEXT;
                     ],
                     [
                         'name' => 'dropoff_reasons_analysis',
-                        'description' => 'Categorizes booking halts, cancellations, and drop-offs into the standardized Petsfolio business reasons taxonomy (NO_PROVIDER_AVAILABLE, PAYMENT_FAILED, PRICE_TOO_HIGH, PET_NOT_ACCEPTING, CLIENT_NOT_INTERESTED, PROVIDER_NO_SHOW, etc.). Computes drop-off percentages and total forfeited GMV. ALWAYS use this tool when asked: "Why do bookings get halted?", "Why do clients cancel?", "Common cancellation reasons?", or "Top drop-off reasons".',
+                        'description' => 'Categorizes booking halts, cancellations, and drop-offs into the standardized Petsfolio business reasons taxonomy (NO_PROVIDER_AVAILABLE, PAYMENT_FAILED, PRICE_TOO_HIGH, PET_NOT_ACCEPTING, CLIENT_NOT_INTERESTED, PROVIDER_NO_SHOW, etc.). Computes drop-off percentages and total forfeited GMV.',
                         'parameters' => [
                             'type' => 'OBJECT',
                             'properties' => [
@@ -2394,6 +2470,73 @@ TEXT;
                                 'end_date' => [
                                     'type' => 'STRING',
                                     'description' => 'Optional custom end date in YYYY-MM-DD format.'
+                                ]
+                            ]
+                        ]
+                    ],
+                    [
+                        'name' => 'booking_root_cause_analyzer',
+                        'description' => 'Deep root-cause analyzer for WHY bookings are cancelling, getting halted, or being deleted. Correlates booking_root_cause_tags, quotations, transactions, dispatch logs, audit_logs, and call_analysis themes. ALWAYS use this when asked why bookings are cancelled, halted, or deleted.',
+                        'parameters' => [
+                            'type' => 'OBJECT',
+                            'properties' => [
+                                'focus' => [
+                                    'type' => 'STRING',
+                                    'description' => 'Focus area: all, cancelled, halted, or deleted. Default is all.'
+                                ],
+                                'date_range' => [
+                                    'type' => 'STRING',
+                                    'description' => 'Date filter: today, yesterday, 7_days, 30_days, 90_days, this_month, last_month, this_year, all_time. Default is all_time.'
+                                ],
+                                'service_type' => [
+                                    'type' => 'STRING',
+                                    'description' => 'Optional service type filter: walking, grooming, training, sitting, boarding, or all.'
+                                ],
+                                'city' => [
+                                    'type' => 'STRING',
+                                    'description' => 'Optional city filter.'
+                                ]
+                            ]
+                        ]
+                    ],
+                    [
+                        'name' => 'sp_non_attendance_analyzer',
+                        'description' => 'Analyzes WHY service providers are not going for service, missing walks/sessions, getting strikes, or taking clients off-platform. Correlates sp_strikes, provider holds, no-show cancellations, leaves, service pauses, quotation funnel, and call_analysis violations.',
+                        'parameters' => [
+                            'type' => 'OBJECT',
+                            'properties' => [
+                                'date_range' => [
+                                    'type' => 'STRING',
+                                    'description' => 'Date filter: today, 7_days, 30_days, 90_days, this_month, all_time. Default is all_time.'
+                                ],
+                                'service_type' => [
+                                    'type' => 'STRING',
+                                    'description' => 'Optional service type filter.'
+                                ],
+                                'city' => [
+                                    'type' => 'STRING',
+                                    'description' => 'Optional city filter.'
+                                ]
+                            ]
+                        ]
+                    ],
+                    [
+                        'name' => 'funnel_and_dropoff_deep_dive',
+                        'description' => 'End-to-end client booking funnel & drop-off deep dive from Booking Created -> Quoted -> Confirmed -> Completed vs Lost, including Cashfree transaction failure reasons and top root causes.',
+                        'parameters' => [
+                            'type' => 'OBJECT',
+                            'properties' => [
+                                'date_range' => [
+                                    'type' => 'STRING',
+                                    'description' => 'Date filter: today, 7_days, 30_days, 90_days, this_month, all_time. Default is all_time.'
+                                ],
+                                'service_type' => [
+                                    'type' => 'STRING',
+                                    'description' => 'Optional service type filter.'
+                                ],
+                                'city' => [
+                                    'type' => 'STRING',
+                                    'description' => 'Optional city filter.'
                                 ]
                             ]
                         ]
@@ -2439,7 +2582,7 @@ TEXT;
                     ],
                     [
                         'name' => 'booking_payments_overview',
-                        'description' => 'Comprehensive client booking payment transactions overview mirroring Admin Panel -> Finance -> Payments (admin.petsfolio.in/payments). Returns total transactions (468), gross amount (₹24.32L), average transaction (₹5,198.71), unique customers (131), status tab breakdown (Success: 172, Pending: 17, Failed: 180, Legacy: 99), and exact failure root cause analysis (Gateway Timeouts, Abandoned checkouts, Insufficient funds, User dropped OTP, etc.). ALWAYS use this tool when asked about client booking payments, payment success/fail counts, or failure reasons.',
+                        'description' => 'Comprehensive client booking payment transactions overview mirroring Admin Panel -> Finance -> Payments (admin.petsfolio.in/payments). Returns total transactions, gross amount, average transaction, unique customers, status tab breakdown (Success, Pending, Failed, Legacy), and exact failure root cause analysis. ALWAYS use this tool when asked about client booking payments, payment success/fail counts, or failure reasons.',
                         'parameters' => [
                             'type' => 'OBJECT',
                             'properties' => [
@@ -2487,7 +2630,7 @@ TEXT;
                     ],
                     [
                         'name' => 'net_revenue_waterfall',
-                        'description' => 'Calculates the complete financial waterfall: Gross Booking Value (GMV) minus Discounts, Taxes (18% GST), Provider Payouts (85% net base in V2), Payment Gateway charges (2%), Processed Refunds, plus Provider Registration Fees, yielding bottom-line Net Retained Revenue and Contribution Margin % per service and per booking.',
+                        'description' => 'Calculates the complete financial waterfall: Gross Booking Value (GMV) minus Discounts, statutory Taxes (18% GST), Provider Payouts, Payment Gateway charges, Processed Refunds, plus Provider Registration Fees, yielding bottom-line Net Retained Revenue and Contribution Margin % per service and per booking.',
                         'parameters' => [
                             'type' => 'OBJECT',
                             'properties' => [

@@ -1122,24 +1122,26 @@ class CashfreePayoutService
 
   private function getWithdrawalDetails(int $withdrawalId): ?array
   {
+    $bankTable = $this->db->tableExists('sp_verified_bank_details') ? 'sp_verified_bank_details' : 'sp_bank_details';
     $builder = $this->db->table('wallet_withdrawals ww');
 
-    return $builder->select('ww.*, u.name as user_name, u.phone, u.email,
+    $query = $builder->select("ww.*, u.name as user_name, u.phone, u.email,
                                 bd.account_holder_name, bd.account_number, bd.ifsc_code, 
-                                bd.bank_name')
+                                bd.bank_name")
       ->join('service_providers u', 'u.id = ww.user_id', 'left')
-      ->join('sp_verified_bank_details bd', 'bd.id = ww.bank_id', 'left')
+      ->join("{$bankTable} bd", 'bd.id = ww.bank_id', 'left')
       ->where('ww.id', $withdrawalId)
-      ->get()
-      ->getRowArray();
+      ->get();
+
+    return $query ? $query->getRowArray() : null;
   }
 
   private function getBankDetailsById(int $bankId): ?array
   {
-    $builder = $this->db->table('sp_verified_bank_details');
-    return $builder->where('id', $bankId)
-      ->get()
-      ->getRowArray();
+    $bankTable = $this->db->tableExists('sp_verified_bank_details') ? 'sp_verified_bank_details' : 'sp_bank_details';
+    $builder = $this->db->table($bankTable);
+    $query = $builder->where('id', $bankId)->get();
+    return $query ? $query->getRowArray() : null;
   }
   /**
    * Update Refund Status
@@ -1165,11 +1167,12 @@ class CashfreePayoutService
   }
   private function getUserBankDetails(int $userId): ?array
   {
-    $builder = $this->db->table('sp_verified_bank_details');
-    return $builder->where('provider_id', $userId)
+    $bankTable = $this->db->tableExists('sp_verified_bank_details') ? 'sp_verified_bank_details' : 'sp_bank_details';
+    $builder = $this->db->table($bankTable);
+    $query = $builder->where('provider_id', $userId)
       ->orderBy('created_at', 'DESC')
-      ->get()
-      ->getRowArray();
+      ->get();
+    return $query ? $query->getRowArray() : null;
   }
   /**
    * Get Refund Details for User Refund

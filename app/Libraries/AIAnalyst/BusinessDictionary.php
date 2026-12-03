@@ -1205,6 +1205,8 @@ class BusinessDictionary
                 'OFF_PLATFORM_SERVICE'      => 'Client and provider attempted off-platform arrangement.',
                 'SERVICE_UNAVAILABLE'       => 'Requested service type currently not operated in target city.',
                 'SLOT_UNAVAILABLE'          => 'Preferred walk or grooming time slot unavailable.',
+                'SERVICE_START_DATE_PASSED' => 'Requested service start date arrived before partner assignment or payment was finalized; automatically moved to Halted by system alert cron.',
+                'BOOKING_HALTED_UNMATCHED'  => 'Booking inquiry halted due to lack of provider fulfillment or client follow-up before service window.',
                 'UNKNOWN_REASON'            => 'Unspecified cancellation or fallback category.'
             ]
         ]
@@ -1266,9 +1268,17 @@ class BusinessDictionary
     /**
      * Map raw cancellation or halt strings to standardized business codes.
      */
-    public static function standardizeCancelReason(?string $raw): string
+    public static function standardizeCancelReason(?string $raw, ?string $status = null, ?string $serviceStartDate = null, ?string $updatedAt = null): string
     {
-        if (empty($raw)) return 'UNKNOWN_REASON';
+        if (empty($raw)) {
+            if ($status && strcasecmp($status, 'halted') === 0) {
+                if ($serviceStartDate && $serviceStartDate < ($updatedAt ?: date('Y-m-d'))) {
+                    return 'SERVICE_START_DATE_PASSED';
+                }
+                return 'BOOKING_HALTED_UNMATCHED';
+            }
+            return 'UNKNOWN_REASON';
+        }
         $lower = strtolower(trim($raw));
 
         if (str_contains($lower, 'not accept') && (str_contains($lower, 'walker') || str_contains($lower, 'provider') || str_contains($lower, 'sp'))) {

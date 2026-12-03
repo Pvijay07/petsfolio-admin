@@ -61,11 +61,16 @@ class BookingPaymentController extends Controller
     $walletDetails = $this->bookingModel->getWalletDetails($booking_id);
 
     // Calculate per walk amount
-    $frequency  = $this->getServiceFrequency($booking->service_frequency);
-    $totalPets  = $this->bookingModel->getBookingPets($booking_id);
-    $totalWalks = $frequency * $booking->duration_days;
+    $frequency  = $this->getServiceFrequency($booking->service_frequency ?? 'once a day');
+    if ($frequency <= 0) $frequency = 1;
+    $totalPets  = (int) $this->bookingModel->getBookingPets($booking_id);
+    if ($totalPets <= 0) $totalPets = 1;
+    $durationDays = (int) ($booking->duration_days ?? 30);
+    if ($durationDays <= 0) $durationDays = 30;
+    $totalWalks = $frequency * $durationDays;
 
-    $perWalkClientAmount    = (float) $booking->bid_amount / ($totalWalks * $totalPets);
+    $divisor = $totalWalks * $totalPets;
+    $perWalkClientAmount    = $divisor > 0 ? (float) ($booking->bid_amount ?? 0) / $divisor : 0;
     $platformPercentage     = (float) getenv('PLATFORM_PERCENTAGE') ?? 10;
     $perWalkPlatformCharges = ($perWalkClientAmount * $platformPercentage) / 100;
     $perWalkProviderAmount  = $perWalkClientAmount - $perWalkPlatformCharges;
@@ -108,8 +113,9 @@ class BookingPaymentController extends Controller
         'provider_amount'  => round($perWalkProviderAmount * $totalPets, 2),
       ];
 
+      $isApprovedTrack = ($track->is_approved === 'true' || $track->is_approved === '1' || $track->is_approved === 1 || $track->is_approved === true);
       // Calculate wallet balances based on status
-      if ($track->is_approved == "true" && $track->status == 'completed') {
+      if ($isApprovedTrack && strtolower(trim($track->status ?? '')) === 'completed') {
         // Walk approved: debit from client service wallet, credit to provider
         $walkAmount = $perWalkClientAmount * $totalPets;
 
@@ -225,8 +231,9 @@ class BookingPaymentController extends Controller
         'date'                => date('Y-m-d', strtotime($track->created_at))
       ];
 
+      $isApprovedGroom = ($track->is_approved === 'true' || $track->is_approved === '1' || $track->is_approved === 1 || $track->is_approved === true);
       // APPROVED & COMPLETED = CLIENT APPROVAL
-      if ($track->is_approved == 1 && strtolower($track->status) == 'completed') {
+      if ($isApprovedGroom && strtolower(trim($track->status ?? '')) === 'completed') {
 
         $approvedTotal += $usedPrice;
         $approvedProviderEarnings += $providerAmount;

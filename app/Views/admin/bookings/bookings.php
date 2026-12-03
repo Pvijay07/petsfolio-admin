@@ -84,11 +84,24 @@ if (!function_exists('getInitialsAvatar')) {
 }
 
 // Compute summary stats for hero banner cards
-$totalBookingsInView = count($bookings ?? []);
-$inProgressCount = 0;
-$totalCumulativeValue = 0;
-$dueTodayCount = 0;
+$statusClean = strtolower($status ?? 'in_progress');
+$isInProgress = in_array($statusClean, ['in_progress', 'confirmed', 'active']);
+$isHalted = $statusClean === 'halted';
+$isCompleted = $statusClean === 'completed';
+$isCancelled = $statusClean === 'cancelled';
+$isDeleted = $statusClean === 'deleted';
+
 $todayDateStr = date('Y-m-d');
+$currentMonthStr = date('Y-m');
+
+$totalBookingsInView = count($bookings ?? []);
+$totalCumulativeValue = 0;
+$inProgressCount = 0;
+$dueTodayCount = 0;
+$thisMonthCount = 0;
+$uniqueUsersMap = [];
+$userCancelledCount = 0;
+$adminCancelledCount = 0;
 
 if (!empty($bookings)) {
     foreach ($bookings as $b) {
@@ -99,18 +112,117 @@ if (!empty($bookings)) {
         $price = (float)($b->price ?? $b->bid_amount ?? $b->total_price ?? 0);
         $totalCumulativeValue += $price;
 
-        if (!empty($b->service_start_date) && substr($b->service_start_date, 0, 10) === $todayDateStr) {
+        $startDate = !empty($b->service_start_date) && $b->service_start_date !== '0000-00-00' ? substr($b->service_start_date, 0, 10) : '';
+        $createdDate = !empty($b->created_at) && $b->created_at !== '0000-00-00 00:00:00' ? substr($b->created_at, 0, 10) : '';
+        $deletedDate = !empty($b->deleted_at) && $b->deleted_at !== '0000-00-00 00:00:00' ? substr($b->deleted_at, 0, 10) : '';
+
+        // Contextual primary date for this status
+        $primaryDate = ($isDeleted && $deletedDate) ? $deletedDate : ($startDate ?: $createdDate);
+
+        if ($primaryDate === $todayDateStr) {
             $dueTodayCount++;
         }
+
+        if ($primaryDate && substr($primaryDate, 0, 7) === $currentMonthStr) {
+            $thisMonthCount++;
+        }
+
+        $userKey = $b->user_phone ?? $b->user_name ?? ('uid_' . ($b->user_id ?? $b->id));
+        if (!empty($userKey)) {
+            $uniqueUsersMap[$userKey] = true;
+        }
+
+        $delBy = strtolower($b->deleted_by ?? '');
+        if ($delBy === 'user') $userCancelledCount++;
+        elseif ($delBy === 'admin') $adminCancelledCount++;
     }
 }
 
-$statusClean = strtolower($status ?? 'in_progress');
-$isInProgress = in_array($statusClean, ['in_progress', 'confirmed', 'active']);
-$isHalted = $statusClean === 'halted';
-$isCompleted = $statusClean === 'completed';
-$isCancelled = $statusClean === 'cancelled';
-$isDeleted = $statusClean === 'deleted';
+$uniqueClientsCount = count($uniqueUsersMap);
+
+// Configure Dashboard Stat Cards contextual to the status in view
+if ($isHalted) {
+    $card1Label = 'Total Halted';
+    $card1Value = number_format($totalBookingsInView);
+    $card1Color = '#ffffff';
+
+    $card2Label = 'Halted Value';
+    $card2Value = '₹' . number_format($totalCumulativeValue);
+    $card2Color = '#fca5a5';
+
+    $card3Label = 'This Month';
+    $card3Value = number_format($thisMonthCount);
+    $card3Color = '#fde047';
+
+    $card4Label = 'Unique Clients';
+    $card4Value = number_format($uniqueClientsCount);
+    $card4Color = '#93c5fd';
+} elseif ($isCompleted) {
+    $card1Label = 'Total Completed';
+    $card1Value = number_format($totalBookingsInView);
+    $card1Color = '#ffffff';
+
+    $card2Label = 'Completed Revenue';
+    $card2Value = '₹' . number_format($totalCumulativeValue);
+    $card2Color = '#6ee7b7';
+
+    $card3Label = 'This Month';
+    $card3Value = number_format($thisMonthCount);
+    $card3Color = '#fde047';
+
+    $card4Label = 'Unique Clients';
+    $card4Value = number_format($uniqueClientsCount);
+    $card4Color = '#93c5fd';
+} elseif ($isCancelled) {
+    $card1Label = 'Total Cancelled';
+    $card1Value = number_format($totalBookingsInView);
+    $card1Color = '#ffffff';
+
+    $card2Label = 'Cancelled Value';
+    $card2Value = '₹' . number_format($totalCumulativeValue);
+    $card2Color = '#fca5a5';
+
+    $card3Label = 'This Month';
+    $card3Value = number_format($thisMonthCount);
+    $card3Color = '#fde047';
+
+    $card4Label = 'Unique Clients';
+    $card4Value = number_format($uniqueClientsCount);
+    $card4Color = '#cbd5e1';
+} elseif ($isDeleted) {
+    $card1Label = 'Total Deleted';
+    $card1Value = number_format($totalBookingsInView);
+    $card1Color = '#ffffff';
+
+    $card2Label = 'Deleted Value';
+    $card2Value = '₹' . number_format($totalCumulativeValue);
+    $card2Color = '#fca5a5';
+
+    $card3Label = 'This Month';
+    $card3Value = number_format($thisMonthCount);
+    $card3Color = '#fde047';
+
+    $card4Label = 'By User / Admin';
+    $card4Value = $userCancelledCount . ' / ' . $adminCancelledCount;
+    $card4Color = '#cbd5e1';
+} else {
+    // In Progress / Default
+    $card1Label = 'Total in View';
+    $card1Value = number_format($totalBookingsInView);
+    $card1Color = '#ffffff';
+
+    $card2Label = 'In Progress';
+    $card2Value = number_format($inProgressCount);
+    $card2Color = '#6ee7b7';
+
+    $card3Label = 'Total Value';
+    $card3Value = '₹' . number_format($totalCumulativeValue);
+    $card3Color = '#93c5fd';
+
+    $card4Label = 'Due Today';
+    $card4Value = number_format($dueTodayCount);
+    $card4Color = '#fde047';
+}
 ?>
 
 <style>
@@ -350,6 +462,32 @@ $isDeleted = $statusClean === 'deleted';
         background: #ffffff;
         outline: none;
         box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    }
+
+    .nl-preset-btn {
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 11.5px;
+        font-weight: 600;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #64748b;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        line-height: 1.4;
+    }
+
+    .nl-preset-btn:hover {
+        background: #f1f5f9;
+        color: #1e293b;
+        border-color: #cbd5e1;
+    }
+
+    .nl-preset-btn.active {
+        background: #4338ca;
+        color: #ffffff;
+        border-color: #4338ca;
+        box-shadow: 0 2px 6px rgba(67, 56, 202, 0.25);
     }
 
     /* Table Card */
@@ -654,25 +792,25 @@ $isDeleted = $statusClean === 'deleted';
 
                 <div class="col-lg-5">
                     <div class="d-flex align-items-center gap-2 flex-wrap justify-content-lg-end">
-                        <!-- Total in View -->
+                        <!-- Stat Card 1 -->
                         <div class="nl-stat-card">
-                            <span class="label">Total in View</span>
-                            <div class="value"><?= number_format($totalBookingsInView) ?></div>
+                            <span class="label" id="cardLabel1"><?= esc($card1Label) ?></span>
+                            <div class="value" id="cardValue1" style="color: <?= esc($card1Color) ?>;"><?= esc($card1Value) ?></div>
                         </div>
-                        <!-- In Progress -->
+                        <!-- Stat Card 2 -->
                         <div class="nl-stat-card">
-                            <span class="label">In Progress</span>
-                            <div class="value" style="color: #6ee7b7;"><?= number_format($inProgressCount) ?></div>
+                            <span class="label" id="cardLabel2"><?= esc($card2Label) ?></span>
+                            <div class="value" id="cardValue2" style="color: <?= esc($card2Color) ?>; font-size: 20px;"><?= esc($card2Value) ?></div>
                         </div>
-                        <!-- Total Value -->
+                        <!-- Stat Card 3 -->
                         <div class="nl-stat-card">
-                            <span class="label">Total Value</span>
-                            <div class="value" style="color: #93c5fd; font-size: 20px;">₹<?= number_format($totalCumulativeValue) ?></div>
+                            <span class="label" id="cardLabel3"><?= esc($card3Label) ?></span>
+                            <div class="value" id="cardValue3" style="color: <?= esc($card3Color) ?>;"><?= esc($card3Value) ?></div>
                         </div>
-                        <!-- Due Today -->
+                        <!-- Stat Card 4 -->
                         <div class="nl-stat-card">
-                            <span class="label">Due Today</span>
-                            <div class="value" style="color: #fde047;"><?= number_format($dueTodayCount) ?></div>
+                            <span class="label" id="cardLabel4"><?= esc($card4Label) ?></span>
+                            <div class="value" id="cardValue4" style="color: <?= esc($card4Color) ?>;"><?= esc($card4Value) ?></div>
                         </div>
                     </div>
                 </div>
@@ -706,6 +844,10 @@ $isDeleted = $statusClean === 'deleted';
 
             <div class="d-flex align-items-center gap-2">
                 <?php if ($isHalted): ?>
+                    <a href="<?= base_url('notification-manager/logs?type_category=booking') ?>" class="nl-btn-action" title="View Booking Notification Delivery Logs">
+                        <i class="fa-solid fa-clock-rotate-left text-primary"></i>
+                        <span>Notification Logs</span>
+                    </a>
                     <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-2 px-3 py-2 rounded-3 fw-bold shadow-sm" style="font-size: 13px;" onclick="openBulkNotificationModal()">
                         <i class="bi bi-bell-fill"></i>
                         <span>Send Bulk Notifications</span>
@@ -719,38 +861,102 @@ $isDeleted = $statusClean === 'deleted';
             </div>
         </div>
 
-        <!-- Modern Search and Filter Toolbar -->
+        <!-- Modern Search and Filter Toolbar with Date-wise Filtering -->
         <div class="nl-filter-card">
             <div class="row g-3 align-items-center">
-                <div class="col-lg-6 col-md-5">
+                <!-- Search Input -->
+                <div class="col-xl-3 col-lg-3 col-md-6">
                     <div class="nl-search-wrap">
                         <i class="bi bi-search search-icon"></i>
                         <input type="text" class="nl-search-input" id="searchInput"
-                            placeholder="Search active bookings by customer, phone, provider, pet...">
+                            value="<?= esc($search ?? '') ?>"
+                            placeholder="Search by customer, phone, provider, pet...">
                     </div>
                 </div>
-                <div class="col-lg-3 col-md-4">
+
+                <!-- Service Filter -->
+                <div class="col-xl-2 col-lg-2 col-md-6">
                     <select class="nl-select w-100" id="serviceFilter">
                         <option value="all">All Services</option>
                         <option value="walking">Dog Walking</option>
                         <option value="grooming">Pet Grooming</option>
-                        <option value="sitting">Pet Sitting</option>
                         <option value="training">Pet Training</option>
+                        <option value="sitting">Pet Sitting</option>
                         <option value="boarding">Pet Boarding</option>
                     </select>
                 </div>
-                <div class="col-lg-3 col-md-3">
+
+                <!-- Date Preset Filter -->
+                <div class="col-xl-2 col-lg-2 col-md-4">
+                    <select class="nl-select w-100" id="datePresetFilter">
+                        <option value="all" <?= ($date_preset ?? '') === 'all' || empty($date_preset) ? 'selected' : '' ?>>All Time</option>
+                        <option value="today" <?= ($date_preset ?? '') === 'today' ? 'selected' : '' ?>>Today</option>
+                        <option value="yesterday" <?= ($date_preset ?? '') === 'yesterday' ? 'selected' : '' ?>>Yesterday</option>
+                        <option value="last_7_days" <?= ($date_preset ?? '') === 'last_7_days' ? 'selected' : '' ?>>Last 7 Days</option>
+                        <option value="last_30_days" <?= ($date_preset ?? '') === 'last_30_days' ? 'selected' : '' ?>>Last 30 Days</option>
+                        <option value="this_month" <?= ($date_preset ?? '') === 'this_month' ? 'selected' : '' ?>>This Month</option>
+                        <option value="last_month" <?= ($date_preset ?? '') === 'last_month' ? 'selected' : '' ?>>Last Month</option>
+                        <option value="custom" <?= (!empty($from_date) || !empty($to_date) || ($date_preset ?? '') === 'custom') ? 'selected' : '' ?>>Custom Range</option>
+                    </select>
+                </div>
+
+                <!-- Date Type Filter -->
+                <div class="col-xl-2 col-lg-2 col-md-4">
+                    <select class="nl-select w-100" id="dateTypeFilter" title="Select date field to filter by">
+                        <option value="created_at" <?= in_array(($date_type ?? 'created_at'), ['created_at', 'created_date']) ? 'selected' : '' ?>>Created Date</option>
+                        <option value="service_start_date" <?= ($date_type ?? '') === 'service_start_date' ? 'selected' : '' ?>>Service Date</option>
+                        <option value="booking_date" <?= ($date_type ?? '') === 'booking_date' ? 'selected' : '' ?>>Booking Date</option>
+                        <?php if (in_array(strtolower($status ?? ''), ['in_progress', 'confirmed', 'completed'])): ?>
+                            <option value="confirmed_at" <?= ($date_type ?? '') === 'confirmed_at' ? 'selected' : '' ?>>Confirmed Date</option>
+                        <?php endif; ?>
+                        <?php if ($isDeleted): ?>
+                            <option value="deleted_at" <?= ($date_type ?? '') === 'deleted_at' ? 'selected' : '' ?>>Deleted Date</option>
+                        <?php endif; ?>
+                    </select>
+                </div>
+
+                <!-- Entries Per Page -->
+                <div class="col-xl-3 col-lg-3 col-md-4">
                     <div class="d-flex align-items-center justify-content-md-end gap-2">
                         <label class="text-muted small mb-0 fw-semibold">Show</label>
                         <select class="nl-select" style="width: 80px;" id="entriesPerPage">
                             <option value="10">10</option>
-                            <option value="25">25</option>
+                            <option value="25" selected>25</option>
                             <option value="50">50</option>
                             <option value="100">100</option>
                             <option value="all">All</option>
                         </select>
                         <label class="text-muted small mb-0 fw-semibold">entries</label>
                     </div>
+                </div>
+            </div>
+
+            <!-- Date Range Controls & Quick Pill Presets -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pt-3 mt-3 border-top" style="border-color: #f1f5f9 !important;">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="text-muted small fw-semibold"><i class="bi bi-funnel me-1"></i>Quick Date:</span>
+                    <button type="button" class="nl-preset-btn <?= empty($date_preset) || $date_preset === 'all' ? 'active' : '' ?>" data-preset="all">All Time</button>
+                    <button type="button" class="nl-preset-btn <?= ($date_preset ?? '') === 'today' ? 'active' : '' ?>" data-preset="today">Today</button>
+                    <button type="button" class="nl-preset-btn <?= ($date_preset ?? '') === 'yesterday' ? 'active' : '' ?>" data-preset="yesterday">Yesterday</button>
+                    <button type="button" class="nl-preset-btn <?= ($date_preset ?? '') === 'last_7_days' ? 'active' : '' ?>" data-preset="last_7_days">Last 7 Days</button>
+                    <button type="button" class="nl-preset-btn <?= ($date_preset ?? '') === 'last_30_days' ? 'active' : '' ?>" data-preset="last_30_days">Last 30 Days</button>
+                    <button type="button" class="nl-preset-btn <?= ($date_preset ?? '') === 'this_month' ? 'active' : '' ?>" data-preset="this_month">This Month</button>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <div class="d-flex align-items-center gap-1.5 bg-light p-1 rounded-3 border">
+                        <i class="bi bi-calendar-event text-secondary ms-1"></i>
+                        <input type="date" class="form-control form-control-sm border-0 bg-transparent py-0 px-1" id="fromDateInput" value="<?= esc($from_date ?? '') ?>" style="font-size: 12.5px; width: 130px;" title="From Date">
+                        <span class="text-muted small px-1">to</span>
+                        <input type="date" class="form-control form-control-sm border-0 bg-transparent py-0 px-1" id="toDateInput" value="<?= esc($to_date ?? '') ?>" style="font-size: 12.5px; width: 130px;" title="To Date">
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 rounded-3 px-2 py-1" id="resetFiltersBtn" title="Reset all filters">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                        <span>Reset</span>
+                    </button>
+                    <span class="badge bg-primary bg-opacity-10 text-primary fw-semibold px-2.5 py-1.5 rounded-pill" id="activeFilterBadge" style="font-size: 11px;">
+                        All Bookings
+                    </span>
                 </div>
             </div>
         </div>
@@ -776,12 +982,15 @@ $isDeleted = $statusClean === 'deleted';
                             <th class="text-end">Price</th>
                             <?php if ($status === 'deleted'): ?>
                                 <th class="text-center">Status</th>
+                                <th class="text-center">Created Date</th>
                                 <th class="text-center">Deleted At</th>
                                 <th class="text-center">Comment</th>
                                 <th class="text-center">Repost</th>
                             <?php elseif ($status === 'cancelled'): ?>
                                 <th>Provider</th>
                                 <th class="text-center">Status</th>
+                                <th class="text-center">Service Date</th>
+                                <th class="text-center">Created Date</th>
                                 <th>Reason</th>
                                 <th class="text-center">Comment</th>
                                 <th class="text-center">Repost</th>
@@ -797,6 +1006,7 @@ $isDeleted = $statusClean === 'deleted';
                                 <th class="text-center">Status</th>
                                 <th class="text-center">Quotes</th>
                                 <th class="text-center">Service Date</th>
+                                <th class="text-center">Created Date</th>
                                 <th class="text-center">Repost</th>
                             <?php endif; ?>
                             <th class="text-center" style="width: 130px;">Actions</th>
@@ -818,7 +1028,15 @@ $isDeleted = $statusClean === 'deleted';
                                 elseif (strpos($serviceRaw, 'sit') !== false) $serviceClass = 'sitting';
                                 elseif (strpos($serviceRaw, 'train') !== false) $serviceClass = 'training';
                             ?>
-                                <tr id="row_<?= $booking->id ?>" class="booking-row" data-service="<?= $serviceClass ?>">
+                                <tr id="row_<?= $booking->id ?>" class="booking-row" 
+                                    data-service="<?= $serviceClass ?>"
+                                    data-start-date="<?= (!empty($booking->service_start_date) && $booking->service_start_date !== '0000-00-00') ? substr($booking->service_start_date, 0, 10) : '' ?>"
+                                    data-created-date="<?= (!empty($booking->created_at) && $booking->created_at !== '0000-00-00 00:00:00') ? substr($booking->created_at, 0, 10) : '' ?>"
+                                    data-confirmed-date="<?= (!empty($booking->confirmed_at) && $booking->confirmed_at !== '0000-00-00 00:00:00') ? substr($booking->confirmed_at, 0, 10) : '' ?>"
+                                    data-deleted-date="<?= (!empty($booking->deleted_at) && $booking->deleted_at !== '0000-00-00 00:00:00') ? substr($booking->deleted_at, 0, 10) : '' ?>"
+                                    data-price="<?= (float)($booking->bid_amount ?? $booking->price ?? $booking->total_price ?? 0) ?>"
+                                    data-client="<?= esc($booking->user_phone ?? $booking->user_name ?? ('uid_' . ($booking->user_id ?? $booking->id))) ?>"
+                                    data-status="<?= strtolower($booking->status ?? '') ?>">
                                     <!-- S.No. / Selection -->
                                     <td class="text-center align-middle">
                                         <?php if ($isHalted): ?>
@@ -899,7 +1117,40 @@ $isDeleted = $statusClean === 'deleted';
                                                 Deleted
                                             </span>
                                         </td>
-                                        <td class="align-middle text-center small text-muted"><?= esc($booking->deleted_at ?? '--') ?></td>
+                                        <!-- Created Date Column -->
+                                        <td class="align-middle text-center">
+                                            <?php
+                                            $hasCreatedAt = !empty($booking->created_at) && $booking->created_at !== '0000-00-00 00:00:00';
+                                            $displayDate = '--';
+                                            $displayTime = '';
+                                            if ($hasCreatedAt) {
+                                                $displayDate = date('d M Y', strtotime($booking->created_at));
+                                                $displayTime = date('h:i A', strtotime($booking->created_at));
+                                            }
+                                            ?>
+                                            <div class="fw-medium text-dark" style="font-size: 12.5px;">
+                                                <i class="bi bi-clock-history me-1 text-muted" style="font-size: 11px;"></i>
+                                                <?= $displayDate ?>
+                                            </div>
+                                            <?php if (!empty($displayTime)): ?>
+                                                <div class="text-muted" style="font-size: 11px;">
+                                                    <?= $displayTime ?>
+                                                </div>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="align-middle text-center small text-muted">
+                                            <?php if (!empty($booking->deleted_at) && $booking->deleted_at !== '0000-00-00 00:00:00'): ?>
+                                                <div class="fw-medium text-danger" style="font-size: 12px;">
+                                                    <i class="bi bi-trash3 me-1" style="font-size: 11px;"></i>
+                                                    <?= date('d M Y', strtotime($booking->deleted_at)) ?>
+                                                </div>
+                                                <div class="text-muted" style="font-size: 10.5px;">
+                                                    <?= date('h:i A', strtotime($booking->deleted_at)) ?>
+                                                </div>
+                                            <?php else: ?>
+                                                --
+                                            <?php endif; ?>
+                                        </td>
                                         <td class="align-middle text-center">
                                             <?= buildCommentSelect($booking->comment ?? '', $booking->id, $booking->service_id) ?>
                                         </td>
@@ -920,6 +1171,36 @@ $isDeleted = $statusClean === 'deleted';
                                                 <span class="status-dot"></span>
                                                 Cancelled
                                             </span>
+                                        </td>
+                                        <!-- Service Date Column -->
+                                        <td class="align-middle text-center">
+                                            <div class="d-flex flex-column align-items-center gap-0.5">
+                                                <div class="text-dark fw-semibold" style="font-size: 12.5px;">
+                                                    <i class="bi bi-calendar3 me-1 text-primary" style="font-size: 11px;"></i>
+                                                    <?= (!empty($booking->service_start_date) && $booking->service_start_date !== '0000-00-00') ? date('d M Y', strtotime($booking->service_start_date)) : '--' ?>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <!-- Created Date Column -->
+                                        <td class="align-middle text-center">
+                                            <?php
+                                            $hasCreatedAt = !empty($booking->created_at) && $booking->created_at !== '0000-00-00 00:00:00';
+                                            $displayDate = '--';
+                                            $displayTime = '';
+                                            if ($hasCreatedAt) {
+                                                $displayDate = date('d M Y', strtotime($booking->created_at));
+                                                $displayTime = date('h:i A', strtotime($booking->created_at));
+                                            }
+                                            ?>
+                                            <div class="fw-medium text-dark" style="font-size: 12.5px;">
+                                                <i class="bi bi-clock-history me-1 text-muted" style="font-size: 11px;"></i>
+                                                <?= $displayDate ?>
+                                            </div>
+                                            <?php if (!empty($displayTime)): ?>
+                                                <div class="text-muted" style="font-size: 11px;">
+                                                    <?= $displayTime ?>
+                                                </div>
+                                            <?php endif; ?>
                                         </td>
                                         <td class="align-middle small text-muted"><?= esc($booking->cancel_reason ?? '--') ?></td>
                                         <td class="align-middle text-center">
@@ -1048,7 +1329,33 @@ $isDeleted = $statusClean === 'deleted';
                                                 <span class="text-muted">0</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td class="align-middle text-center small text-muted"><?= esc($booking->service_start_date ?? '--') ?></td>
+                                        <td class="align-middle text-center">
+                                            <div class="fw-semibold text-dark" style="font-size: 12.5px;">
+                                                <i class="bi bi-calendar3 me-1 text-primary" style="font-size: 11px;"></i>
+                                                <?= (!empty($booking->service_start_date) && $booking->service_start_date !== '0000-00-00') ? date('d M Y', strtotime($booking->service_start_date)) : '--' ?>
+                                            </div>
+                                        </td>
+                                        <!-- Created Date Column -->
+                                        <td class="align-middle text-center">
+                                            <?php
+                                            $hasCreatedAt = !empty($booking->created_at) && $booking->created_at !== '0000-00-00 00:00:00';
+                                            $displayDate = '--';
+                                            $displayTime = '';
+                                            if ($hasCreatedAt) {
+                                                $displayDate = date('d M Y', strtotime($booking->created_at));
+                                                $displayTime = date('h:i A', strtotime($booking->created_at));
+                                            }
+                                            ?>
+                                            <div class="fw-medium text-dark" style="font-size: 12.5px;">
+                                                <i class="bi bi-clock-history me-1 text-muted" style="font-size: 11px;"></i>
+                                                <?= $displayDate ?>
+                                            </div>
+                                            <?php if (!empty($displayTime)): ?>
+                                                <div class="text-muted" style="font-size: 11px;">
+                                                    <?= $displayTime ?>
+                                                </div>
+                                            <?php endif; ?>
+                                        </td>
                                         <td class="align-middle text-center">
                                             <input type="text" class="form-control form-control-sm datepicker text-center"
                                                 data-booking-id="<?= $booking->id ?>"
@@ -1087,8 +1394,13 @@ $isDeleted = $statusClean === 'deleted';
                                             <?php if ($status === 'completed' || $status === 'cancelled'): ?>
                                                 <?php
                                                 $trackingUrl = base_url('trackings?booking_id=' . $booking->id . '&service_id=' . $booking->service_id . '&provider_id=' . ($booking->provider_id ?? ''));
+                                                $actionTrackTitle = 'Tracking & Proofs';
+                                                $sId = (string)($booking->service_id ?? '');
+                                                if ($sId === '3') $actionTrackTitle = 'Training Video Proofs & Tracking';
+                                                elseif ($sId === '6') $actionTrackTitle = 'Sitting Checklists & Tracking';
+                                                elseif ($sId === '1') $actionTrackTitle = 'Walking History & Tracking';
                                                 ?>
-                                                <a href="<?= $trackingUrl ?>" class="nl-action-btn view" style="color: #16a34a;" title="Walk History">
+                                                <a href="<?= $trackingUrl ?>" class="nl-action-btn view" style="color: #16a34a;" title="<?= esc($actionTrackTitle) ?>">
                                                     <i class="bi bi-clock-history"></i>
                                                 </a>
                                             <?php endif; ?>
@@ -1101,7 +1413,7 @@ $isDeleted = $statusClean === 'deleted';
                             ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="<?= in_array(strtolower($status ?? ''), ['in_progress', 'confirmed', 'completed', 'cancelled']) ? '11' : '10' ?>" class="text-center py-5 text-muted">
+                                <td colspan="14" class="text-center py-5 text-muted">
                                     <i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
                                     No bookings found
                                 </td>
@@ -1748,49 +2060,68 @@ $isDeleted = $statusClean === 'deleted';
     class PaginationManager {
         constructor() {
             this.currentPage = 1;
-            this.entriesPerPage = 10;
+            this.entriesPerPage = 25;
             this.totalEntries = <?= count($bookings ?? []) ?>;
             this.tableBody = document.getElementById('tableBody');
             this.allRows = Array.from(document.querySelectorAll('.booking-row'));
             this.filteredRows = this.allRows;
+            window._paginationManager = this;
             this.init();
         }
 
         init() {
             this.setupEventListeners();
-            this.updateDisplay();
+            // Check if server-side date filter was passed
+            const presetSelect = document.getElementById('datePresetFilter');
+            const fromInput = document.getElementById('fromDateInput');
+            const toInput = document.getElementById('toDateInput');
+            if ((fromInput && fromInput.value) || (toInput && toInput.value) || (presetSelect && presetSelect.value !== 'all')) {
+                this.applyCombinedFilters();
+            } else {
+                this.updateDisplay();
+                this.updateDashboardCards();
+            }
         }
 
         setupEventListeners() {
             // Entries per page change
-            document.getElementById('entriesPerPage').addEventListener('change', (e) => {
-                const value = e.target.value;
-                this.entriesPerPage = value === 'all' ? this.totalEntries : parseInt(value);
-                this.currentPage = 1;
-                this.updateDisplay();
-            });
+            const entriesSelect = document.getElementById('entriesPerPage');
+            if (entriesSelect) {
+                entriesSelect.addEventListener('change', (e) => {
+                    const value = e.target.value;
+                    this.entriesPerPage = value === 'all' ? this.totalEntries : parseInt(value);
+                    this.currentPage = 1;
+                    this.updateDisplay();
+                });
+            }
 
             // Previous page button
-            document.getElementById('prevPage').addEventListener('click', () => {
-                if (this.currentPage > 1) {
-                    this.currentPage--;
-                    this.updateDisplay();
-                }
-            });
+            const prevBtn = document.getElementById('prevPage');
+            if (prevBtn) {
+                prevBtn.addEventListener('click', () => {
+                    if (this.currentPage > 1) {
+                        this.currentPage--;
+                        this.updateDisplay();
+                    }
+                });
+            }
 
             // Next page button
-            document.getElementById('nextPage').addEventListener('click', () => {
-                const totalPages = this.getTotalPages();
-                if (this.currentPage < totalPages) {
-                    this.currentPage++;
-                    this.updateDisplay();
-                }
-            });
+            const nextBtn = document.getElementById('nextPage');
+            if (nextBtn) {
+                nextBtn.addEventListener('click', () => {
+                    const totalPages = this.getTotalPages();
+                    if (this.currentPage < totalPages) {
+                        this.currentPage++;
+                        this.updateDisplay();
+                    }
+                });
+            }
 
             // Search input
             const searchInput = document.getElementById('searchInput');
             if (searchInput) {
-                searchInput.addEventListener('input', (e) => {
+                searchInput.addEventListener('input', () => {
                     this.applyCombinedFilters();
                 });
             }
@@ -1802,6 +2133,142 @@ $isDeleted = $statusClean === 'deleted';
                     this.applyCombinedFilters();
                 });
             }
+
+            // Date preset dropdown change
+            const datePresetFilter = document.getElementById('datePresetFilter');
+            if (datePresetFilter) {
+                datePresetFilter.addEventListener('change', (e) => {
+                    this.applyPreset(e.target.value);
+                });
+            }
+
+            // Quick preset pills
+            document.querySelectorAll('.nl-preset-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const preset = e.currentTarget.dataset.preset;
+                    this.applyPreset(preset);
+                });
+            });
+
+            // Date type filter change
+            const dateTypeFilter = document.getElementById('dateTypeFilter');
+            if (dateTypeFilter) {
+                dateTypeFilter.addEventListener('change', () => {
+                    this.applyCombinedFilters();
+                });
+            }
+
+            // From date input
+            const fromDateInput = document.getElementById('fromDateInput');
+            if (fromDateInput) {
+                fromDateInput.addEventListener('change', () => {
+                    this.syncCustomPreset();
+                    this.applyCombinedFilters();
+                });
+            }
+
+            // To date input
+            const toDateInput = document.getElementById('toDateInput');
+            if (toDateInput) {
+                toDateInput.addEventListener('change', () => {
+                    this.syncCustomPreset();
+                    this.applyCombinedFilters();
+                });
+            }
+
+            // Reset filters button
+            const resetBtn = document.getElementById('resetFiltersBtn');
+            if (resetBtn) {
+                resetBtn.addEventListener('click', () => {
+                    this.resetFilters();
+                });
+            }
+        }
+
+        applyPreset(preset) {
+            const today = new Date();
+            const formatDateStr = (d) => {
+                const year = d.getFullYear();
+                const month = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            };
+
+            const fromInput = document.getElementById('fromDateInput');
+            const toInput = document.getElementById('toDateInput');
+            const presetSelect = document.getElementById('datePresetFilter');
+
+            let fromStr = '';
+            let toStr = '';
+
+            if (preset === 'today') {
+                fromStr = toStr = formatDateStr(today);
+            } else if (preset === 'yesterday') {
+                const yest = new Date(today);
+                yest.setDate(yest.getDate() - 1);
+                fromStr = toStr = formatDateStr(yest);
+            } else if (preset === 'last_7_days') {
+                const d7 = new Date(today);
+                d7.setDate(d7.getDate() - 7);
+                fromStr = formatDateStr(d7);
+                toStr = formatDateStr(today);
+            } else if (preset === 'last_30_days') {
+                const d30 = new Date(today);
+                d30.setDate(d30.getDate() - 30);
+                fromStr = formatDateStr(d30);
+                toStr = formatDateStr(today);
+            } else if (preset === 'this_month') {
+                const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+                const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+                fromStr = formatDateStr(firstDay);
+                toStr = formatDateStr(lastDay);
+            } else if (preset === 'last_month') {
+                const firstDayLastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+                const lastDayLastMonth = new Date(today.getFullYear(), today.getMonth(), 0);
+                fromStr = formatDateStr(firstDayLastMonth);
+                toStr = formatDateStr(lastDayLastMonth);
+            } else if (preset === 'all') {
+                fromStr = '';
+                toStr = '';
+            }
+
+            if (fromInput) fromInput.value = fromStr;
+            if (toInput) toInput.value = toStr;
+            if (presetSelect) presetSelect.value = preset;
+
+            document.querySelectorAll('.nl-preset-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.preset === preset);
+            });
+
+            this.applyCombinedFilters();
+        }
+
+        syncCustomPreset() {
+            const presetSelect = document.getElementById('datePresetFilter');
+            if (presetSelect) presetSelect.value = 'custom';
+            document.querySelectorAll('.nl-preset-btn').forEach(btn => btn.classList.remove('active'));
+        }
+
+        resetFilters() {
+            const searchInput = document.getElementById('searchInput');
+            const serviceFilter = document.getElementById('serviceFilter');
+            const datePresetFilter = document.getElementById('datePresetFilter');
+            const fromDateInput = document.getElementById('fromDateInput');
+            const toDateInput = document.getElementById('toDateInput');
+            const dateTypeFilter = document.getElementById('dateTypeFilter');
+
+            if (searchInput) searchInput.value = '';
+            if (serviceFilter) serviceFilter.value = 'all';
+            if (datePresetFilter) datePresetFilter.value = 'all';
+            if (fromDateInput) fromDateInput.value = '';
+            if (toDateInput) toDateInput.value = '';
+            if (dateTypeFilter) dateTypeFilter.value = 'created_at';
+
+            document.querySelectorAll('.nl-preset-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.preset === 'all');
+            });
+
+            this.applyCombinedFilters();
         }
 
         getTotalPages() {
@@ -1838,20 +2305,20 @@ $isDeleted = $statusClean === 'deleted';
             const pageNumbersContainer = document.getElementById('pageNumbers');
 
             // Update prev/next buttons
-            prevBtn.disabled = this.currentPage === 1;
-            nextBtn.disabled = this.currentPage === totalPages || totalPages === 0;
+            if (prevBtn) prevBtn.disabled = this.currentPage === 1;
+            if (nextBtn) nextBtn.disabled = this.currentPage === totalPages || totalPages === 0;
+
+            if (!pageNumbersContainer) return;
 
             // Generate page numbers
             let pageNumbersHtml = '';
             const maxVisiblePages = 5;
 
             if (totalPages <= maxVisiblePages) {
-                // Show all pages
                 for (let i = 1; i <= totalPages; i++) {
                     pageNumbersHtml += this.getPageButtonHtml(i);
                 }
             } else {
-                // Show limited pages with ellipsis
                 if (this.currentPage <= 3) {
                     for (let i = 1; i <= 4; i++) {
                         pageNumbersHtml += this.getPageButtonHtml(i);
@@ -1902,17 +2369,149 @@ $isDeleted = $statusClean === 'deleted';
             }
         }
 
+        updateDashboardCards() {
+            const isHalted = <?= $isHalted ? 'true' : 'false' ?>;
+            const isCompleted = <?= $isCompleted ? 'true' : 'false' ?>;
+            const isCancelled = <?= $isCancelled ? 'true' : 'false' ?>;
+            const isDeleted = <?= $isDeleted ? 'true' : 'false' ?>;
+
+            const totalFiltered = this.filteredRows.length;
+            let totalValue = 0;
+            const uniqueClients = new Set();
+            const todayStr = '<?= date('Y-m-d') ?>';
+            const curMonthStr = '<?= date('Y-m') ?>';
+            let todayCount = 0;
+            let thisMonthCount = 0;
+            let userCancelled = 0;
+            let adminCancelled = 0;
+
+            const fromDate = document.getElementById('fromDateInput')?.value || '';
+            const toDate = document.getElementById('toDateInput')?.value || '';
+            const isDateFiltered = Boolean(fromDate || toDate);
+            const dateType = document.getElementById('dateTypeFilter')?.value || 'created_at';
+
+            this.filteredRows.forEach(row => {
+                const price = parseFloat(row.dataset.price || 0) || 0;
+                totalValue += price;
+
+                const client = row.dataset.client;
+                if (client) uniqueClients.add(client);
+
+                const startDate = row.dataset.startDate || '';
+                const createdDate = row.dataset.createdDate || '';
+                const deletedDate = row.dataset.deletedDate || '';
+                const confirmedDate = row.dataset.confirmedDate || '';
+
+                let primaryDate = '';
+                if (dateType === 'created_at' || dateType === 'created_date' || dateType === 'booking_date') {
+                    primaryDate = createdDate;
+                } else if (dateType === 'confirmed_at') {
+                    primaryDate = confirmedDate || createdDate;
+                } else if (dateType === 'deleted_at') {
+                    primaryDate = deletedDate || createdDate;
+                } else {
+                    primaryDate = startDate || createdDate;
+                }
+
+                if (primaryDate === todayStr) todayCount++;
+                if (primaryDate && primaryDate.startsWith(curMonthStr)) thisMonthCount++;
+
+                const txt = row.textContent.toLowerCase();
+                if (txt.includes('admin')) adminCancelled++;
+                else userCancelled++;
+            });
+
+            const cardVal1 = document.getElementById('cardValue1');
+            const cardVal2 = document.getElementById('cardValue2');
+            const cardVal3 = document.getElementById('cardValue3');
+            const cardLbl3 = document.getElementById('cardLabel3');
+            const cardVal4 = document.getElementById('cardValue4');
+
+            if (cardVal1) cardVal1.textContent = totalFiltered.toLocaleString('en-IN');
+            if (cardVal2) cardVal2.textContent = '₹' + Math.round(totalValue).toLocaleString('en-IN');
+
+            if (cardVal3 && cardLbl3) {
+                if (isDateFiltered) {
+                    cardLbl3.textContent = 'In Filter Range';
+                    cardVal3.textContent = totalFiltered.toLocaleString('en-IN');
+                } else {
+                    cardLbl3.textContent = (isHalted || isCompleted || isCancelled || isDeleted) ? 'This Month' : 'Total Value';
+                    cardVal3.textContent = (isHalted || isCompleted || isCancelled || isDeleted)
+                        ? thisMonthCount.toLocaleString('en-IN')
+                        : '₹' + Math.round(totalValue).toLocaleString('en-IN');
+                }
+            }
+
+            if (cardVal4) {
+                if (isHalted || isCompleted || isCancelled) {
+                    cardVal4.textContent = uniqueClients.size.toLocaleString('en-IN');
+                } else if (isDeleted) {
+                    cardVal4.textContent = userCancelled + ' / ' + adminCancelled;
+                } else {
+                    cardVal4.textContent = todayCount.toLocaleString('en-IN');
+                }
+            }
+        }
+
         applyCombinedFilters() {
             const query = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
             const service = (document.getElementById('serviceFilter')?.value || 'all').toLowerCase().trim();
+            const dateType = document.getElementById('dateTypeFilter')?.value || 'created_at';
+            const fromDate = document.getElementById('fromDateInput')?.value || '';
+            const toDate = document.getElementById('toDateInput')?.value || '';
 
             this.filteredRows = this.allRows.filter(row => {
                 const text = row.textContent.toLowerCase();
                 const matchesQuery = !query || text.includes(query);
+
                 const rowService = (row.dataset.service || '').toLowerCase();
                 const matchesService = service === 'all' || rowService === service || rowService.includes(service);
-                return matchesQuery && matchesService;
+
+                let rowDate = '';
+                if (dateType === 'created_at' || dateType === 'created_date' || dateType === 'booking_date') {
+                    rowDate = row.dataset.createdDate || '';
+                } else if (dateType === 'confirmed_at') {
+                    rowDate = row.dataset.confirmedDate || row.dataset.createdDate || '';
+                } else if (dateType === 'deleted_at') {
+                    rowDate = row.dataset.deletedDate || row.dataset.createdDate || '';
+                } else {
+                    rowDate = row.dataset.startDate || '';
+                }
+
+                let matchesDate = true;
+                if (fromDate && (!rowDate || rowDate < fromDate)) {
+                    matchesDate = false;
+                }
+                if (toDate && (!rowDate || rowDate > toDate)) {
+                    matchesDate = false;
+                }
+
+                return matchesQuery && matchesService && matchesDate;
             });
+
+            // Update active filter badge
+            const badge = document.getElementById('activeFilterBadge');
+            if (badge) {
+                const parts = [];
+                if (service !== 'all') parts.push(service.charAt(0).toUpperCase() + service.slice(1));
+                if (fromDate || toDate) {
+                    if (fromDate && toDate && fromDate === toDate) parts.push(fromDate);
+                    else if (fromDate && toDate) parts.push(fromDate + ' to ' + toDate);
+                    else if (fromDate) parts.push('From ' + fromDate);
+                    else if (toDate) parts.push('Up to ' + toDate);
+                }
+                if (query) parts.push(`"${query}"`);
+
+                if (parts.length > 0) {
+                    badge.textContent = `${this.filteredRows.length} filtered (${parts.join(', ')})`;
+                    badge.className = 'badge bg-primary text-white fw-semibold px-2.5 py-1.5 rounded-pill';
+                } else {
+                    badge.textContent = `All (${this.filteredRows.length})`;
+                    badge.className = 'badge bg-primary bg-opacity-10 text-primary fw-semibold px-2.5 py-1.5 rounded-pill';
+                }
+            }
+
+            this.updateDashboardCards();
             this.currentPage = 1;
             this.updateDisplay();
         }
@@ -1927,6 +2526,7 @@ $isDeleted = $statusClean === 'deleted';
             this.totalEntries = this.allRows.length;
             this.currentPage = 1;
             this.updateDisplay();
+            this.updateDashboardCards();
         }
     }
 
@@ -2388,6 +2988,25 @@ $isDeleted = $statusClean === 'deleted';
             }
         };
 
+        const formatDateTime = (dateStr) => {
+            if (!dateStr || dateStr === '0000-00-00' || dateStr === '--') return '--';
+            try {
+                const safeStr = (typeof dateStr === 'string' && dateStr.includes(' ') && !dateStr.includes('T')) ?
+                    dateStr.replace(' ', 'T') :
+                    dateStr;
+                return new Date(safeStr).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true
+                });
+            } catch (e) {
+                return '--';
+            }
+        };
+
         const formatPrice = (val) => {
             if (!val || isNaN(val)) return '0';
             return Number(val).toLocaleString('en-IN', {
@@ -2401,8 +3020,8 @@ $isDeleted = $statusClean === 'deleted';
             return String(phone).replace(/\D/g, '').slice(-10);
         };
 
-        const startDate = formatDate(booking.service_start_date);
-        let endDate = formatDate(booking.service_end_date);
+        const startDate = formatDate(booking.service_start_date || booking.start_date || booking.booking_date || booking.created_at);
+        let endDate = formatDate(booking.service_end_date || booking.end_date);
         if (Number(booking.service_id) === 6 && booking.service_start_date && booking.days) {
             const start = new Date(booking.service_start_date);
             const days = parseInt(booking.days);
@@ -2443,6 +3062,8 @@ $isDeleted = $statusClean === 'deleted';
 
         // Service Theme & Icon Configuration
         const sNameLower = (booking.service_name || booking.service_type || '').toLowerCase();
+        const sTypeLower = (booking.service_type || '').toLowerCase();
+        const isSitting = Number(booking.service_id) === 6 || sNameLower.includes('sit') || sNameLower.includes('board') || sTypeLower.includes('sit');
         let svcConfig = {
             name: booking.service_name || booking.service_type || 'Pet Service',
             icon: 'bi-star-fill',
@@ -2479,7 +3100,7 @@ $isDeleted = $statusClean === 'deleted';
                 iconBg: 'rgba(245, 158, 11, 0.15)',
                 iconColor: '#fbbf24'
             };
-        } else if (sNameLower.includes('sit') || sNameLower.includes('board')) {
+        } else if (isSitting) {
             svcConfig = {
                 name: booking.service_name || booking.service_type || 'Pet Sitting',
                 icon: 'bi-house-heart-fill',
@@ -2713,16 +3334,17 @@ $isDeleted = $statusClean === 'deleted';
                 pkgHtml += `</div>`;
                 return pkgHtml;
             }).join('');
-        } else if (booking.package_name) {
+        } else if (booking.package_name || (isSitting && booking.duration_days)) {
             hasExtras = true;
+            const pkgTitle = booking.package_name || (isSitting ? 'Sitting Care' : 'Standard Package');
             extrasHtml += `
                 <div class="p-3 rounded-3 bg-light border mb-3">
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <span class="text-dark fw-bold d-flex align-items-center gap-2">
                             <i class="bi bi-star-fill text-warning"></i>
-                            ${booking.package_name}
-                            ${(booking.duration_days && (sNameLower.includes('sit') || sNameLower.includes('board') || sTypeLower.includes('sit'))) ? `
-                            <span class="badge bg-info bg-opacity-10 text-white border border-info border-opacity-25 rounded-pill tiny fw-bold px-2 py-0.5">
+                            ${pkgTitle}
+                            ${(booking.duration_days && isSitting) ? `
+                            <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill tiny fw-bold px-2 py-0.5">
                                 <i class="bi bi-hourglass-split me-1"></i>${booking.duration_days} Hours
                             </span>` : ''}
                         </span>
@@ -2843,7 +3465,7 @@ $isDeleted = $statusClean === 'deleted';
                                         <button type="button" class="btn btn-sm btn-outline-light py-0 px-2 rounded-pill copy-ref-btn tiny text-decoration-none" onclick="navigator.clipboard.writeText('${booking.id}'); $(this).html('<i class=\\'bi bi-check2 text-success\\'></i> Copied'); setTimeout(() => $(this).html('<i class=\\'bi bi-clipboard\\'></i> Copy'), 2000);" title="Copy Reference ID">
                                             <i class="bi bi-clipboard"></i> Copy
                                         </button>
-                                        ${booking.created_at ? `<span class="opacity-40">•</span> <span class="tiny text-slate-300 opacity-80"><i class="bi bi-clock me-1"></i>Booked on ${formatDate(booking.created_at)}</span>` : ''}
+                                        ${booking.created_at ? `<span class="opacity-40">•</span> <span class="tiny text-slate-300 opacity-90"><i class="bi bi-clock-history me-1 text-info"></i>Booked on ${formatDateTime(booking.created_at)}</span>` : ''}
                                         ${booking.confirmed_at ? `<span class="opacity-40">•</span> <span class="tiny text-emerald-300 opacity-90"><i class="bi bi-check-circle me-1"></i>Confirmed on ${formatDate(booking.confirmed_at)}</span>` : ''}
                                     </div>
                                 </div>
@@ -2992,24 +3614,35 @@ $isDeleted = $statusClean === 'deleted';
                                         </div>
                                     </div>
                                     <div class="card-body p-3.5">
-                                        <!-- Date Range Pill Boxes -->
+                                        <!-- Date Range & Created Pill Boxes -->
                                         <div class="row g-2 mb-3">
-                                            <div class="col-6">
-                                                <div class="p-2.5 rounded-3 text-center bg-primary bg-opacity-10 border border-primary border-opacity-25">
-                                                    <span class="schedule-date-label text-white">START DATE</span>
-                                                    <div class="schedule-date-value text-white">${startDate}</div>
+                                            <div class="col-4">
+                                                <div class="p-2 rounded-3 text-center" style="background: #3b5bfd !important; border: 1px solid #2563eb !important; box-shadow: 0 2px 6px rgba(59, 91, 253, 0.25);">
+                                                    <span class="schedule-date-label fw-bold" style="color: rgba(255, 255, 255, 0.9) !important; font-size: 0.65rem; letter-spacing: 0.05em; display: block; margin-bottom: 2px;">START DATE</span>
+                                                    <div class="schedule-date-value fw-bold" style="color: #ffffff !important; font-size: 0.88rem; line-height: 1.2;">${startDate && startDate !== '--' ? startDate : (booking.booking_date ? formatDate(booking.booking_date) : '--')}</div>
                                                 </div>
                                             </div>
-                                            <div class="col-6">
-                                                <div class="p-2.5 rounded-3 text-center bg-light border">
-                                                    <span class="schedule-date-label text-muted">END DATE</span>
-                                                    <div class="schedule-date-value text-white">${endDate || '--'}</div>
+                                            <div class="col-4">
+                                                <div class="p-2 rounded-3 text-center" style="background: #f1f5f9 !important; border: 1px solid #cbd5e1 !important;">
+                                                    <span class="schedule-date-label fw-bold" style="color: #475569 !important; font-size: 0.65rem; letter-spacing: 0.05em; display: block; margin-bottom: 2px;">END DATE</span>
+                                                    <div class="schedule-date-value fw-bold" style="color: #0f172a !important; font-size: 0.88rem; line-height: 1.2;">${endDate || '--'}</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-4">
+                                                <div class="p-2 rounded-3 text-center" style="background: #0d9488 !important; border: 1px solid #0f766e !important; box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);">
+                                                    <span class="schedule-date-label fw-bold" style="color: rgba(255, 255, 255, 0.9) !important; font-size: 0.65rem; letter-spacing: 0.05em; display: block; margin-bottom: 2px;">CREATED AT</span>
+                                                    <div class="schedule-date-value fw-bold" style="color: #ffffff !important; font-size: 0.88rem; line-height: 1.2;">${booking.created_at ? formatDate(booking.created_at) : '--'}</div>
                                                 </div>
                                             </div>
                                         </div>
 
                                         <!-- Schedule Details Grid -->
                                         <div class="schedule-specs-list">
+                                            ${booking.created_at ? `
+                                            <div class="spec-row">
+                                                <span class="spec-label"><i class="bi bi-clock-history me-2 text-info"></i>Created At (Booked)</span>
+                                                <span class="spec-val fw-bold text-dark">${formatDateTime(booking.created_at)}</span>
+                                            </div>` : ''}
                                             <div class="spec-row">
                                                 <span class="spec-label"><i class="bi bi-clock me-2 text-secondary"></i>Preferred Time</span>
                                                 <span class="spec-val fw-bold text-primary">${booking.preferable_time || '--'}</span>
@@ -3019,7 +3652,7 @@ $isDeleted = $statusClean === 'deleted';
                                                 <span class="spec-label"><i class="bi bi-check-circle-fill me-2 text-success"></i>Confirmed Date</span>
                                                 <span class="spec-val fw-bold text-success">${formatDate(booking.confirmed_at)}</span>
                                             </div>` : ''}
-                                            ${(booking.duration_days && (sNameLower.includes('sit') || sNameLower.includes('board') || sTypeLower.includes('sit'))) ? `
+                                            ${(booking.duration_days && isSitting) ? `
                                             <div class="spec-row">
                                                 <span class="spec-label"><i class="bi bi-hourglass-split me-2 text-secondary"></i>Duration</span>
                                                 <span class="spec-val fw-bold text-dark">${booking.duration_days} Hours</span>
@@ -3800,6 +4433,15 @@ $isDeleted = $statusClean === 'deleted';
                 confirmButtonText: "Yes, update it!"
             }).then((result) => {
                 if (result.isConfirmed) {
+                    Swal.fire({
+                        title: "Updating...",
+                        text: "Please wait while the booking is reposted.",
+                        allowOutsideClick: false,
+                        didOpen: () => {
+                            Swal.showLoading();
+                        }
+                    });
+
                     $.ajax({
                         type: "POST",
                         url: "<?php echo base_url('repostBooking') ?>",
@@ -3808,20 +4450,35 @@ $isDeleted = $statusClean === 'deleted';
                             'booking_id': bookingId,
                             'service_id': serviceId
                         },
-                        success: function(data) {
-                            Swal.fire({
-                                title: "Success!",
-                                text: "Booking date updated successfully.",
-                                icon: "success",
-                                timer: 2000,
-                                showConfirmButton: false
-                            });
-                            setTimeout(() => location.reload(), 2000);
+                        dataType: "json",
+                        success: function(response) {
+                            if (response && response.status) {
+                                Swal.fire({
+                                    title: "Success!",
+                                    text: response.message || "Booking date updated successfully.",
+                                    icon: "success",
+                                    timer: 2000,
+                                    showConfirmButton: false
+                                });
+                                setTimeout(() => location.reload(), 2000);
+                            } else {
+                                Swal.fire({
+                                    title: "Error!",
+                                    text: (response && response.message) ? response.message : "Failed to repost booking.",
+                                    icon: "error",
+                                    confirmButtonText: "Okay"
+                                });
+                            }
                         },
-                        error: function() {
+                        error: function(xhr) {
+                            let errorMsg = "Something went wrong while updating.";
+                            try {
+                                const json = JSON.parse(xhr.responseText);
+                                if (json && json.message) errorMsg = json.message;
+                            } catch(e) {}
                             Swal.fire({
                                 title: "Error!",
-                                text: "Something went wrong while updating.",
+                                text: errorMsg,
                                 icon: "error",
                                 confirmButtonText: "Okay"
                             });
@@ -3909,7 +4566,9 @@ $isDeleted = $statusClean === 'deleted';
     function exportBookingsToCSV() {
         const table = document.getElementById('bookingsTable');
         if (!table) return;
-        const rows = Array.from(table.querySelectorAll('tbody tr.booking-row'));
+        const rows = (window._paginationManager && window._paginationManager.filteredRows)
+            ? window._paginationManager.filteredRows
+            : Array.from(table.querySelectorAll('tbody tr.booking-row'));
         if (!rows.length) {
             Swal.fire('Notice', 'No booking records to export.', 'info');
             return;
@@ -3921,11 +4580,11 @@ $isDeleted = $statusClean === 'deleted';
 
         let headers = [];
         if (isDeleted) {
-            headers = ['S.No.', 'Customer Name', 'Phone', 'Location', 'Pet Details', 'Service', 'Price', 'Status', 'Deleted At', 'Comment', 'Repost'];
+            headers = ['S.No.', 'Customer Name', 'Phone', 'Location', 'Pet Details', 'Service', 'Price', 'Status', 'Created Date', 'Deleted At', 'Comment', 'Repost'];
         } else if (isCancelled) {
-            headers = ['S.No.', 'Customer Name', 'Phone', 'Location', 'Pet Details', 'Service', 'Price', 'Provider', 'Status', 'Reason', 'Comment', 'Repost'];
+            headers = ['S.No.', 'Customer Name', 'Phone', 'Location', 'Pet Details', 'Service', 'Price', 'Provider', 'Status', 'Service Date', 'Created Date', 'Reason', 'Comment', 'Repost'];
         } else if (isHalted) {
-            headers = ['S.No.', 'Customer Name', 'Phone', 'Location', 'Pet Details', 'Service', 'Price', 'Status', 'Quotes', 'Service Date'];
+            headers = ['S.No.', 'Customer Name', 'Phone', 'Location', 'Pet Details', 'Service', 'Price', 'Status', 'Quotes', 'Service Date', 'Created Date'];
         } else {
             // Active / Completed
             headers = ['S.No.', 'Customer Name', 'Phone', 'Location', 'Pet Details', 'Service', 'Price', 'Service Date', 'Created Date', 'Confirmed Date', 'Provider', 'Status'];
@@ -3935,7 +4594,6 @@ $isDeleted = $statusClean === 'deleted';
 
         let exportIndex = 1;
         rows.forEach((row) => {
-            if (row.style.display === 'none') return;
             const cells = row.querySelectorAll('td');
             if (cells.length < 5) return;
 
@@ -3949,22 +4607,26 @@ $isDeleted = $statusClean === 'deleted';
 
             if (isDeleted) {
                 const status = (cells[5]?.innerText || '').replace(/"/g, '""').trim();
-                const deletedAt = (cells[6]?.innerText || '').replace(/"/g, '""').trim();
-                const comment = (cells[7]?.querySelector('select')?.value || cells[7]?.innerText || '').replace(/"/g, '""').trim();
-                const repost = (cells[8]?.querySelector('input')?.value || '').replace(/"/g, '""').trim();
-                csvRows.push(`"${sNo}","${customerName}","${phone}","${location}","${pet}","${service}","${price}","${status}","${deletedAt}","${comment}","${repost}"`);
+                const createdDate = (cells[6]?.innerText || '').replace(/\n/g, ' ').replace(/"/g, '""').trim();
+                const deletedAt = (cells[7]?.innerText || '').replace(/\n/g, ' ').replace(/"/g, '""').trim();
+                const comment = (cells[8]?.querySelector('select')?.value || cells[8]?.innerText || '').replace(/"/g, '""').trim();
+                const repost = (cells[9]?.querySelector('input')?.value || '').replace(/"/g, '""').trim();
+                csvRows.push(`"${sNo}","${customerName}","${phone}","${location}","${pet}","${service}","${price}","${status}","${createdDate}","${deletedAt}","${comment}","${repost}"`);
             } else if (isCancelled) {
                 const provider = (cells[5]?.innerText || '').replace(/\n/g, ' ').replace(/"/g, '""').trim();
                 const status = (cells[6]?.innerText || '').replace(/"/g, '""').trim();
-                const reason = (cells[7]?.innerText || '').replace(/"/g, '""').trim();
-                const comment = (cells[8]?.querySelector('select')?.value || cells[8]?.innerText || '').replace(/"/g, '""').trim();
-                const repost = (cells[9]?.querySelector('input')?.value || '').replace(/"/g, '""').trim();
-                csvRows.push(`"${sNo}","${customerName}","${phone}","${location}","${pet}","${service}","${price}","${provider}","${status}","${reason}","${comment}","${repost}"`);
+                const serviceDate = (cells[7]?.innerText || '').replace(/\n/g, ' ').replace(/"/g, '""').trim();
+                const createdDate = (cells[8]?.innerText || '').replace(/\n/g, ' ').replace(/"/g, '""').trim();
+                const reason = (cells[9]?.innerText || '').replace(/"/g, '""').trim();
+                const comment = (cells[10]?.querySelector('select')?.value || cells[10]?.innerText || '').replace(/"/g, '""').trim();
+                const repost = (cells[11]?.querySelector('input')?.value || '').replace(/"/g, '""').trim();
+                csvRows.push(`"${sNo}","${customerName}","${phone}","${location}","${pet}","${service}","${price}","${provider}","${status}","${serviceDate}","${createdDate}","${reason}","${comment}","${repost}"`);
             } else if (isHalted) {
                 const status = (cells[5]?.innerText || '').replace(/"/g, '""').trim();
                 const quotes = (cells[6]?.innerText || '').replace(/"/g, '""').trim();
-                const serviceDate = (cells[7]?.innerText || '').replace(/"/g, '""').trim();
-                csvRows.push(`"${sNo}","${customerName}","${phone}","${location}","${pet}","${service}","${price}","${status}","${quotes}","${serviceDate}"`);
+                const serviceDate = (cells[7]?.innerText || '').replace(/\n/g, ' ').replace(/"/g, '""').trim();
+                const createdDate = (cells[8]?.innerText || '').replace(/\n/g, ' ').replace(/"/g, '""').trim();
+                csvRows.push(`"${sNo}","${customerName}","${phone}","${location}","${pet}","${service}","${price}","${status}","${quotes}","${serviceDate}","${createdDate}"`);
             } else {
                 // Active / Completed
                 const serviceDate = (cells[5]?.innerText || '').replace(/\n/g, ' ').replace(/"/g, '""').trim();
@@ -4172,11 +4834,23 @@ $isDeleted = $statusClean === 'deleted';
                     btn.disabled = false;
                     btn.innerHTML = originalHtml;
                 }
+                const logsUrl = (response && response.logs_url) ? response.logs_url : '<?= base_url("notification-manager/logs?type_category=booking") ?>';
+
                 if (response && response.status) {
                     Swal.fire({
                         icon: 'success',
                         title: 'Broadcast Complete!',
-                        text: response.message || 'Bulk notifications sent successfully.',
+                        html: `<div class="mb-3 text-secondary">${response.message || 'Bulk notifications sent successfully.'}</div>
+                               <div class="p-2 bg-light rounded text-start small border mb-3">
+                                  <div><i class="bi bi-person-badge text-primary me-1"></i> <strong>Providers Sent:</strong> ${response.providers_sent || 0}</div>
+                                  <div><i class="bi bi-person text-success me-1"></i> <strong>Clients Sent:</strong> ${response.clients_sent || 0}</div>
+                                  <div><i class="bi bi-x-circle-fill text-danger me-1"></i> <strong>Failed / Missing Token:</strong> ${response.failed || 0}</div>
+                                  <div class="text-muted mt-1" style="font-size: 11px;">Delivery outcomes and recipient details recorded in Notification Logs.</div>
+                               </div>
+                               <a href="${logsUrl}" class="btn btn-sm btn-primary rounded-pill px-3 py-1.5 fw-semibold shadow-xs">
+                                  <i class="fa-solid fa-clock-rotate-left me-1"></i> Check Delivery Logs
+                                </a>`,
+                        confirmButtonText: 'Done',
                         confirmButtonColor: '#4338ca'
                     }).then(() => {
                         const modalEl = document.getElementById('bulkNotificationModal');
@@ -4189,7 +4863,11 @@ $isDeleted = $statusClean === 'deleted';
                     Swal.fire({
                         icon: 'warning',
                         title: 'Notice',
-                        text: (response && response.message) ? response.message : 'No notifications were delivered. Verify token availability.',
+                        html: `<div class="mb-3 text-secondary">${(response && response.message) ? response.message : 'No notifications were delivered. Verify token availability.'}</div>
+                               <a href="${logsUrl}" class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1.5 fw-semibold">
+                                  <i class="fa-solid fa-clock-rotate-left me-1"></i> View Failure Logs
+                               </a>`,
+                        confirmButtonText: 'Close',
                         confirmButtonColor: '#4338ca'
                     });
                 }

@@ -113,6 +113,20 @@ if (!function_exists('get_risk_info_sv')) {
         'reason' => 'Provider was detected near this customer after the booking was cancelled.',
         'impact' => 'Visiting customer location after booking cancellation strongly indicates off-platform bypass.'
       ];
+    } elseif ($status === 'Deleted') {
+      return [
+        'type' => 'DELETED',
+        'title' => 'Deleted Booking Visit',
+        'short' => 'Deleted Booking',
+        'badgeClass' => 'bg-danger-subtle text-danger border border-danger-subtle',
+        'headerBadge' => 'bg-danger text-white',
+        'alertClass' => 'alert-danger-gradient',
+        'icon' => 'bi-trash-fill',
+        'riskLevel' => 'Critical Risk',
+        'accentColor' => '#dc2626',
+        'reason' => 'Provider was detected near this customer after the booking was deleted.',
+        'impact' => 'Visiting customer location after booking deletion strongly indicates off-platform bypass.'
+      ];
     } else {
       return [
         'type' => 'NO_BOOKING',
@@ -137,6 +151,7 @@ $uniqueProviders = [];
 $uniqueCustomers = [];
 $completedCount = 0;
 $cancelledCount = 0;
+$deletedCount = 0;
 $noBookingCount = 0;
 $enterCount = 0;
 $dwellCount = 0;
@@ -158,6 +173,8 @@ if (!empty($visits)) {
       $completedCount++;
     } elseif ($bStatus === 'Cancelled') {
       $cancelledCount++;
+    } elseif ($bStatus === 'Deleted') {
+      $deletedCount++;
     } else {
       $noBookingCount++;
     }
@@ -698,6 +715,7 @@ if (!empty($visits)) {
                   <option value="ALL">All Risk Types (<?= $totalVisits ?>)</option>
                   <option value="COMPLETED">⚠️ Completed Client (<?= $completedCount ?>)</option>
                   <option value="CANCELLED">❌ Cancelled Client (<?= $cancelledCount ?>)</option>
+                  <option value="DELETED">🗑️ Deleted Booking (<?= $deletedCount ?>)</option>
                   <option value="NO_BOOKING">🚨 No Booking Found (<?= $noBookingCount ?>)</option>
                 </select>
               </div>

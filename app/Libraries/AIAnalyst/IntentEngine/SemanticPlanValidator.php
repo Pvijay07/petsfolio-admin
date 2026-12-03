@@ -15,20 +15,21 @@ class SemanticPlanValidator
      * Allowed metric names catalog across CRM and MySQL metrics.
      */
     private const ALLOWED_METRICS = [
-        'active_jobs', 'bookings_summary', 'bookings_by_area', 'daily_booking_trend',
+        'active_jobs', 'bookings_summary', 'bookings_by_area', 'daily_booking_trend', 'monthly_booking_trend',
         'cancellation_rate', 'provider_cancellation_rate', 'revenue_overview', 'revenue_by_service', 'gst_liability',
         'pending_payouts', 'platform_wallet_balance', 'provider_stats', 'provider_pipeline',
         'provider_revenue_overview', 'provider_utilization', 'provider_lead_funnel',
         'top_performing_providers', 'churn_rate', 'customer_acquisition_funnel',
         'active_customers', 'inactive_customers', 'customer_ltv', 'customer_repeat_rate',
         'kyc_verification_stats', 'funnel_analysis', 'dropoff_reasons_analysis',
+        'booking_root_cause_analyzer', 'sp_non_attendance_analyzer', 'funnel_and_dropoff_deep_dive',
         'business_events_overview', 'customer_journey_timeline', 'semantic_query_compiler',
         'provider_notification_bidding_analysis', 'community_overview', 'loyalty_overview',
         'client_profile_lookup', 'conversion_rate', 'funnel_dropoff', 'lead_source_performance',
         'avg_resolution_time', 'cross_sell_acceptance_rate', 'agent_performance',
         'whatsapp_inquiry_topics', 'cashfree_payout_balance',
         'registration_fee', 'support_tickets_overview', 'booking_payments_overview',
-        'executive_payouts_overview', 'payout_balance_overview', 'client_wallets_overview',
+        'executive_payouts_overview', 'verification_executives_overview', 'payout_balance_overview', 'client_wallets_overview',
         'sp_wallets_overview', 'call_verification_overview', 'churned_inactive_customers',
         'repeat_customers', 'executive_summary', 'services_settings_overview',
         'pet_demographics', 'dog_breeds_overview', 'feedback_and_reviews_overview',
@@ -37,7 +38,16 @@ class SemanticPlanValidator
         'verification_questions_overview', 'provider_performance_score',
         'recovered_transactions_overview', 'provider_strikes_attendance',
         'fraud_anomaly_detection', 'low_provider_density_areas', 'locality_demand_supply',
-        'daily_management_action_matrix', 'target_vs_actual_performance', 'net_revenue_waterfall', 'management_kpi_governance'
+        'daily_management_action_matrix', 'target_vs_actual_performance', 'net_revenue_waterfall', 'management_kpi_governance',
+        'quotation_details_lookup', 'call_ai_quality_analytics', 'in_app_calls_overview',
+        'revenue_by_location', 'sms_credits_overview', 'client_wallet_reconciliation',
+        'provider_reconciliation_overview', 'time_based_analytics', 'packages_overview',
+        'agreements_overview', 'aadhaar_verification_attempts', 'provider_media_overview',
+        'upgrade_and_premium_requests', 'operations_tasks_overview', 'roles_and_permissions_overview',
+        'service_states_overview', 'addon_intelligence', 'cameras_overview', 'doctors_overview',
+        'insurance_overview', 'memberships_overview', 'notification_campaigns_overview',
+        'service_growth_analysis', 'table_data_overview', 'booking_conversations_overview',
+        'chat_overview', 'banners_overview'
     ];
 
     /**
@@ -49,8 +59,9 @@ class SemanticPlanValidator
      * Allowed standard date ranges.
      */
     private const VALID_DATE_RANGES = [
-        'today', 'yesterday', 'this_week', 'last_week', '7_days', 'this_month',
-        'last_month', '30_days', '90_days', 'this_year', 'last_year', 'all_time'
+        'today', 'yesterday', 'this_week', 'last_week', '7_days', '15_days', 'this_month',
+        'last_month', '30_days', '60_days', '90_days', 'this_quarter', 'last_quarter', 'quarter',
+        'previous_quarter', 'this_year', 'last_year', 'all_time'
     ];
 
     /**
@@ -69,6 +80,16 @@ class SemanticPlanValidator
         $warnings = [];
         $errors   = [];
         $sanitizedMetrics = [];
+
+        // Clarification and follow-up solutions do not execute direct metrics
+        if (in_array($plan['type'] ?? '', ['clarification', 'followup_solution'], true)) {
+            return [
+                'is_valid'       => true,
+                'sanitized_plan' => $plan,
+                'warnings'       => [],
+                'errors'         => []
+            ];
+        }
 
         if (empty($plan['metrics']) || !is_array($plan['metrics'])) {
             return [
@@ -93,10 +114,24 @@ class SemanticPlanValidator
                 continue;
             }
 
+            // 1b. Semantic Contract Validation
+            $intentType = $plan['type'] ?? '';
+            if (!empty($intentType)) {
+                $contractRes = SemanticContractRegistry::validate($intentType, $metricName, $args);
+                if (!$contractRes['is_valid']) {
+                    $errors[] = $contractRes['error'];
+                    continue;
+                }
+                if (!empty($contractRes['warnings'])) {
+                    $warnings = array_merge($warnings, $contractRes['warnings']);
+                }
+            }
+
             // 2. Validate and Sanitize Date Range
             if (isset($args['date_range'])) {
                 $dr = strtolower(trim((string)$args['date_range']));
-                if (!in_array($dr, self::VALID_DATE_RANGES, true) && !preg_match('/^[a-z]{3,9}_\d{4}$/i', $dr)) {
+                $isCustom = str_starts_with($dr, 'custom:') || \App\Libraries\AIAnalyst\DateRangeHelper::resolveCustomRange($dr) !== null;
+                if (!in_array($dr, self::VALID_DATE_RANGES, true) && !preg_match('/^\d+_days$/i', $dr) && !preg_match('/^[a-z]{3,9}_\d{4}$/i', $dr) && !preg_match('/^(?:19|20)\d{2}$/', $dr) && !preg_match('/^(?:q[1-4]_\d{4}|\d{4}_q[1-4])$/i', $dr) && !$isCustom) {
                     $warnings[] = "Unrecognized date_range '{$dr}' in {$metricName}; defaulted to 'all_time'.";
                     $args['date_range'] = 'all_time';
                 } else {
@@ -117,9 +152,25 @@ class SemanticPlanValidator
             // 3. Validate and Sanitize Service Type
             if (isset($args['service_type'])) {
                 $st = strtolower(trim((string)$args['service_type']));
-                if (!in_array($st, self::VALID_SERVICES, true)) {
+                $map = ['walkers' => 'walking', 'walker' => 'walking', 'groomers' => 'grooming', 'groomer' => 'grooming', 'trainers' => 'training', 'trainer' => 'training', 'boarders' => 'boarding', 'sitters' => 'sitting'];
+                if (str_contains($st, ',') || str_contains($st, '&')) {
+                    $parts = preg_split('/[,&]/', $st);
+                    $validParts = [];
+                    foreach ($parts as $p) {
+                        $p = trim($p);
+                        $p = $map[$p] ?? $p;
+                        if (in_array($p, self::VALID_SERVICES, true)) {
+                            $validParts[] = $p;
+                        }
+                    }
+                    if (!empty($validParts)) {
+                        $args['service_type'] = implode(',', array_unique($validParts));
+                    } else {
+                        $warnings[] = "Invalid service_type '{$st}' in {$metricName}; cleared.";
+                        $args['service_type'] = null;
+                    }
+                } elseif (!in_array($st, self::VALID_SERVICES, true)) {
                     // Try to normalize common plural forms
-                    $map = ['walkers' => 'walking', 'walker' => 'walking', 'groomers' => 'grooming', 'groomer' => 'grooming', 'trainers' => 'training', 'trainer' => 'training', 'boarders' => 'boarding', 'sitters' => 'sitting'];
                     if (isset($map[$st])) {
                         $args['service_type'] = $map[$st];
                     } else {

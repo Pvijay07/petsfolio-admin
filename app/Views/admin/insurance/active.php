@@ -488,11 +488,6 @@ if (!empty($insurances)) {
           <span>New Enquiries</span>
           <span class="nl-tab-badge"><?= $tabCounts['enquiries'] ?? 0 ?></span>
         </a>
-        <a href="<?= base_url('quotations') ?>" class="nl-tab-pill">
-          <i class="bi bi-file-earmark-text"></i>
-          <span>Quotations</span>
-          <span class="nl-tab-badge"><?= $tabCounts['quotations'] ?? 0 ?></span>
-        </a>
         <a href="<?= base_url('active') ?>" class="nl-tab-pill active">
           <i class="bi bi-shield-check"></i>
           <span>Active Policies</span>
@@ -507,6 +502,11 @@ if (!empty($insurances)) {
           <i class="bi bi-clipboard2-pulse"></i>
           <span>Insurance Claims</span>
           <span class="nl-tab-badge"><?= $tabCounts['claims'] ?? 0 ?></span>
+        </a>
+        <a href="<?= base_url('renewals') ?>" class="nl-tab-pill">
+          <i class="bi bi-arrow-repeat"></i>
+          <span>Renewal History</span>
+          <span class="nl-tab-badge"><?= $tabCounts['renewals'] ?? 0 ?></span>
         </a>
       </div>
 

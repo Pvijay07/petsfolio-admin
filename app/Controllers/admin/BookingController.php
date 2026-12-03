@@ -6,6 +6,7 @@ use App\Controllers\BaseController;
 use App\Libraries\PushNotify;
 use App\Models\Booking;
 use App\Models\Provider;
+use App\Services\TrackingPaymentReleaseService;
 use DateInterval;
 use DatePeriod;
 use DateTime;
@@ -20,6 +21,7 @@ class BookingController extends BaseController
     protected $walletModel;
     protected $quotationModel;
     protected $db;
+    protected TrackingPaymentReleaseService $releaseService;
     public function __construct()
     {
         $this->bookingModel = new Booking();
@@ -29,6 +31,7 @@ class BookingController extends BaseController
         $this->walletModel = new \App\Models\Wallet();
         $this->quotationModel = new \App\Models\Quotation();
         $this->db = \Config\Database::connect();
+        $this->releaseService = new TrackingPaymentReleaseService();
         helper('Common_helper');
     }
 
@@ -39,7 +42,7 @@ class BookingController extends BaseController
         $data['bookings'] = $this->bookingModel->getWalkingBookings('Confirmed', 'Accepted');
         return $this->loadView('admin/bookings/walkingbookings', $data);
     }
-    
+
     public function premiumRequests()
     {
         $data['title'] = 'Premium Service Requests';
@@ -98,174 +101,152 @@ class BookingController extends BaseController
     public function assignPremiumProvider()
     {
         $rules = [
-            'request_id' => 'required|numeric',
+            'request_id'  => 'required|numeric',
             'provider_id' => 'required|numeric',
         ];
 
         if (!$this->validate($rules)) {
-            return $this->response->setJSON(['status' => false, 'errors' => $this->validator->getErrors()]);
+            return $this->response->setJSON([
+                'status' => false,
+                'errors' => $this->validator->getErrors(),
+            ]);
         }
 
-        $requestId = $this->request->getPost('request_id');
-        $providerId = $this->request->getPost('provider_id');
-        $notes = $this->request->getPost('admin_notes');
+        $requestId  = (int) $this->request->getPost('request_id');
+        $providerId = (int) $this->request->getPost('provider_id');
+        $notes      = $this->request->getPost('admin_notes');
+        $now        = date('Y-m-d H:i:s');
 
         $db = \Config\Database::connect();
 
         $request = $db->table('premium_requests')->where('id', $requestId)->get()->getRow();
         if (!$request) {
-            return $this->response->setJSON(['status' => false, 'message' => 'Request not found']);
+            return $this->response->setJSON(['status' => false, 'message' => 'Request not found.']);
         }
+
+        if ($request->status === 'Assigned') {
+            return $this->response->setJSON(['status' => false, 'message' => 'Request is already assigned.']);
+        }
+
+        // 1. Resolve service metadata before starting the transaction
+        $bookingId = $request->booking_id;
+        $service   = $this->resolveServiceConfig($bookingId);
+
+        if (!$service) {
+            return $this->response->setJSON(['status' => false, 'message' => 'Invalid booking type.']);
+        }
+
+        $booking = $db->table($service['table'])->where('id', $bookingId)->get()->getRow();
+        if (!$booking) {
+            return $this->response->setJSON(['status' => false, 'message' => 'Booking record not found.']);
+        }
+
+        $price = (float) ($booking->{$service['price_col']} ?? $booking->total_price ?? 0);
+
+        // 2. Calculate financials safely
+        $platformPct         = (float) (getenv('PLATFORM_PERCENTAGE') ?: 0);
+        $gstPct              = (float) (getenv('GST_PERCENTAGE') ?: 0);
+        $providerPlatformPct = (float) (getenv('PROVIDER_PLATFORM_PERCENTAGE') ?: 15);
+
+        $baseAmount        = round($price, 2);
+        $clientPlatformFee = round($baseAmount * ($platformPct / 100), 2);
+        $subtotal          = round($baseAmount + $clientPlatformFee, 2);
+        $gstAmount         = round($subtotal * ($gstPct / 100), 2);
+        $grossTotal        = round($subtotal + $gstAmount, 2);
+        $receivableAmount  = round($baseAmount - ($baseAmount * ($providerPlatformPct / 100)), 2);
 
         $db->transStart();
 
+        // 3. Update premium request
         $db->table('premium_requests')->where('id', $requestId)->update([
             'assigned_provider_id' => $providerId,
-            'admin_notes' => $notes,
-            'status' => 'Assigned',
-            'assigned_at' => date('Y-m-d H:i:s')
+            'admin_notes'          => $notes,
+            'status'               => 'Assigned',
+            'assigned_at'          => $now,
         ]);
 
-        $tableName = null;
-        $bookingId = $request->booking_id;
-        $service_id = 0;
+        // 4. Cancel competing quotations
+        $db->table('quotations')
+            ->where('booking_id', $bookingId)
+            ->where('provider_id !=', $providerId)
+            ->update(['status' => 'Cancelled', 'updated_at' => $now]);
 
-        $price = $this->db->table('walking_service_bookings')->where('id', $bookingId)->get()->getRow()->total_price;
+        // 5. Confirm booking
+        $db->table($service['table'])->where('id', $bookingId)->update([
+            'status'               => 'Confirmed',
+            $service['price_col']  => $baseAmount,
+        ]);
 
-        if (strpos($bookingId, 'WLK') !== false) {
-            $tableName = 'walking_service_bookings';
-            $service_id = 4;
-        } elseif (strpos($bookingId, 'GRM') !== false) {
-            $tableName = 'grooming_service_bookings';
-            $service_id = 2;
-        } elseif (strpos($bookingId, 'TRN') !== false) {
-            $tableName = 'training_service_bookings';
-            $service_id = 3;
-        } elseif (strpos($bookingId, 'BOA') !== false) {
-            $tableName = 'boarding_service_bookings';
-            $service_id = 1;
-        } elseif (strpos($bookingId, 'STT') !== false) {
-            $tableName = 'sitting_service_bookings';
-            $service_id = 6;
+        // 6. Upsert accepted quotation
+        $existingQuotation = $db->table('quotations')
+            ->select('id')
+            ->where('booking_id', $bookingId)
+            ->where('provider_id', $providerId)
+            ->get()
+            ->getRow();
+
+        $quotationData = [
+            'bid_amount'        => $grossTotal,
+            'total_amount'      => $grossTotal,
+            'receivable_amount' => $receivableAmount,
+            'status'            => 'Accepted',
+        ];
+
+        if ($existingQuotation) {
+            $quotationData['updated_at'] = $now;
+            $db->table('quotations')->where('id', $existingQuotation->id)->update($quotationData);
+        } else {
+            $db->table('quotations')->insert(array_merge($quotationData, [
+                'booking_id'  => $bookingId,
+                'provider_id' => $providerId,
+                'user_id'     => $request->user_id,
+                'service_id'  => $service['id'],
+                'created_at'  => $now,
+            ]));
         }
 
-        if ($tableName) {
-            $db->table('quotations')
-                ->where('booking_id', $bookingId)
-                ->where('provider_id !=', $providerId)
-                ->update(['status' => 'Cancelled']);
+        // 7. Credit provider wallet per pet
+        $pets     = $db->table('booking_pets')->select('pet_id')->where('booking_id', $bookingId)->get()->getResult();
+        $petCount = count($pets);
 
-            $bookingUpdate = [
-                'status' => 'Confirmed'
-            ];
-            if ($service_id == 4 || $service_id == 3 || $service_id == 2) {
-                $bookingUpdate['total_price'] = $price;
-            } else {
-                $bookingUpdate['bid_amount'] = $price;
-            }
+        if ($petCount > 0) {
+            $txnId            = 'TXN_' . strtoupper(bin2hex(random_bytes(8)));
+            $basePerPet       = round($receivableAmount / $petCount, 2);
+            $remainder        = round($receivableAmount - ($basePerPet * $petCount), 2);
+            $serviceType      = $service['type'];
+            $description      = ucfirst($serviceType) . ' premium service';
 
-            $db->table($tableName)->where('id', $bookingId)->update($bookingUpdate);
+            // Fetch balances once outside the loop
+            $spBalanceAfter = (float) ($this->walletModel->getProviderServiceWalletSum($providerId)['service_amount'] ?? 0);
+            $spEarnAmount   = $this->walletModel->getProviderWithdrawalWalletSum($providerId);
 
-            // Calculate Receivable Amount
-            $platform_charges = floatval(getenv('PLATFORM_PERCENTAGE') ?: 20);
-            $receivable_amount = $price - ($price * $platform_charges / 100);
+            foreach ($pets as $index => $pet) {
+                // Apply any rounding remainder to the last pet so total matches $receivableAmount exactly
+                $amountForPet = ($index === $petCount - 1) ? round($basePerPet + $remainder, 2) : $basePerPet;
 
-            $existingQuotation = $db->table('quotations')
-                ->where('booking_id', $bookingId)
-                ->where('provider_id', $providerId)
-                ->get()
-                ->getRow();
+                $this->walletModel->updateWalletAmount([
+                    'provider_id'             => $providerId,
+                    'pet_id'                  => $pet->pet_id,
+                    $serviceType . '_amount'  => $amountForPet,
+                ], $serviceType, 'sp_service_wallet');
 
-            if ($existingQuotation) {
-                $db->table('quotations')->where('id', $existingQuotation->id)->update([
-                    'bid_amount' => $price,
-                    'total_amount' => $price,
-                    'receivable_amount' => $receivable_amount,
-                    'status' => 'Accepted',
-                    'updated_at' => date('Y-m-d H:i:s')
-                ]);
-            } else {
-                $db->table('quotations')->insert([
-                    'booking_id' => $bookingId,
-                    'provider_id' => $providerId,
-                    'user_id' => $request->user_id,
-                    'service_id' => $service_id,
-                    'bid_amount' => $price,
-                    'total_amount' => $price,
-                    'receivable_amount' => $receivable_amount,
-                    'status' => 'Accepted',
-                    'created_at' => date('Y-m-d H:i:s')
-                ]);
-            }
+                $spBalanceAfter = round($spBalanceAfter + $amountForPet, 2);
+                $idemKey        = "{$serviceType}_premium_payout_{$bookingId}_{$providerId}_{$pet->pet_id}";
 
-            // Wallet Logic (Replicating processPetWallet)
-            $serviceTypes = [4 => 'walking', 3 => 'training', 2 => 'grooming', 1 => 'boarding', '6' => 'sitting'];
-            $serviceType = $serviceTypes[$service_id] ?? 'walking';
-            $petIds = $db->table('booking_pets')->where('booking_id', $bookingId)->get()->getResult();
-            $petCount = count($petIds);
-
-            if ($petCount > 0) {
-                $txnId = 'TXN_' . strtoupper(bin2hex(random_bytes(8)));
-                $userAmountPerPet = $price / $petCount;
-                $providerAmountPerPet = $receivable_amount / $petCount;
-
-                foreach ($petIds as $pet) {
-                    // Update User Wallet
-                    // $userWalletUpdate = [
-                    //     'user_id' => $request->user_id,
-                    //     'pet_id' => $pet->pet_id,
-                    //     $serviceType . '_amount' => $userAmountPerPet
-                    // ];
-                    // $this->walletModel->updateWalletAmount($userWalletUpdate, $serviceType, 'user_service_wallet');
-
-                    // Log User Transaction
-                    // $userBalanceAfter = $this->walletModel->getServiceWalletSum($request->user_id)['service_amount'];
-                    // $userRefundAmount = $this->walletModel->getWithdrawalWalletSum($request->user_id);
-                    // $idemKeyUser = "{$serviceType}_premium_assign_{$bookingId}_{$request->user_id}_{$pet->pet_id}";
-
-                    // $this->walletModel->logTransaction(
-                    //     $request->user_id,
-                    //     $service_id,
-                    //     $bookingId,
-                    //     'credit',
-                    //     $userAmountPerPet,
-                    //     $userBalanceAfter,
-                    //     $userRefundAmount,
-                    //     'booking_amount',
-                    //     ucfirst($serviceType) . ' premium service',
-                    //     'user_wallet_histories',
-                    //     $idemKeyUser,
-                    //     $txnId
-                    // );
-
-                    // Update Provider Wallet
-                    $providerWalletUpdate = [
-                        'provider_id' => $providerId,
-                        'pet_id' => $pet->pet_id,
-                        $serviceType . '_amount' => $providerAmountPerPet
-                    ];
-                    $this->walletModel->updateWalletAmount($providerWalletUpdate, $serviceType, 'sp_service_wallet');
-
-                    // Log Provider Transaction
-                    $spBalanceAfter = $this->walletModel->getProviderServiceWalletSum($providerId)['service_amount'];
-                    $spEarnAmount = $this->walletModel->getProviderWithdrawalWalletSum($providerId);
-                    $idemKeyProvider = "{$serviceType}_premium_payout_{$bookingId}_{$providerId}_{$pet->pet_id}";
-
-                    $this->walletModel->logTransaction(
-                        $providerId,
-                        $service_id,
-                        $bookingId,
-                        'credit',
-                        $providerAmountPerPet,
-                        $spBalanceAfter,
-                        $spEarnAmount,
-                        'booking_amount',
-                        ucfirst($serviceType) . ' premium service',
-                        'sp_wallet_histories',
-                        $idemKeyProvider,
-                        $txnId
-                    );
-                }
+                $this->walletModel->logTransaction(
+                    $providerId,
+                    $service['id'],
+                    $bookingId,
+                    'credit',
+                    $amountForPet,
+                    $spBalanceAfter,
+                    $spEarnAmount,
+                    'booking_amount',
+                    $description,
+                    'sp_wallet_histories',
+                    $idemKey,
+                    $txnId
+                );
             }
         }
 
@@ -275,7 +256,32 @@ class BookingController extends BaseController
             return $this->response->setJSON(['status' => false, 'message' => 'Failed to assign provider.']);
         }
 
-        return $this->response->setJSON(['status' => true, 'message' => 'Premium provider assigned and price set successfully.']);
+        return $this->response->setJSON([
+            'status'  => true,
+            'message' => 'Premium provider assigned and price set successfully.',
+        ]);
+    }
+
+    /**
+     * Maps a booking ID prefix to its service table, ID, type, and price column.
+     */
+    private function resolveServiceConfig(string $bookingId): ?array
+    {
+        $map = [
+            'WLK' => ['table' => 'walking_service_bookings',  'id' => 4, 'type' => 'walking',  'price_col' => 'total_price'],
+            'GRM' => ['table' => 'grooming_service_bookings', 'id' => 2, 'type' => 'grooming', 'price_col' => 'total_price'],
+            'TRN' => ['table' => 'training_service_bookings', 'id' => 3, 'type' => 'training', 'price_col' => 'total_price'],
+            'BOA' => ['table' => 'boarding_service_bookings', 'id' => 1, 'type' => 'boarding', 'price_col' => 'bid_amount'],
+            'STT' => ['table' => 'sitting_service_bookings',  'id' => 6, 'type' => 'sitting',  'price_col' => 'bid_amount'],
+        ];
+
+        foreach ($map as $prefix => $config) {
+            if (str_contains($bookingId, $prefix)) {
+                return $config;
+            }
+        }
+
+        return null;
     }
 
     public function boarding()
@@ -306,9 +312,20 @@ class BookingController extends BaseController
     }
     public function allBookings()
     {
-        $data['title'] = 'Bookings';
+        $userId = $this->request->getGet('user_id');
+        $data['user_id'] = $userId;
+        $data['clientUser'] = null;
 
-        $data['bookings'] = $this->bookingModel->getWalkingBooking();
+        if (!empty($userId)) {
+            $data['clientUser'] = $this->db->table('users')->where('id', (int)$userId)->get()->getRow();
+            $clientName = $data['clientUser']->name ?? ('Client #' . $userId);
+            $data['title'] = 'Bookings - ' . $clientName;
+            $data['bookings'] = $this->bookingModel->getAllBookingsForUser((int)$userId);
+        } else {
+            $data['title'] = 'Bookings';
+            $data['bookings'] = $this->bookingModel->getWalkingBooking();
+        }
+
         return $this->loadView('admin/bookings/client-bookings', $data);
     }
     public function walkingRequest()
@@ -411,12 +428,25 @@ class BookingController extends BaseController
             }
         }
 
-        // Sort by created_at in descending order
+        // Sort by created_at in descending order; if reposted, order based on updated_at
         usort($allBookings, function ($a, $b) {
-            $dateA = strtotime($a->created_at ?? $a->updated_at ?? 0);
-            $dateB = strtotime($b->created_at ?? $b->updated_at ?? 0);
+            $isRepostA = !empty($a->repost) && (int)$a->repost === 1;
+            $isRepostB = !empty($b->repost) && (int)$b->repost === 1;
+
+            $dateAStr = ($isRepostA && !empty($a->updated_at) && $a->updated_at !== '0000-00-00 00:00:00')
+                ? $a->updated_at
+                : ($a->created_at ?? $a->updated_at ?? 0);
+
+            $dateBStr = ($isRepostB && !empty($b->updated_at) && $b->updated_at !== '0000-00-00 00:00:00')
+                ? $b->updated_at
+                : ($b->created_at ?? $b->updated_at ?? 0);
+
+            $dateA = strtotime($dateAStr);
+            $dateB = strtotime($dateBStr);
             return $dateB - $dateA; // For descending order
         });
+
+        $this->bookingModel->attachPackageAndSittingDetails($allBookings);
 
         foreach ($allBookings as $booking) {
 
@@ -500,6 +530,10 @@ class BookingController extends BaseController
         $data['title'] = ucfirst($status === 'Confirmed' ? 'In Progress' : $status) . ' Bookings';
         $data['page'] = 'bookingrequest';
         $data['status'] = $status;
+        $data['date_type'] = $request->getGet('date_type') ?? 'created_at';
+        $data['from_date'] = $request->getGet('from_date');
+        $data['to_date'] = $request->getGet('to_date');
+        $data['date_preset'] = $request->getGet('date_preset');
 
         // Build base query
         $db = \Config\Database::connect();
@@ -534,6 +568,10 @@ class BookingController extends BaseController
             }
             if (!empty($booking->confirmed_at) && $booking->confirmed_at !== '0000-00-00 00:00:00') {
                 $booking->confirmed_at = date('Y-m-d H:i:s', strtotime($booking->confirmed_at));
+            }
+            if (!empty($booking->deleted_at) && $booking->deleted_at !== '0000-00-00 00:00:00') {
+                $booking->deleted_at_utc = $booking->deleted_at;
+                $booking->deleted_at = utcToIst($booking->deleted_at, 'Y-m-d H:i:s');
             }
 
             $booking->totalQuotes = $this->bookingModel->getOtherQuotes($booking->id, $booking->provider_id ?? 0, $booking->service_id);
@@ -885,108 +923,119 @@ class BookingController extends BaseController
             $db->table('quotations')->where('booking_id', $booking_id)->delete();
         }
 
-        if ($reposted && !empty($notificationTitle) && $booking && isset($providers)) {
-            $notifiedProviders = [];
+        if ($reposted && !empty($notificationTitle) && $booking && !empty($providers)) {
+            $PushNotify = new PushNotify();
+            $logModel   = new \App\Models\NotificationLogModel();
+
+            $providerTokensMap = [];
+            $hasBookingCoords = isset($booking->booking_latitude) && isset($booking->booking_longitude)
+                && is_numeric($booking->booking_latitude) && is_numeric($booking->booking_longitude);
+
             foreach ($providers as $provider) {
-                // Calculate distance for all services (assuming location is relevant)
-                if (
-                    isset($booking->booking_latitude) && isset($booking->booking_longitude) &&
-                    isset($provider->service_latitude) && isset($provider->service_longitude)
-                ) {
+                $token = trim($provider->device_token ?? '');
+                if (empty($token)) {
+                    continue;
+                }
+
+                // If coordinates available, enforce 30km radius
+                if ($hasBookingCoords) {
+                    if (!isset($provider->service_latitude) || !isset($provider->service_longitude)
+                        || !is_numeric($provider->service_latitude) || !is_numeric($provider->service_longitude)) {
+                        continue;
+                    }
                     $d = distanceCalculator(
-                        $booking->booking_latitude,
-                        $booking->booking_longitude,
-                        $provider->service_latitude,
-                        $provider->service_longitude
+                        (float)$booking->booking_latitude,
+                        (float)$booking->booking_longitude,
+                        (float)$provider->service_latitude,
+                        (float)$provider->service_longitude
                     );
-                    $provider->distance = round($d, 2);
+                    if ($d > 30) {
+                        continue;
+                    }
+                }
 
-                    // Notify providers within 30km (adjust threshold as needed)
-                    $PushNotify = new PushNotify();
-                    $logModel = new \App\Models\NotificationLogModel();
+                $providerTokensMap[$token] = [
+                    'provider_id' => $provider->provider_id,
+                    'title'       => $notificationTitle,
+                    'body'        => 'Don\'t miss out—submit your quote now!',
+                ];
+            }
 
-                    if ($d <= 30) {
-                        $pushRes = $PushNotify->notify($provider->device_token, $notificationTitle, 'Don\'t miss out—submit your quote now!');
-                        $notifiedProviders[] = $provider->provider_id;
-                        $logModel->createLog([
-                            'provider_id'   => $provider->provider_id,
+            // Dispatch provider push notifications in parallel (up to 50 concurrent)
+            if (!empty($providerTokensMap)) {
+                $tokens = array_keys($providerTokensMap);
+                $batchLogs = [];
+
+                try {
+                    $results = $PushNotify->notifyMultipleParallel($tokens, $notificationTitle, 'Don\'t miss out—submit your quote now!');
+                    foreach ($results as $res) {
+                        $tok = $res['token'] ?? '';
+                        $info = $providerTokensMap[$tok] ?? null;
+                        $isSuccess = (($res['status'] ?? '') === 'sent');
+
+                        $batchLogs[] = [
+                            'provider_id'   => $info ? $info['provider_id'] : null,
                             'user_type'     => 'provider',
                             'channel'       => 'push',
                             'title'         => $notificationTitle,
                             'body'          => 'Don\'t miss out—submit your quote now!',
-                            'status'        => ($pushRes['status_code'] ?? 0) === 200 ? 'sent' : 'failed',
-                            'error_message' => ($pushRes['status_code'] ?? 0) === 200 ? null : ($pushRes['message'] ?? 'Push failed'),
-                            'device_token'  => $provider->device_token,
+                            'status'        => $isSuccess ? 'sent' : 'failed',
+                            'error_message' => $isSuccess ? null : ($res['error'] ?? 'Push failed'),
+                            'device_token'  => $tok,
                             'sent_at'       => date('Y-m-d H:i:s'),
                             'created_at'    => date('Y-m-d H:i:s'),
-                        ]);
+                        ];
                     }
-                } else {
-                    // If location isn't relevant, notify all providers
-                    $PushNotify = new PushNotify();
-                    $logModel = new \App\Models\NotificationLogModel();
-                    $pushRes = $PushNotify->notify($provider->device_token, $notificationTitle, 'Don\'t miss out—submit your quote now!');
-                    $notifiedProviders[] = $provider->provider_id;
-                    $logModel->createLog([
-                        'provider_id'   => $provider->provider_id,
-                        'user_type'     => 'provider',
-                        'channel'       => 'push',
-                        'title'         => $notificationTitle,
-                        'body'          => 'Don\'t miss out—submit your quote now!',
-                        'status'        => ($pushRes['status_code'] ?? 0) === 200 ? 'sent' : 'failed',
-                        'error_message' => ($pushRes['status_code'] ?? 0) === 200 ? null : ($pushRes['message'] ?? 'Push failed'),
-                        'device_token'  => $provider->device_token,
-                        'sent_at'       => date('Y-m-d H:i:s'),
-                        'created_at'    => date('Y-m-d H:i:s'),
-                    ]);
+                } catch (\Throwable $e) {
+                    log_message('error', 'Repost booking push notification batch failed: ' . $e->getMessage());
+                }
+
+                if (!empty($batchLogs)) {
+                    try {
+                        $logModel->createBatchLogs($batchLogs);
+                    } catch (\Throwable $e) {
+                        log_message('error', 'Repost booking batch logs failed: ' . $e->getMessage());
+                    }
                 }
             }
 
             // Notify the user that their booking was reposted
-            if (isset($booking->user_device_token)) {
+            if (!empty($booking->user_device_token)) {
                 $serviceName = '';
                 switch ($service_id) {
-                    case '1':
-                        $serviceName = 'boarding';
-                        break;
-                    case '2':
-                        $serviceName = 'grooming';
-                        break;
-                    case '3':
-                        $serviceName = 'training';
-                        break;
-                    case '4':
-                        $serviceName = 'walking';
-                        break;
-                    case '6':
-                        $serviceName = 'sitting';
-                        break;
+                    case '1': $serviceName = 'boarding'; break;
+                    case '2': $serviceName = 'grooming'; break;
+                    case '3': $serviceName = 'training'; break;
+                    case '4': $serviceName = 'walking'; break;
+                    case '6': $serviceName = 'sitting'; break;
                 }
 
-                $PushNotify = new PushNotify();
-                $userPushRes = $PushNotify->notify(
-                    $booking->user_device_token,
-                    "Your {$serviceName} request has been reposted",
-                    'Please check the app for new quotes.'
-                );
-                $logModel = new \App\Models\NotificationLogModel();
-                $logModel->createLog([
-                    'user_id'       => $booking->user_id ?? null,
-                    'user_type'     => 'user',
-                    'channel'       => 'push',
-                    'title'         => "Your {$serviceName} request has been reposted",
-                    'body'          => 'Please check the app for new quotes.',
-                    'status'        => ($userPushRes['status_code'] ?? 0) === 200 ? 'sent' : 'failed',
-                    'error_message' => ($userPushRes['status_code'] ?? 0) === 200 ? null : ($userPushRes['message'] ?? 'Push failed'),
-                    'device_token'  => $booking->user_device_token,
-                    'sent_at'       => date('Y-m-d H:i:s'),
-                    'created_at'    => date('Y-m-d H:i:s'),
-                ]);
+                try {
+                    $userPushRes = $PushNotify->notify(
+                        $booking->user_device_token,
+                        "Your {$serviceName} request has been reposted",
+                        'Please check the app for new quotes.'
+                    );
+                    $logModel->createLog([
+                        'user_id'       => $booking->user_id ?? null,
+                        'user_type'     => 'user',
+                        'channel'       => 'push',
+                        'title'         => "Your {$serviceName} request has been reposted",
+                        'body'          => 'Please check the app for new quotes.',
+                        'status'        => ($userPushRes['status_code'] ?? 0) === 200 ? 'sent' : 'failed',
+                        'error_message' => ($userPushRes['status_code'] ?? 0) === 200 ? null : ($userPushRes['message'] ?? 'Push failed'),
+                        'device_token'  => $booking->user_device_token,
+                        'sent_at'       => date('Y-m-d H:i:s'),
+                        'created_at'    => date('Y-m-d H:i:s'),
+                    ]);
+                } catch (\Throwable $e) {
+                    log_message('error', 'Repost user notification failed: ' . $e->getMessage());
+                }
             }
         }
 
         return $this->response->setJSON([
-            'status' => $reposted,
+            'status'  => $reposted,
             'message' => $reposted ? 'Repost completed successfully' : 'Repost failed',
         ]);
     }
@@ -997,127 +1046,129 @@ class BookingController extends BaseController
         $data['booking_id'] = $this->request->getGet('booking_id');
         $data['service_id'] = $this->request->getGet('service_id');
         $data['provider_id'] = $this->request->getGet('provider_id');
+        $data['from'] = $this->request->getGet('from') ?: $this->request->getGet('status');
+        $data['return_to'] = $this->request->getGet('return_to');
         return $this->loadView('admin/bookings/trackings', $data);
     }
 
     public function getBookingDetails()
     {
-        $booking_id = $this->request->getPost('booking_id');
-        $service_id = $this->request->getPost('service_id');
-        $provider_id = $this->request->getPost('provider_id');
+        $booking_id = $this->request->getVar('booking_id') ?: $this->request->getPost('booking_id');
+        $service_id = $this->request->getVar('service_id') ?: $this->request->getPost('service_id');
+        $provider_id = $this->request->getVar('provider_id') ?: $this->request->getPost('provider_id');
         $totalPets = 0;
 
+        $apiBase = rtrim(env('apiUrl') ?: (strpos(base_url(), 'staging-admin') !== false ? 'https://staging-api.petsfolio.in/' : 'https://api.petsfolio.in/'), '/') . '/';
+        $calcuttaTZ = new DateTimeZone('Asia/Kolkata');
+        $service_amount = 0;
+        $netAmount = 0;
+        $clnetAmount = 0;
+        $platformCharges = 0;
+
+        $resolvePhotoUrl = function ($photo) use ($apiBase) {
+            if (empty($photo)) {
+                return null;
+            }
+            $photo = trim($photo);
+            if (strpos($photo, 'http://') === 0 || strpos($photo, 'https://') === 0) {
+                return $photo;
+            }
+            $cleanPath = ltrim($photo, '/');
+            if (strpos($cleanPath, 'public/') === 0) {
+                return $apiBase . $cleanPath;
+            } elseif (strpos($cleanPath, 'uploads/') === 0) {
+                return $apiBase . 'public/' . $cleanPath;
+            } else {
+                return $apiBase . 'public/uploads/tracking/' . $cleanPath;
+            }
+        };
+
         if ($service_id == '4') {
+            $trackings = $this->bookingModel->getTracking($booking_id);
+            if (!empty($trackings)) {
+                foreach ($trackings as $track) {
+                    $track->start_photo_url = $resolvePhotoUrl($track->start_photo ?? null);
+                    $track->end_photo_url = $resolvePhotoUrl($track->end_photo ?? null);
+                }
+            }
             $data = [
-                'trackings' => $this->bookingModel->getTracking($booking_id),
+                'trackings' => $trackings,
                 'walletDetails' => $this->bookingModel->getWalletDetails($booking_id),
             ];
             $booking = $this->bookingModel->getBookingforPriceCalculate($booking_id, $provider_id);
-            $frequency = $this->getServiceFrequency(frequencyString: $booking->service_frequency);
-            $totalPets = $this->bookingModel->getBookingPets($booking_id);
+            $totalPets = $this->bookingModel->getBookingPets($booking_id) ?: 1;
 
-
-            $walks = $frequency * $booking->duration_days;
-            $netAmount = (float) $booking->receivable_amount / ($walks * $totalPets);
-            $clnetAmount = (float) $booking->bid_amount / ($walks * $totalPets);
-            $platformCharges = $booking->platform_charges / ($walks * $totalPets);
+            if ($booking) {
+                $frequency = $this->getServiceFrequency(frequencyString: $booking->service_frequency);
+                $walks = ($frequency > 0 ? $frequency : 1) * ($booking->duration_days > 0 ? $booking->duration_days : 1);
+                $totalUnits = $walks * $totalPets;
+                if ($totalUnits > 0) {
+                    $netAmount = (float) $booking->receivable_amount / $totalUnits;
+                    $clnetAmount = (float) $booking->bid_amount / $totalUnits;
+                    $platformCharges = (float) $booking->platform_charges / $totalUnits;
+                }
+            }
         } else if ($service_id == '2') {
-            $totalPets = $this->bookingModel->getBookingPets($booking_id);
+            $totalPets = $this->bookingModel->getBookingPets($booking_id) ?: 1;
+            $trackings = $this->bookingModel->getGroomingTracking($booking_id);
+            $bookingPrice = $this->bookingModel->getGroomingPriceCalculate($booking_id, $provider_id);
+
+            // Enrich each grooming tracking row with financial split
+            $totalItems = count($trackings);
+            foreach ($trackings as $track) {
+                if (!empty($track->client_share) && (float)$track->client_share > 0) {
+                    $track->clnetAmount = (float)$track->client_share;
+                    $track->netAmount = (float)($track->provider_share ?? 0);
+                    $track->platformCharges = (float)($track->platform_fee ?? 0);
+                    $track->addon_price = (float)$track->client_share;
+                } elseif ($bookingPrice && $totalItems > 0) {
+                    $track->clnetAmount = round((float)($bookingPrice->bid_amount ?? 0) / $totalItems, 2);
+                    $track->netAmount = round((float)($bookingPrice->receivable_amount ?? 0) / $totalItems, 2);
+                    $track->platformCharges = round((float)($bookingPrice->platform_charges ?? 0) / $totalItems, 2);
+                    $track->addon_price = $track->clnetAmount;
+                } else {
+                    $basePrice = (float)($track->addon_amount ?? ($track->package_price ?? 0));
+                    $comm = round($basePrice * 0.15, 2);
+                    $track->clnetAmount = $basePrice;
+                    $track->netAmount = $basePrice - $comm;
+                    $track->platformCharges = $comm;
+                    $track->addon_price = $basePrice;
+                }
+            }
+
             $data = [
-                'trackings' => $this->bookingModel->getGroomingTracking($booking_id),
+                'trackings' => $trackings,
                 'walletDetails' => $this->bookingModel->getGroomingWalletDetails($booking_id),
             ];
         } else if ($service_id == '3') {
-            $totalPets = $this->bookingModel->getBookingPets($booking_id);
-
-            // Get all tracking records
+            $totalPets = $this->bookingModel->getBookingPets($booking_id) ?: 1;
             $trackings = $this->bookingModel->getTrainingTracking($booking_id);
-            $data = [
-                'trackings' => $trackings,
-                'walletDetails' => $this->bookingModel->getTrainingWalletDetails($booking_id),
-            ];
-        } else if ($service_id == '6') {
-            $totalPets = $this->bookingModel->getBookingPets($booking_id);
-            $trackings = $this->bookingModel->getSittingTracking($booking_id);
 
-            $netAmount = 0;
-            $clnetAmount = 0;
-            $platformCharges = 0;
-
-            $db = \Config\Database::connect();
-            $quotation = $db->table('quotations')
-                ->where('booking_id', $booking_id)
-                ->where('provider_id', $provider_id)
-                ->whereIn('status', ['Accepted', 'Completed'])
-                ->get()
-                ->getRow();
-
-            $totalTrackings = count($trackings) > 0 ? count($trackings) / $totalPets : 0;
-            if ($quotation && $totalTrackings > 0 && $totalPets > 0) {
-                $netAmount = (float) $quotation->receivable_amount / ($totalTrackings * $totalPets);
-                $clnetAmount = (float) $quotation->bid_amount / ($totalTrackings * $totalPets);
-                $platformCharges = (float) $quotation->platform_charges / ($totalTrackings * $totalPets);
-            }
-
-            $data = [
-                'trackings' => $trackings,
-                'walletDetails' => $this->bookingModel->getSittingWalletDetails($booking_id),
-            ];
-        } else {
-
-            $data = [
-                'trackings' => [],
-                'walletDetails' => [],
-            ];
-        }
-
-
-        $calcuttaTZ = new DateTimeZone('Asia/Kolkata');
-        $service_amount = 0;
-        foreach ($data['trackings'] as $track) {
-            if (isset($track->start_time) && $track->start_time != '0000-00-00 00:00:00') {
-                $start_time = new DateTime($track->start_time, new DateTimeZone('UTC'));
-                $start_time->setTimezone($calcuttaTZ);
-                $track->start_time = $start_time->format('Y-m-d h:i:s');
-            } else {
-                $track->start_time = null;
-            }
-            if (isset($track->end_time) && $track->end_time != '0000-00-00 00:00:00') {
-                $end_time = new DateTime($track->end_time, new DateTimeZone('UTC'));
-                $end_time->setTimezone($calcuttaTZ);
-                $track->end_time = $end_time->format('Y-m-d h:i:s');
-            } else {
-                $track->end_time = null;
-            }
-
-
-            if ($service_id == '4' || $service_id == '6') {
-
-                $track->netAmount = $netAmount;
-                $track->clnetAmount = $clnetAmount;
-                $track->platformCharges = $platformCharges;
-                $service_amount = $track->service_amount * $totalPets;
-            } else if ($service_id == '3') {
-
-                $totalPets = $this->bookingModel->getBookingPets($booking_id);
-
-                $trackings = $this->bookingModel->getTrainingTracking($booking_id);
-                $packageAddons = [];
-                foreach ($trackings as $track) {
-                    if ($track->is_included_in_packages == '1' || $track->is_included_in_packages == 1) {
-                        $packageId = $track->package_id ?? null;
-                        if ($packageId) {
-                            if (!isset($packageAddons[$packageId])) {
-                                $totalIncludedAddons = $this->bookingModel->getPackageAddonCount($packageId);
-                                $packageAddons[$packageId] = [
-                                    'price' => $track->package_price,
-                                    'total_addons' => $totalIncludedAddons,
-                                ];
-                            }
-                        }
+            $packageAddons = [];
+            foreach ($trackings as $track) {
+                if ($track->is_included_in_packages == '1' || $track->is_included_in_packages == 1) {
+                    $packageId = $track->package_id ?? null;
+                    if ($packageId && !isset($packageAddons[$packageId])) {
+                        $totalIncludedAddons = $this->bookingModel->getPackageAddonCount($packageId);
+                        $packageAddons[$packageId] = [
+                            'price' => (float)($track->package_price ?? 0),
+                            'total_addons' => $totalIncludedAddons > 0 ? $totalIncludedAddons : 1,
+                        ];
                     }
                 }
-                foreach ($trackings as $track) {
+            }
+
+            $bookingCalc = $this->bookingModel->getBookingforPriceCalculate($booking_id, $provider_id);
+            $discount = (float)($bookingCalc->discount ?? 0);
+            $platformPercentage = floatval(getenv('PLATFORM_PERCENTAGE')) ?: 10;
+
+            foreach ($trackings as $track) {
+                if (!empty($track->client_share) && (float)$track->client_share > 0) {
+                    $track->clnetAmount = (float)$track->client_share;
+                    $track->netAmount = (float)($track->provider_share ?? 0);
+                    $track->platformCharges = (float)($track->platform_fee ?? 0);
+                    $track->addon_price = (float)$track->client_share;
+                } else {
                     if ($track->is_included_in_packages == '1' || $track->is_included_in_packages == 1) {
                         $packageId = $track->package_id ?? null;
                         if ($packageId && isset($packageAddons[$packageId])) {
@@ -1125,44 +1176,386 @@ class BookingController extends BaseController
                             $track->addon_price = $package['price'] / $package['total_addons'];
                         }
                     } else {
-                        $track->addon_price = $track->addon_price ?? $track->price;
+                        $track->addon_price = $track->addon_price ?? ($track->price ?? 0);
                     }
-                }
-                $userAmount = 0;
-                $platformAmount = 0;
-                $providerAmount = 0;
 
-                foreach ($trackings as $track) {
-                    $addonPrice = $track->addon_price ?? $track->price;
+                    $addonPrice = (float)($track->addon_price ?? 0);
+                    $userAmount = 0;
+                    $platformAmount = 0;
+                    $providerAmount = 0;
+
                     if ($track->status == 'approved') {
-                        $discount = $booking->discount ?? 0;
-                        $platformPercentage = floatval(getenv('PLATFORM_PERCENTAGE')) ?? 10;
-
                         $discountAmount = ($discount > 0) ? ($addonPrice * $discount) / 100 : 0;
                         $userAmount = $addonPrice - $discountAmount;
                         $platformAmount = ($userAmount * $platformPercentage) / 100;
                         $providerAmount = $userAmount - $platformAmount;
                     }
+
                     $track->clnetAmount = round($userAmount, 2);
                     $track->platformCharges = round($platformAmount, 2);
                     $track->netAmount = round($providerAmount, 2);
                 }
-                $data = [
-                    'trackings' => $trackings,
-                    'walletDetails' => $this->bookingModel->getTrainingWalletDetails($booking_id),
+
+                // Video proof resolution
+                if (!empty($track->video)) {
+                    $track->video_url = (strpos($track->video, 'http') === 0) ? $track->video : ($apiBase . 'public/uploads/providers_service/training/' . $track->video);
+                    $track->has_video = true;
+                } else {
+                    $track->video_url = null;
+                    $track->has_video = false;
+                }
+            }
+
+            $data = [
+                'trackings' => $trackings,
+                'walletDetails' => $this->bookingModel->getTrainingWalletDetails($booking_id),
+            ];
+        } else if ($service_id == '6') {
+            $totalPets = $this->bookingModel->getBookingPets($booking_id) ?: 1;
+            $trackings = $this->bookingModel->getSittingTracking($booking_id);
+            $checklistData = $this->bookingModel->getSittingChecklistData($booking_id);
+
+            $db = \Config\Database::connect();
+            $quotationBuilder = $db->table('quotations')
+                ->where('booking_id', $booking_id);
+            if (!empty($provider_id)) {
+                $quotationBuilder->where('provider_id', $provider_id);
+            }
+            $quotation = $quotationBuilder->whereIn('status', ['Accepted', 'Completed', 'Cancelled'])
+                ->get()
+                ->getRow();
+
+            $totalTrackings = count($trackings) > 0 ? (count($trackings) / ($totalPets > 0 ? $totalPets : 1)) : 0;
+            if ($quotation && $totalTrackings > 0 && $totalPets > 0) {
+                $netAmount = (float) $quotation->receivable_amount / ($totalTrackings * $totalPets);
+                $clnetAmount = (float) $quotation->bid_amount / ($totalTrackings * $totalPets);
+                $platformCharges = (float) $quotation->platform_charges / ($totalTrackings * $totalPets);
+            }
+
+            // Attach checklist & media proofs to each sitting tracking session
+            foreach ($trackings as $track) {
+                $tDate = !empty($track->tracking_date) ? date('Y-m-d', strtotime($track->tracking_date)) : 'all';
+                $petId = $track->pet_id ?? 0;
+
+                // Photos & videos from sitting_checklist_media
+                $sessionMedia = $checklistData['mediaByDatePet'][$tDate][$petId]
+                    ?? $checklistData['mediaByDatePet'][$tDate][0]
+                    ?? [];
+
+                // Fallback to allMedia if specific date media is empty
+                if (empty($sessionMedia) && !empty($checklistData['allMedia'])) {
+                    $sessionMedia = array_values(array_filter($checklistData['allMedia'], function ($m) use ($petId) {
+                        return ($m['pet_id'] == $petId || $m['pet_id'] == 0);
+                    }));
+                }
+
+                $images = [];
+                $videos = [];
+                foreach ($sessionMedia as $mediaItem) {
+                    if ($mediaItem['media_type'] === 'video') {
+                        $videos[] = $mediaItem;
+                    } else {
+                        $images[] = $mediaItem;
+                    }
+                }
+
+                // Care routines and tasks
+                $routine = $checklistData['routinesByPet'][$petId] ?? null;
+                $feedingTasks = [];
+                $medTasks = [];
+                $walkTasks = [];
+
+                if ($routine) {
+                    $rId = $routine->id;
+                    $feedingTasks = $checklistData['feedingByRoutine'][$rId][$tDate]
+                        ?? $checklistData['feedingByRoutine'][$rId]['all']
+                        ?? (isset($checklistData['feedingByRoutine'][$rId]) ? reset($checklistData['feedingByRoutine'][$rId]) : []);
+                    $medTasks = $checklistData['medsByRoutine'][$rId][$tDate]
+                        ?? $checklistData['medsByRoutine'][$rId]['all']
+                        ?? (isset($checklistData['medsByRoutine'][$rId]) ? reset($checklistData['medsByRoutine'][$rId]) : []);
+                    $walkTasks = $checklistData['walksByRoutine'][$rId][$tDate]
+                        ?? $checklistData['walksByRoutine'][$rId]['all']
+                        ?? (isset($checklistData['walksByRoutine'][$rId]) ? reset($checklistData['walksByRoutine'][$rId]) : []);
+                }
+
+                $completedTasksCount = 0;
+                $totalTasksCount = count($feedingTasks) + count($medTasks) + count($walkTasks);
+                foreach ($feedingTasks as $f) {
+                    if (!empty($f->is_completed)) $completedTasksCount++;
+                }
+                foreach ($medTasks as $m) {
+                    if (!empty($m->is_completed)) $completedTasksCount++;
+                }
+                foreach ($walkTasks as $w) {
+                    if (!empty($w->is_completed)) $completedTasksCount++;
+                }
+
+                // Start and end photos
+                $startPhotoUrl = $resolvePhotoUrl($track->start_photo ?? null);
+                $endPhotoUrl = $resolvePhotoUrl($track->end_photo ?? null);
+
+                $track->start_photo_url = $startPhotoUrl;
+                $track->end_photo_url = $endPhotoUrl;
+                $track->checklist = [
+                    'images' => $images,
+                    'videos' => $videos,
+                    'images_count' => count($images),
+                    'videos_count' => count($videos),
+                    'total_media_count' => count($images) + count($videos),
+                    'routine' => $routine,
+                    'feeding' => $feedingTasks,
+                    'medications' => $medTasks,
+                    'walks' => $walkTasks,
+                    'completed_tasks_count' => $completedTasksCount,
+                    'total_tasks_count' => $totalTasksCount,
+                    'start_photo' => $startPhotoUrl,
+                    'end_photo' => $endPhotoUrl,
                 ];
+            }
+
+            $data = [
+                'trackings' => $trackings,
+                'walletDetails' => $this->bookingModel->getSittingWalletDetails($booking_id),
+                'checklistData' => $checklistData,
+            ];
+        } else {
+            $data = [
+                'trackings' => [],
+                'walletDetails' => [],
+            ];
+        }
+
+        // Format times and calculate service amount
+        if (!empty($data['trackings'])) {
+            foreach ($data['trackings'] as $track) {
+                if (isset($track->start_time) && $track->start_time != '0000-00-00 00:00:00') {
+                    $start_time = new DateTime($track->start_time, new DateTimeZone('UTC'));
+                    $start_time->setTimezone($calcuttaTZ);
+                    $track->start_time = $start_time->format('Y-m-d h:i:s');
+                } else {
+                    $track->start_time = null;
+                }
+                if (isset($track->end_time) && $track->end_time != '0000-00-00 00:00:00') {
+                    $end_time = new DateTime($track->end_time, new DateTimeZone('UTC'));
+                    $end_time->setTimezone($calcuttaTZ);
+                    $track->end_time = $end_time->format('Y-m-d h:i:s');
+                } else {
+                    $track->end_time = null;
+                }
+
+                if ($service_id == '4') {
+                    $track->netAmount = $netAmount;
+                    $track->clnetAmount = $clnetAmount;
+                    $track->platformCharges = $platformCharges;
+                    $service_amount = ($track->service_amount ?? 0) * $totalPets;
+                } elseif ($service_id == '6') {
+                    if (empty($track->clnetAmount)) {
+                        $track->netAmount = $netAmount;
+                        $track->clnetAmount = $clnetAmount;
+                        $track->platformCharges = $platformCharges;
+                    }
+                    $service_amount = ($track->service_amount ?? 0) * $totalPets;
+                }
+            }
+        }
+
+        if ($service_id == '2') {
+            $bkgObj = is_array($data['walletDetails'] ?? null) ? ($data['walletDetails']['booking'] ?? null) : ($data['walletDetails']->booking ?? null);
+            $service_amount = (float)($bkgObj->grooming_amount ?? ($data['trackings'][0]->service_amount ?? 0));
+        }
+
+        if ($service_id == '3') {
+            $bkgObj = is_array($data['walletDetails'] ?? null) ? ($data['walletDetails']['booking'] ?? null) : ($data['walletDetails']->booking ?? null);
+            $service_amount = (float)($bkgObj->training_amount ?? ($data['trackings'][0]->service_amount ?? 0));
+        }
+
+        // Attach payment release status, eligibility & calculations to each tracking row
+        $releaseRecords = [];
+        if ($this->db->tableExists('tracking_payment_releases')) {
+            $rRows = $this->db->table('tracking_payment_releases')
+                ->where('booking_id', (string)$booking_id)
+                ->where('service_id', (int)$service_id)
+                ->where('status', 'released')
+                ->get()->getResult();
+            foreach ($rRows as $rr) {
+                $releaseRecords[(string)$rr->tracking_id] = $rr;
+            }
+        }
+
+        // Fetch raw booking status
+        $rawBookingStatus = '';
+        if ($service_id == '4') {
+            $bkgRow = $this->db->table('walking_service_bookings')->select('status')->where('id', $booking_id)->get()->getRow();
+            $rawBookingStatus = $bkgRow->status ?? '';
+        } elseif ($service_id == '2') {
+            $bkgRow = $this->db->table('grooming_service_bookings')->select('status')->where('id', $booking_id)->get()->getRow();
+            $rawBookingStatus = $bkgRow->status ?? '';
+        } elseif ($service_id == '3') {
+            $bkgRow = $this->db->table('training_service_bookings')->select('status')->where('id', $booking_id)->get()->getRow();
+            $rawBookingStatus = $bkgRow->status ?? '';
+        } elseif ($service_id == '6') {
+            $bkgRow = $this->db->table('sitting_service_bookings')->select('status')->where('id', $booking_id)->get()->getRow();
+            $rawBookingStatus = $bkgRow->status ?? '';
+        }
+
+        $bkgStatusNorm = strtolower(trim((string)$rawBookingStatus));
+        $isBookingScopeAllowed = in_array($bkgStatusNorm, ['completed', 'confirmed', 'in progress', 'in_progress', 'cancelled']);
+
+        $releaseService = new \App\Services\TrackingPaymentReleaseService();
+        $clientId = $booking->user_id ?? ($data['walletDetails']->booking->user_id ?? 0);
+        $mockBooking = (object)[
+            'id' => $booking_id,
+            'user_id' => $clientId,
+            'status' => $rawBookingStatus
+        ];
+
+        if (!empty($data['trackings'])) {
+            foreach ($data['trackings'] as &$track) {
+                $tId = (string)($track->id ?? ($track->track_id ?? ''));
+                $track->tracking_id = $tId;
+
+                $vr = $releaseService->detectVrCondition((int)$service_id, $mockBooking, $track);
+                $track->vr_condition    = $vr['condition_id'];
+                $track->vr_title        = $vr['title'];
+                $track->vr_short_title  = $vr['short_title'];
+                $track->vr_action       = $vr['action'];
+                $track->vr_source_label = $vr['source_label'];
+                $track->vr_badge_color  = $vr['badge_color'];
+                $track->vr_icon         = $vr['icon'];
+                $track->vr_description  = $vr['description'];
+
+                if (isset($releaseRecords[$tId])) {
+                    $track->is_eligible_for_release = false;
+                    $track->release_status = 'released';
+                    $track->release_info = $releaseRecords[$tId];
+                } else {
+                    $isAlreadyPaid = in_array(strtolower(trim((string)($track->payment_status ?? ''))), ['paid', '1', 'completed']);
+
+                    if ($isAlreadyPaid) {
+                        $track->is_eligible_for_release = false;
+                        $track->release_status = 'released';
+                    } elseif ($isBookingScopeAllowed && $vr['is_eligible']) {
+                        $track->is_eligible_for_release = true;
+                        $track->release_status = 'pending_release';
+                    } else {
+                        $track->is_eligible_for_release = false;
+                        $track->release_status = 'ineligible';
+                    }
+                }
             }
         }
 
         $data['service_amount'] = $service_amount;
         $data['total_pets'] = $totalPets;
+        $data['api_base'] = $apiBase;
+        $data['booking_status'] = $rawBookingStatus;
 
         return $this->response->setJSON([
             'status' => true,
             'data' => $data,
-
         ]);
     }
+
+    /**
+     * AJAX: Get Payment Release Preview with Per-Walk/Session split and wallet check
+     */
+    public function getReleasePreview()
+    {
+        $serviceId  = (int)($this->request->getPost('service_id') ?: $this->request->getVar('service_id'));
+        $bookingId  = trim((string)($this->request->getPost('booking_id') ?: $this->request->getVar('booking_id')));
+        $trackingId = trim((string)($this->request->getPost('tracking_id') ?: $this->request->getVar('tracking_id')));
+
+        try {
+            $preview = $this->releaseService->getReleasePreview($serviceId, $bookingId, $trackingId);
+            return $this->response->setJSON($preview);
+        } catch (\Throwable $e) {
+            log_message('error', 'getReleasePreview Error: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Unable to calculate payment release: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * AJAX: Generate & Dispatch Client OTP for Payment Release
+     */
+    public function sendClientOtp()
+    {
+        $serviceId  = (int)($this->request->getPost('service_id') ?: $this->request->getVar('service_id'));
+        $bookingId  = trim((string)($this->request->getPost('booking_id') ?: $this->request->getVar('booking_id')));
+        $trackingId = trim((string)($this->request->getPost('tracking_id') ?: $this->request->getVar('tracking_id')));
+
+        $sessionUser = session()->get('user');
+        $adminUser = [
+            'id'    => is_object($sessionUser) ? ($sessionUser->id ?? 1) : (is_array($sessionUser) ? ($sessionUser['id'] ?? 1) : (int)(session()->get('user_id') ?: 1)),
+            'name'  => is_object($sessionUser) ? ($sessionUser->name ?? 'Admin') : (is_array($sessionUser) ? ($sessionUser['name'] ?? 'Admin') : 'Admin'),
+            'email' => is_object($sessionUser) ? ($sessionUser->email ?? 'admin@petsfolio.com') : (is_array($sessionUser) ? ($sessionUser['email'] ?? 'admin@petsfolio.com') : 'admin@petsfolio.com'),
+        ];
+
+        try {
+            $res = $this->releaseService->sendClientOtp($serviceId, $bookingId, $trackingId, $adminUser);
+            return $this->response->setJSON($res);
+        } catch (\Throwable $e) {
+            log_message('error', 'sendClientOtp Error: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to dispatch OTP: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * AJAX: Verify Client OTP & Execute Direct Wallet Transfer
+     */
+    public function verifyAndReleasePayment()
+    {
+        $sessionUser = session()->get('user');
+        $adminUser = [
+            'id'    => is_object($sessionUser) ? ($sessionUser->id ?? 1) : (is_array($sessionUser) ? ($sessionUser['id'] ?? 1) : (int)(session()->get('user_id') ?: 1)),
+            'name'  => is_object($sessionUser) ? ($sessionUser->name ?? 'Admin') : (is_array($sessionUser) ? ($sessionUser['name'] ?? 'Admin') : 'Admin'),
+            'email' => is_object($sessionUser) ? ($sessionUser->email ?? 'admin@petsfolio.com') : (is_array($sessionUser) ? ($sessionUser['email'] ?? 'admin@petsfolio.com') : 'admin@petsfolio.com'),
+        ];
+
+        $postData = [
+            'service_id'  => (int)$this->request->getPost('service_id'),
+            'booking_id'  => trim((string)$this->request->getPost('booking_id')),
+            'tracking_id' => trim((string)$this->request->getPost('tracking_id')),
+            'otp'         => trim((string)$this->request->getPost('otp')),
+            'notes'       => trim((string)$this->request->getPost('notes')),
+        ];
+
+        try {
+            $res = $this->releaseService->verifyAndReleasePayment($postData, $adminUser);
+            return $this->response->setJSON($res);
+        } catch (\Throwable $e) {
+            log_message('error', 'verifyAndReleasePayment Error: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Payment release transfer error: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * AJAX: Get Payment Release Audit Record
+     */
+    public function getReleaseAudit()
+    {
+        $serviceId  = (int)($this->request->getGet('service_id') ?: $this->request->getVar('service_id'));
+        $trackingId = trim((string)($this->request->getGet('tracking_id') ?: $this->request->getVar('tracking_id')));
+
+        try {
+            $res = $this->releaseService->getReleaseAudit($serviceId, $trackingId);
+            return $this->response->setJSON($res);
+        } catch (\Throwable $e) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ]);
+        }
+    }
+
     public function Payments()
     {
         $data['title'] = '';
@@ -1181,21 +1574,76 @@ class BookingController extends BaseController
     public function spPayments()
     {
         $data['title'] = '';
-        $data['payments'] = $this->bookingModel->getSpPayments();
+        $data['page']  = 'sp-payments';
+
+        $date_preset = $this->request->getGet('date_preset');
+        $from_date   = $this->request->getGet('from_date');
+        $to_date     = $this->request->getGet('to_date');
+
+        if (!empty($date_preset)) {
+            switch ($date_preset) {
+                case 'today':
+                    $from_date = date('Y-m-d');
+                    $to_date   = date('Y-m-d');
+                    break;
+                case 'yesterday':
+                    $from_date = date('Y-m-d', strtotime('-1 day'));
+                    $to_date   = date('Y-m-d', strtotime('-1 day'));
+                    break;
+                case 'last_7_days':
+                    $from_date = date('Y-m-d', strtotime('-7 days'));
+                    $to_date   = date('Y-m-d');
+                    break;
+                case 'last_15_days':
+                    $from_date = date('Y-m-d', strtotime('-15 days'));
+                    $to_date   = date('Y-m-d');
+                    break;
+                case 'last_30_days':
+                    $from_date = date('Y-m-d', strtotime('-30 days'));
+                    $to_date   = date('Y-m-d');
+                    break;
+                case 'this_month':
+                    $from_date = date('Y-m-01');
+                    $to_date   = date('Y-m-d');
+                    break;
+                case 'last_month':
+                    $from_date = date('Y-m-01', strtotime('first day of last month'));
+                    $to_date   = date('Y-m-t', strtotime('last day of last month'));
+                    break;
+                case 'custom':
+                    break;
+                case 'all':
+                default:
+                    $from_date = null;
+                    $to_date   = null;
+                    break;
+            }
+        } elseif (!empty($from_date) || !empty($to_date)) {
+            $date_preset = 'custom';
+        }
+
+        $data['payments']    = $this->bookingModel->getSpPayments($from_date, $to_date);
+        $data['date_preset'] = $date_preset;
+        $data['from_date']   = $from_date;
+        $data['to_date']     = $to_date;
+
         return $this->loadView('admin/sp_payments', $data);
     }
     public function deleteBooking($booking_id, $service_id)
     {
+        $sessionUser = session()->get('user');
+        $adminName = !empty($sessionUser->name) ? $sessionUser->name : (!empty($sessionUser->first_name) ? $sessionUser->first_name : 'Admin');
+        $deletedBy = 'Admin (' . $adminName . ')';
+
         if ($service_id == '4' || $service_id == 4) {
-            $this->bookingModel->deleteWalkingBooking($booking_id);
+            $this->bookingModel->deleteWalkingBooking($booking_id, $deletedBy);
         } else if ($service_id == '3' || $service_id == 3) {
-            $this->bookingModel->deleteTrainingBooking($booking_id);
+            $this->bookingModel->deleteTrainingBooking($booking_id, $deletedBy);
         } else if ($service_id == '2' || $service_id == 2) {
-            $this->bookingModel->deleteGroomingBooking($booking_id);
+            $this->bookingModel->deleteGroomingBooking($booking_id, $deletedBy);
         } else {
-            $this->bookingModel->deleteBooking($booking_id);
+            $this->bookingModel->deleteWalkingBooking($booking_id, $deletedBy);
         }
-        // $this->bookingModel->deleteBooking($booking_id, $service_id);
         return $this->response->setJSON([
             'status' => true,
             'message' => 'Booking deleted successfully',
@@ -2200,6 +2648,19 @@ class BookingController extends BaseController
                                     'body'        => $pBody,
                                 ];
                             }
+                        } else {
+                            $noTokenCount++;
+                            $logModel->createLog([
+                                'provider_id'   => $provider->provider_id ?? null,
+                                'user_type'     => 'provider',
+                                'channel'       => 'push',
+                                'title'         => $pTitle,
+                                'body'          => $pBody,
+                                'status'        => 'failed',
+                                'error_message' => 'No active push device token registered on device',
+                                'device_token'  => null,
+                                'created_at'    => date('Y-m-d H:i:s'),
+                            ]);
                         }
                     }
                 }
@@ -2221,6 +2682,17 @@ class BookingController extends BaseController
                     }
                 } else {
                     $noTokenCount++;
+                    $logModel->createLog([
+                        'user_id'       => $booking->user_id ?? null,
+                        'user_type'     => 'user',
+                        'channel'       => 'push',
+                        'title'         => !empty($customTitle) ? $customTitle : "Reactivate Booking - Petsfolio",
+                        'body'          => !empty($customMessage) ? $customMessage : "A service request in your area is currently awaiting confirmation. Open the Petsfolio app to reactivate your booking and take action now.",
+                        'status'        => 'failed',
+                        'error_message' => 'No active push device token registered on device',
+                        'device_token'  => null,
+                        'created_at'    => date('Y-m-d H:i:s'),
+                    ]);
                 }
             }
         }
